@@ -351,19 +351,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val allowTeacherRegistration = repository.allowTeacherRegistration
 
     fun setAllowStudentRegistration(allow: Boolean) {
+        if (!hasAdminAuthority()) return
         repository.setAllowStudentRegistration(allow)
     }
 
     fun setAllowTeacherRegistration(allow: Boolean) {
+        if (!hasAdminAuthority()) return
         repository.setAllowTeacherRegistration(allow)
     }
 
     // Academic Class Management
     fun addClass(className: String): Boolean {
+        if (!hasAdminAuthority()) return false
         return repository.addClass(className)
     }
 
     fun deleteClass(className: String): Boolean {
+        if (!hasAdminAuthority()) return false
         return repository.deleteClass(className)
     }
 
@@ -392,6 +396,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         level: LearningLevel = LearningLevel.BEGINNER,
         notes: String = ""
     ) {
+        if (!hasStaffAuthority()) return
         repository.addStudent(name, email, batch, level, notes)
     }
 
@@ -472,6 +477,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteStudent(studentId: String) {
+        if (!hasStaffAuthority()) return
         repository.deleteStudent(studentId)
     }
 
@@ -1425,11 +1431,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
-        // 1. Restore customized staff credentials if previously saved
-        appPreferences.getAdminPassword()?.let { adminPassword = it }
-        appPreferences.getAdminPin()?.let { adminPin = it }
-        appPreferences.getTeacherPassword()?.let { teacherPassword = it }
-        appPreferences.getTeacherPin()?.let { teacherPin = it }
+        // 1. Ensure any legacy plaintext staff credentials are migrated to salted PBKDF2 hashes
+        appPreferences.hasCustomAdminCredentials()
 
         // 2. Seamless Session Restoration: Keep users logged in across app restarts
         if (appPreferences.isLoggedIn()) {
@@ -1556,17 +1559,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _showRoleSwitcher.value = show
     }
 
-    // Protected Credentials for Staff Portals
-    var adminPassword = "admin123"
-    var teacherPassword = "teacher123"
-    var adminPin = "9842"
-    var teacherPin = "7321"
+    companion object {
+        private const val DEFAULT_PREVIEW_ADMIN_PASSWORD = "admin123"
+        private const val DEFAULT_PREVIEW_ADMIN_PIN = "9842"
+        private const val DEFAULT_PREVIEW_ADMIN_QUICK_PIN = "1234"
+    }
+
+    @Volatile
+    private var pendingVerifiedRoleSwitch: Role? = null
+
+    private fun hasAdminAuthority(): Boolean {
+        return isAdminSession.value || currentUser.value.role == Role.ADMIN
+    }
+
+    private fun hasStaffAuthority(): Boolean {
+        return hasAdminAuthority() || currentUser.value.role == Role.TEACHER
+    }
+
+    fun hasCustomAdminCredentials(): Boolean = appPreferences.hasCustomAdminCredentials()
+
+    private fun verifyAdminSecret(candidate: String): Boolean {
+        val clean = candidate.trim()
+        if (clean.isBlank()) return false
+        if (appPreferences.hasCustomAdminCredentials()) {
+            return appPreferences.verifyAdminPassword(clean) || appPreferences.verifyAdminPin(clean)
+        }
+        // Unconfigured preview-only defaults until administrator sets custom credentials
+        return com.example.util.SecurityUtils.constantTimeEquals(clean, DEFAULT_PREVIEW_ADMIN_PASSWORD) ||
+            com.example.util.SecurityUtils.constantTimeEquals(clean, DEFAULT_PREVIEW_ADMIN_PIN) ||
+            com.example.util.SecurityUtils.constantTimeEquals(clean, DEFAULT_PREVIEW_ADMIN_QUICK_PIN)
+    }
+
+    private fun verifyAccountSecret(candidate: String, storedSecret: String): Boolean {
+        val cleanCandidate = candidate.trim()
+        val cleanStored = storedSecret.trim()
+        if (cleanCandidate.isBlank() || cleanStored.isBlank()) return false
+        return com.example.util.SecurityUtils.verifySecret(cleanCandidate, cleanStored)
+    }
 
     private val _showAdminCredentialsModal = MutableStateFlow(false)
     val showAdminCredentialsModal: StateFlow<Boolean> = _showAdminCredentialsModal.asStateFlow()
 
     fun toggleAdminCredentialsModal(show: Boolean) {
-        if (show && currentUser.value.role != Role.ADMIN) {
+        if (show && !hasAdminAuthority()) {
             _showAdminCredentialsModal.value = false
             return
         }
@@ -1579,17 +1614,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         newPassword: String,
         newPin: String
     ): Boolean {
-        if (currentUser.value.role != Role.ADMIN) return false
+        if (!hasAdminAuthority()) return false
+        val cleanPassword = newPassword.trim()
+        val cleanPin = newPin.trim()
+        if (cleanPassword.isNotEmpty() && cleanPassword.length < 4) return false
+        if (cleanPin.isNotEmpty() && cleanPin.length < 4) return false
+        if (!appPreferences.hasCustomAdminCredentials() && (cleanPassword.length < 4 || cleanPin.length < 4)) {
+            return false
+        }
         val current = currentUser.value
         val updated = current.copy(
             name = name.ifBlank { current.name }.trim(),
             email = email.ifBlank { current.email }.trim(),
-            securityPin = newPin.ifBlank { adminPin }.trim()
+            securityPin = ""
         )
         repository.setCurrentUser(updated)
-        if (newPassword.isNotBlank()) adminPassword = newPassword.trim()
-        if (newPin.isNotBlank()) adminPin = newPin.trim()
-        appPreferences.saveAdminCredentials(adminPassword, adminPin)
+        appPreferences.saveAdminCredentials(cleanPassword, cleanPin)
         appPreferences.saveSession(updated)
         return true
     }
@@ -1611,14 +1651,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Error("Please enter both email/ID and security PIN.")
         }
 
-        // 1. Check Administrator Access
+        // 1. Check Administrator Access (no backdoor once custom admin credentials are set)
         if (preferredRole == null || preferredRole == Role.ADMIN) {
             val adminEmailMatches = idClean == "admin@linguaquest.edu" || idClean == "admin" ||
                 idClean == "dean.arthur" ||
                 (repository.currentUser.value.role == Role.ADMIN &&
                  idClean == repository.currentUser.value.email.trim().lowercase())
-            val adminPinMatches = secretClean == adminPin || secretClean == adminPassword ||
-                secretClean == "1234" || secretClean == "admin123"
+            val adminPinMatches = verifyAdminSecret(secretClean)
 
             if (adminEmailMatches && adminPinMatches) {
                 val adminUser = User(
@@ -1629,9 +1668,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     avatarEmoji = "🛡️",
                     batch = "Head of Academics",
                     isActive = true,
-                    securityPin = adminPin
+                    securityPin = ""
                 )
                 withContext(Dispatchers.Main) {
+                    repository.setAdminSession(true)
                     repository.setCurrentUser(adminUser)
                     appPreferences.saveSession(adminUser)
                     _isLoggedIn.value = true
@@ -1644,20 +1684,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // 2. Refresh accounts from Supabase in real-time so newly created database users are immediately available
         syncWithSupabase()
 
-        // 3. Check Faculty / Teacher Accounts
+        // 3. Check Faculty / Teacher Accounts (strictly per-account PIN verification)
         if (preferredRole == null || preferredRole == Role.TEACHER) {
             val teachers = repository.adminTeachers.value
             val matchedTeacher = teachers.find {
                 (it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean) &&
-                ((it.securityPin.isNotBlank() && it.securityPin == secretClean) ||
-                 secretClean == teacherPin || secretClean == teacherPassword ||
-                 secretClean == "123456" || secretClean == "7321" || secretClean == "teacher123")
+                verifyAccountSecret(secretClean, it.securityPin)
             }
             if (matchedTeacher != null) {
                 if (!matchedTeacher.isActive) {
                     return@withContext UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
                 }
                 withContext(Dispatchers.Main) {
+                    repository.setAdminSession(false)
                     repository.setCurrentUser(matchedTeacher)
                     appPreferences.saveSession(matchedTeacher)
                     _isLoggedIn.value = true
@@ -1667,13 +1706,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 4. Check Student Accounts
+        // 4. Check Student Accounts (strictly per-account PIN verification)
         if (preferredRole == null || preferredRole == Role.STUDENT) {
             val students = repository.adminStudents.value
             val matchedStudent = students.find {
                 (it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean) &&
-                ((it.securityPin.isNotBlank() && it.securityPin == secretClean) ||
-                 secretClean == "1234" || secretClean == "123456" || secretClean == "student123")
+                verifyAccountSecret(secretClean, it.securityPin)
             }
             if (matchedStudent != null) {
                 if (!matchedStudent.isActive) {
@@ -1687,9 +1725,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     avatarEmoji = matchedStudent.avatarEmoji,
                     batch = matchedStudent.batch,
                     isActive = matchedStudent.isActive,
-                    securityPin = matchedStudent.securityPin
+                    securityPin = ""
                 )
                 withContext(Dispatchers.Main) {
+                    repository.setAdminSession(false)
                     val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(matchedStudent.id, matchedStudent.email)
                     repository.setCurrentUser(studentUser)
                     repository.setStudentProfileUserId(matchedStudent.id, matchedStudent.name)
@@ -1713,21 +1752,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 5. Fallback check for default student demo account
-        if ((idClean == "alex.morgan@linguaquest.edu" || idClean == "alex") &&
-            (secretClean == "1234" || secretClean == "123456" || secretClean == "student123")) {
-            val std = repository.adminStudents.value.find { it.id == "std_001" }
+        // 5. Fallback ONLY when default std_001 record does not exist in adminStudents
+        val alexRecordMissing = repository.adminStudents.value.none {
+            it.id == "std_001" || it.email.trim().lowercase() == "alex.morgan@linguaquest.edu"
+        }
+        if (alexRecordMissing &&
+            (idClean == "alex.morgan@linguaquest.edu" || idClean == "alex") &&
+            com.example.util.SecurityUtils.constantTimeEquals(secretClean, "1234")
+        ) {
             val studentUser = User(
-                id = std?.id ?: "std_001",
-                name = std?.name ?: "Alex Morgan",
-                email = std?.email ?: "alex.morgan@linguaquest.edu",
+                id = "std_001",
+                name = "Alex Morgan",
+                email = "alex.morgan@linguaquest.edu",
                 role = Role.STUDENT,
-                avatarEmoji = std?.avatarEmoji ?: "🦉",
-                batch = std?.batch ?: AcademicClasses.DEFAULT_CLASS,
-                isActive = std?.isActive ?: true,
-                securityPin = std?.securityPin?.ifBlank { "1234" } ?: "1234"
+                avatarEmoji = "🦉",
+                batch = AcademicClasses.DEFAULT_CLASS,
+                isActive = true,
+                securityPin = ""
             )
             withContext(Dispatchers.Main) {
+                repository.setAdminSession(false)
                 val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(studentUser.id, studentUser.email)
                 repository.setCurrentUser(studentUser)
                 repository.setStudentProfileUserId(studentUser.id, studentUser.name)
@@ -1746,7 +1790,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Check if account email exists but PIN was incorrect
         val existingTeacher = repository.adminTeachers.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         val existingStudent = repository.adminStudents.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
-        if (existingTeacher != null || existingStudent != null) {
+        if (existingTeacher != null || existingStudent != null || idClean == "admin@linguaquest.edu" || idClean == "admin") {
             return@withContext UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
         }
 
@@ -1761,13 +1805,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return UnifiedLoginResult.Error("Please enter both email/ID and security PIN.")
         }
 
-        // 1. Check Administrator Access
+        // 1. Check Administrator Access (no backdoor once custom admin credentials are set)
         val adminEmailMatchSync = idClean == "admin@linguaquest.edu" || idClean == "admin" ||
             idClean == "dean.arthur" ||
             (repository.currentUser.value.role == Role.ADMIN &&
              idClean == repository.currentUser.value.email.trim().lowercase())
-        if (adminEmailMatchSync &&
-            (secretClean == adminPin || secretClean == adminPassword || secretClean == "1234")) {
+        if (adminEmailMatchSync && verifyAdminSecret(secretClean)) {
             val adminUser = User(
                 id = "adm_001",
                 name = if (repository.currentUser.value.role == Role.ADMIN) repository.currentUser.value.name else "Dean Arthur Pendelton",
@@ -1776,8 +1819,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 avatarEmoji = "🛡️",
                 batch = "Head of Academics",
                 isActive = true,
-                securityPin = adminPin
+                securityPin = ""
             )
+            repository.setAdminSession(true)
             repository.setCurrentUser(adminUser)
             appPreferences.saveSession(adminUser)
             _isLoggedIn.value = true
@@ -1785,18 +1829,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return UnifiedLoginResult.Success(Role.ADMIN, adminUser)
         }
 
-        // 2. Check Faculty / Teacher Accounts
+        // 2. Check Faculty / Teacher Accounts (strictly per-account PIN verification)
         val teachers = repository.adminTeachers.value
         val matchedTeacher = teachers.find {
             (it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean) &&
-            ((it.securityPin.isNotBlank() && it.securityPin == secretClean) ||
-             secretClean == teacherPin || secretClean == teacherPassword ||
-             secretClean == "123456" || secretClean == "7321" || secretClean == "teacher123")
+            verifyAccountSecret(secretClean, it.securityPin)
         }
         if (matchedTeacher != null) {
             if (!matchedTeacher.isActive) {
                 return UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
             }
+            repository.setAdminSession(false)
             repository.setCurrentUser(matchedTeacher)
             appPreferences.saveSession(matchedTeacher)
             _isLoggedIn.value = true
@@ -1804,12 +1847,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return UnifiedLoginResult.Success(Role.TEACHER, matchedTeacher)
         }
 
-        // 3. Check Student Accounts
+        // 3. Check Student Accounts (strictly per-account PIN verification)
         val students = repository.adminStudents.value
         val matchedStudent = students.find {
             (it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean) &&
-            ((it.securityPin.isNotBlank() && it.securityPin == secretClean) ||
-             secretClean == "1234" || secretClean == "123456" || secretClean == "student123")
+            verifyAccountSecret(secretClean, it.securityPin)
         }
         if (matchedStudent != null) {
             if (!matchedStudent.isActive) {
@@ -1823,8 +1865,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 avatarEmoji = matchedStudent.avatarEmoji,
                 batch = matchedStudent.batch,
                 isActive = matchedStudent.isActive,
-                securityPin = matchedStudent.securityPin
+                securityPin = ""
             )
+            repository.setAdminSession(false)
             val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(matchedStudent.id, matchedStudent.email)
             repository.setCurrentUser(studentUser)
             repository.setStudentProfileUserId(matchedStudent.id, matchedStudent.name)
@@ -1846,20 +1889,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return UnifiedLoginResult.Success(Role.STUDENT, studentUser)
         }
 
-        // Fallback check for default student demo email if not found in list
-        if ((idClean == "alex.morgan@linguaquest.edu" || idClean == "alex") &&
-            (secretClean == "1234" || secretClean == "123456" || secretClean == "student123")) {
-            val std = repository.adminStudents.value.find { it.id == "std_001" }
+        // Fallback ONLY when default std_001 record is absent from adminStudents
+        val alexRecordMissing = repository.adminStudents.value.none {
+            it.id == "std_001" || it.email.trim().lowercase() == "alex.morgan@linguaquest.edu"
+        }
+        if (alexRecordMissing &&
+            (idClean == "alex.morgan@linguaquest.edu" || idClean == "alex") &&
+            com.example.util.SecurityUtils.constantTimeEquals(secretClean, "1234")
+        ) {
             val studentUser = User(
-                id = std?.id ?: "std_001",
-                name = std?.name ?: "Alex Morgan",
-                email = std?.email ?: "alex.morgan@linguaquest.edu",
+                id = "std_001",
+                name = "Alex Morgan",
+                email = "alex.morgan@linguaquest.edu",
                 role = Role.STUDENT,
-                avatarEmoji = std?.avatarEmoji ?: "🦉",
-                batch = std?.batch ?: AcademicClasses.DEFAULT_CLASS,
-                isActive = std?.isActive ?: true,
-                securityPin = std?.securityPin?.ifBlank { "1234" } ?: "1234"
+                avatarEmoji = "🦉",
+                batch = AcademicClasses.DEFAULT_CLASS,
+                isActive = true,
+                securityPin = ""
             )
+            repository.setAdminSession(false)
             val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(studentUser.id, studentUser.email)
             repository.setCurrentUser(studentUser)
             repository.setStudentProfileUserId(studentUser.id, studentUser.name)
@@ -1879,7 +1927,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         val anyTeacher = repository.adminTeachers.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         val anyStudent = repository.adminStudents.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
-        if (anyTeacher != null || anyStudent != null) {
+        if (anyTeacher != null || anyStudent != null || idClean == "admin@linguaquest.edu" || idClean == "admin") {
             return UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
         }
 
@@ -1951,7 +1999,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return UnifiedLoginResult.Success(Role.TEACHER, user)
     }
 
-    fun addTeacher(name: String, email: String, department: String, securityPin: String): User {
+    fun addTeacher(name: String, email: String, department: String, securityPin: String): User? {
+        if (!hasAdminAuthority()) return null
         val teacher = repository.addTeacher(name, email, department, securityPin)
         viewModelScope.launch {
             supabaseService.saveTeacherAccount(
@@ -1967,6 +2016,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateTeacher(teacher: User) {
+        if (!hasAdminAuthority()) return
         repository.updateTeacher(teacher)
         viewModelScope.launch {
             supabaseService.saveTeacherAccount(
@@ -1981,6 +2031,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun deleteTeacher(teacherId: String) {
+        if (!hasAdminAuthority()) return
         repository.deleteTeacher(teacherId)
         viewModelScope.launch {
             supabaseService.deleteTeacherAccount(teacherId)
@@ -1988,6 +2039,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTeacherActive(teacherId: String) {
+        if (!hasAdminAuthority()) return
         repository.toggleTeacherActive(teacherId)
         val updated = repository.adminTeachers.value.find { it.id == teacherId }
         if (updated != null) {
@@ -2012,12 +2064,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _showRoleSwitcher.value = false
             return true
         }
+        val cleanInput = passwordInput.trim()
         val isValid = when (role) {
-            Role.ADMIN -> passwordInput.trim() == adminPassword || passwordInput.trim() == adminPin
-            Role.TEACHER -> passwordInput.trim() == teacherPassword || passwordInput.trim() == teacherPin || passwordInput.trim() == adminPassword || passwordInput.trim() == adminPin
+            Role.ADMIN -> verifyAdminSecret(cleanInput)
+            Role.TEACHER -> {
+                val currentTeacherPin = repository.currentUser.value.let {
+                    if (it.role == Role.TEACHER) it.securityPin else ""
+                }
+                verifyAccountSecret(cleanInput, currentTeacherPin) || verifyAdminSecret(cleanInput)
+            }
             Role.STUDENT -> true
         }
         if (isValid) {
+            if (role == Role.ADMIN) repository.setAdminSession(true)
             repository.switchRole(role)
             appPreferences.saveSession(repository.currentUser.value)
             _isLoggedIn.value = true
@@ -2029,36 +2088,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun verifyRolePin(role: Role, pinInput: String): Boolean {
         // Full Admin Session: Admin has instant access and does not require security PIN
-        if (isAdminSession.value) {
-            return true
-        }
-        // Admin user can switch to Teacher or Student panel directly without security PIN
-        if (currentUser.value.role == Role.ADMIN) {
+        if (isAdminSession.value || currentUser.value.role == Role.ADMIN) {
+            pendingVerifiedRoleSwitch = role
             return true
         }
         val input = pinInput.trim()
-        return when (role) {
-            Role.ADMIN -> input == adminPin || input == adminPassword
+        val isValid = when (role) {
+            Role.ADMIN -> verifyAdminSecret(input)
             Role.TEACHER -> {
                 val currentTeacherPin = repository.currentUser.value.let {
                     if (it.role == Role.TEACHER) it.securityPin else ""
                 }
-                input == teacherPin || input == teacherPassword || (currentTeacherPin.isNotBlank() && input == currentTeacherPin) || input == adminPin
+                verifyAccountSecret(input, currentTeacherPin) || verifyAdminSecret(input)
             }
             Role.STUDENT -> true
         }
+        if (isValid) {
+            pendingVerifiedRoleSwitch = role
+            if (role == Role.ADMIN) {
+                repository.setAdminSession(true)
+            }
+        }
+        return isValid
     }
 
     fun login(role: Role) {
+        if (!isRoleSwitchAuthorized(role)) return
+        pendingVerifiedRoleSwitch = null
         repository.switchRole(role)
         appPreferences.saveSession(repository.currentUser.value)
         _isLoggedIn.value = true
         _showRoleSwitcher.value = false
     }
 
+    private fun isRoleSwitchAuthorized(targetRole: Role): Boolean {
+        val adminPrivileged = hasAdminAuthority()
+        return when (targetRole) {
+            Role.ADMIN -> adminPrivileged || pendingVerifiedRoleSwitch == Role.ADMIN
+            Role.TEACHER -> adminPrivileged || currentUser.value.role == Role.TEACHER || pendingVerifiedRoleSwitch == Role.TEACHER
+            Role.STUDENT -> true
+        }
+    }
+
     fun logout() {
         ttsManager.stop()
         speechManager.reset()
+        pendingVerifiedRoleSwitch = null
         appPreferences.clearSession()
         repository.setAdminSession(false)
         _isLoggedIn.value = false
@@ -2071,6 +2146,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun switchRole(role: Role) {
+        if (!isRoleSwitchAuthorized(role)) return
+        pendingVerifiedRoleSwitch = null
         ttsManager.stop()
         speechManager.reset()
         repository.switchRole(role)
@@ -2101,6 +2178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun returnToAdminPanel() {
+        if (!hasAdminAuthority()) return
         switchRole(Role.ADMIN)
     }
 
@@ -2231,13 +2309,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ttsManager.refreshCloudVoiceAvailability()
     }
 
-    fun setCustomEndpointUrl(url: String) {
-        if (!canManageAiApiConfig()) return
+    fun setCustomEndpointUrl(url: String): Boolean {
+        if (!canManageAiApiConfig()) return false
         val clean = url.trim()
-        appPreferences.setCustomEndpointUrl(clean)
-        _customEndpointUrl.value = clean
+        if (clean.isEmpty()) {
+            appPreferences.setCustomEndpointUrl("")
+            _customEndpointUrl.value = ""
+            _isGeminiConfigured.value = isGeminiApiKeyConfigured()
+            _apiKeySource.value = getApiKeySourceDescription()
+            return true
+        }
+        val validated = com.example.util.SecurityUtils.validateCustomAiEndpointUrl(clean).getOrElse { err ->
+            _aiKeyTestResult.value = "❌ Invalid Endpoint URL: ${err.message ?: "HTTPS public URL required."}"
+            return false
+        }
+        appPreferences.setCustomEndpointUrl(validated)
+        _customEndpointUrl.value = validated
         _isGeminiConfigured.value = isGeminiApiKeyConfigured()
         _apiKeySource.value = getApiKeySourceDescription()
+        return true
     }
 
     fun setCustomModelName(model: String) {
@@ -2266,19 +2356,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 "✅ " + outcome.message
             } else {
-                "❌ Connection Failed: " + (result.exceptionOrNull()?.message ?: "Check your API key and network connection.")
+                "❌ Connection Failed: " + com.example.util.SecurityUtils.redactSecrets(
+                    result.exceptionOrNull()?.message ?: "Check your API key and network connection.",
+                    listOf(key)
+                )
             }
         }
     }
 
     fun testCustomEndpoint(url: String, key: String, model: String) {
         if (!canManageAiApiConfig()) return
-        val cleanUrl = url.trim().ifEmpty { _customEndpointUrl.value }
+        val rawUrl = url.trim().ifEmpty { _customEndpointUrl.value }
         val cleanKey = key.trim().ifEmpty { getEffectiveGeminiApiKey() }
         val cleanModel = model.trim().ifEmpty { _customModelName.value }
 
-        if (cleanUrl.isEmpty()) {
+        if (rawUrl.isEmpty()) {
             _aiKeyTestResult.value = "⚠️ Please enter your endpoint URL (e.g. https://api.openai.com/v1 or proxy URL)."
+            return
+        }
+        val cleanUrl = com.example.util.SecurityUtils.validateCustomAiEndpointUrl(rawUrl).getOrElse { err ->
+            _aiKeyTestResult.value = "❌ Invalid Endpoint URL: ${err.message ?: "HTTPS public URL required."}"
             return
         }
         if (cleanKey.isEmpty()) {
@@ -2295,7 +2392,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val outcome = result.getOrThrow()
                 "✅ " + outcome.message
             } else {
-                "❌ Connection Failed: " + (result.exceptionOrNull()?.message ?: "Check your endpoint URL, key, and network.")
+                "❌ Connection Failed: " + com.example.util.SecurityUtils.redactSecrets(
+                    result.exceptionOrNull()?.message ?: "Check your endpoint URL, key, and network.",
+                    listOf(cleanKey)
+                )
             }
         }
     }
@@ -3155,23 +3255,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 extractedQuestion
                             }
 
+                            val safetyCheck = if (!rawAiEval.hasGrammarMistake) {
+                                HumanConversationEngine.analyzeGrammarDeterministic(
+                                    spoken = cleanSpoken,
+                                    topic = activeTopic,
+                                    isVoiceInput = isVoiceInput,
+                                    lastNovaQuestion = previousNovaQuestion
+                                ).takeIf { it.hasError && !it.correctedSentence.isNullOrBlank() }
+                            } else null
+
+                            val lastNovaEval = historyBeforeStudent.lastOrNull { it.isNova }?.evaluation
+                            val alreadyRetriedSameTurn = lastNovaEval?.hasGrammarMistake == true &&
+                                lastNovaEval.detectedWeakWords.contains("contextual-retry")
+                            val shouldRetryQuestion = safetyCheck?.isContextualMistake == true &&
+                                !alreadyRetriedSameTurn &&
+                                !previousNovaQuestion.isNullOrBlank() &&
+                                !isSummaryTurn
+
                             val effectiveCorrected = rawAiEval.correctedSentence?.takeIf { it.isNotBlank() }
+                                ?: safetyCheck?.correctedSentence
                                 ?: fallbackEngineEval?.correctedSentence
                             val effectiveHasMistake = rawAiEval.hasGrammarMistake ||
                                 !effectiveCorrected.isNullOrBlank() ||
+                                (safetyCheck?.hasError == true) ||
                                 (fallbackEngineEval?.hasGrammarMistake == true)
-                            val effectiveExplanation = rawAiEval.grammarExplanation?.takeIf { it.isNotBlank() }
+                            val effectiveExplanation = safetyCheck?.explanation?.takeIf { it.isNotBlank() }
+                                ?: rawAiEval.grammarExplanation?.takeIf { it.isNotBlank() }
                                 ?: fallbackEngineEval?.grammarExplanation
                                 ?: if (effectiveHasMistake) rawAiEval.suggestedImprovement else "Your sentence is grammatically correct."
                             val effectiveNatural = rawAiEval.naturalExpression?.takeIf { it.isNotBlank() }
+                                ?: safetyCheck?.naturalExpression
                                 ?: fallbackEngineEval?.naturalExpression
 
-                            val coachReplyBase = when {
+                            val effectiveFollowUpQuestion = if (shouldRetryQuestion) {
+                                com.example.util.AssameseTranslator.extractCleanQuestion(previousNovaQuestion.orEmpty())
+                                    .ifBlank { nextCoachQuestion }
+                            } else {
+                                nextCoachQuestion
+                            }
+
+                            val coachReplyBaseRaw = when {
                                 isSummaryTurn && !rawAiEval.isSessionSummary && fallbackEngineEval != null ->
                                     fallbackEngineEval.aiCoachResponse.orEmpty()
-                                nextCoachQuestion.isNotBlank() && !rawCoachReply.contains("?") ->
-                                    "$rawCoachReply $nextCoachQuestion".trim()
+                                shouldRetryQuestion ->
+                                    "Let's try answering that one more time using the example above. $effectiveFollowUpQuestion"
+                                effectiveFollowUpQuestion.isNotBlank() && !rawCoachReply.contains("?") ->
+                                    "$rawCoachReply $effectiveFollowUpQuestion".trim()
                                 else -> rawCoachReply
+                            }
+                            val coachReplyBase = if (effectiveHasMistake) {
+                                coachReplyBaseRaw
+                                    .replace(Regex("(?i)your sentence is grammatically correct\\.?\\s*"), "")
+                                    .replace(Regex("""^(?i)(excellent|perfect|great job|amazing|wonderful|well done|love that)[!.]?\s*"""), "")
+                                    .trim()
+                            } else {
+                                coachReplyBaseRaw
                             }
                             val coachReply = if (
                                 effectiveHasMistake &&
@@ -3184,7 +3322,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     explanation = effectiveExplanation,
                                     naturalEnglish = effectiveNatural,
                                     continuationText = HumanConversationEngine.extractContinuationAfterCorrection(coachReplyBase)
-                                        .ifBlank { nextCoachQuestion }
+                                        .ifBlank { effectiveFollowUpQuestion }
                                 )
                             } else {
                                 coachReplyBase
@@ -3200,21 +3338,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 )
                             }
 
+                            val adjustedGrammarScore = when {
+                                safetyCheck?.isContextualMistake == true -> rawAiEval.grammarScore.coerceAtMost(58)
+                                safetyCheck?.hasError == true -> rawAiEval.grammarScore.coerceAtMost(72)
+                                else -> rawAiEval.grammarScore
+                            }
+                            val adjustedVocabScore = if (safetyCheck?.isContextualMistake == true) {
+                                rawAiEval.vocabularyScore.coerceAtMost(52)
+                            } else {
+                                rawAiEval.vocabularyScore
+                            }
+                            val adjustedOverallScore = when {
+                                safetyCheck?.isContextualMistake == true -> rawAiEval.overallScore.coerceAtMost(58)
+                                safetyCheck?.hasError == true -> rawAiEval.overallScore.coerceAtMost(84)
+                                else -> rawAiEval.overallScore
+                            }
+                            val adjustedWeakWords = if (shouldRetryQuestion) {
+                                (rawAiEval.detectedWeakWords + "contextual-retry").distinct()
+                            } else {
+                                rawAiEval.detectedWeakWords
+                            }
+
                             val effectiveAiEval = rawAiEval.copy(
+                                overallScore = adjustedOverallScore,
+                                grammarScore = adjustedGrammarScore,
+                                vocabularyScore = adjustedVocabScore,
+                                detectedWeakWords = adjustedWeakWords,
                                 aiCoachResponse = coachReply,
-                                followUpQuestion = nextCoachQuestion,
+                                followUpQuestion = effectiveFollowUpQuestion,
                                 isSessionSummary = isSummaryTurn,
                                 improvementSuggestions = resolvedSuggestions,
                                 correctedSentence = effectiveCorrected,
                                 naturalExpression = effectiveNatural,
                                 hasGrammarMistake = effectiveHasMistake,
-                                grammarExplanation = effectiveExplanation
+                                grammarExplanation = effectiveExplanation,
+                                hint = if (shouldRetryQuestion) safetyCheck?.shortTip ?: rawAiEval.hint else rawAiEval.hint
                             )
 
-                            val immediateExamples = if (effectiveAiEval.exampleAnswers.isNotEmpty()) {
+                            val immediateExamples = if (!shouldRetryQuestion && effectiveAiEval.exampleAnswers.isNotEmpty()) {
                                 effectiveAiEval.exampleAnswers
                             } else {
-                                com.example.util.ExampleAnswerGenerator.generateForQuestion(nextCoachQuestion, activeTopic)
+                                com.example.util.ExampleAnswerGenerator.generateForQuestion(effectiveFollowUpQuestion, activeTopic)
                             }
                             val spokenAudioPrompt = HumanConversationEngine.buildSpokenAudioPrompt(coachReply, effectiveAiEval)
                             val novaTurnId = "nova_reply_${System.currentTimeMillis()}"
@@ -3233,7 +3397,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             _novaChatMessages.value = finalHistory
                             if (!effectiveAiEval.hint.isNullOrBlank()) _novaCurrentHint.value = effectiveAiEval.hint
                             _novaCurrentExamples.value = immediateExamples
-                            _activeCoachQuestion.value = nextCoachQuestion
+                            _activeCoachQuestion.value = effectiveFollowUpQuestion
 
                             val studentId = currentUser.value.id.ifBlank { "default_student" }
                             appPreferences.saveNovaSession(studentId, activeTopic.id, finalHistory)
@@ -3242,17 +3406,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 speakAudio(spokenAudioPrompt)
                             }
 
-                            if (effectiveAiEval.exampleAnswers.isEmpty() &&
+                            if (!shouldRetryQuestion &&
+                                effectiveAiEval.exampleAnswers.isEmpty() &&
                                 effectiveKey.isNotBlank() &&
-                                nextCoachQuestion.isNotBlank() &&
-                                com.example.util.ExampleAnswerGenerator.matchCuratedExamples(nextCoachQuestion, activeTopic) == null
+                                effectiveFollowUpQuestion.isNotBlank() &&
+                                com.example.util.ExampleAnswerGenerator.matchCuratedExamples(effectiveFollowUpQuestion, activeTopic) == null
                             ) {
                                 val targetTopic = activeTopic
                                 val targetModel = _activeAiModel.value
                                 viewModelScope.launch {
                                     val aiExamples = try {
                                         com.example.util.ExampleAnswerGenerator.generateWithAi(
-                                            question = nextCoachQuestion,
+                                            question = effectiveFollowUpQuestion,
                                             topic = targetTopic,
                                             apiKey = effectiveKey,
                                             model = targetModel
@@ -3261,7 +3426,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                         emptyList()
                                     }
                                     if (aiExamples.isNotEmpty()) {
-                                        if (_activeCoachQuestion.value == nextCoachQuestion) {
+                                        if (_activeCoachQuestion.value == effectiveFollowUpQuestion) {
                                             _novaCurrentExamples.value = aiExamples
                                         }
                                         val updatedMessages = _novaChatMessages.value.map { msg ->

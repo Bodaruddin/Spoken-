@@ -119,36 +119,23 @@ class SupabaseService {
         }
         .build()
 
-    // Configurable endpoint & key (defaults to user project or BuildConfig)
+    // Configurable endpoint & key (loaded from BuildConfig Secrets or Admin runtime configuration)
     var supabaseUrl: String = try {
         val field = BuildConfig::class.java.getField("SUPABASE_URL")
-        (field.get(null) as? String)?.takeIf { it.isNotBlank() && !it.contains("your-project") }
-            ?: "https://bdodzycvbbwmzstbgllg.supabase.co"
-    } catch (_: Exception) { "https://bdodzycvbbwmzstbgllg.supabase.co" }
+        (field.get(null) as? String)?.trim()?.takeIf { it.isNotBlank() && !it.contains("your-project") } ?: ""
+    } catch (_: Exception) { "" }
 
     var supabaseAnonKey: String = try {
         val field = BuildConfig::class.java.getField("SUPABASE_ANON_KEY")
-        (field.get(null) as? String)?.takeIf { it.isNotBlank() && !it.contains("your-supabase") }
-            ?: "sb_publishable_ugS6TWEzgOAeQJl1yrEEEw_FSbfgxP_"
-    } catch (_: Exception) { "sb_publishable_ugS6TWEzgOAeQJl1yrEEEw_FSbfgxP_" }
+        (field.get(null) as? String)?.trim()?.takeIf { it.isNotBlank() && !it.contains("your-supabase") } ?: ""
+    } catch (_: Exception) { "" }
 
     fun isConfigured(): Boolean {
         return supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank() && !supabaseUrl.contains("your-project")
     }
 
     internal fun normalizeSupabaseUrl(raw: String): String {
-        var trimmed = raw.trim()
-        if (trimmed.isBlank()) return ""
-        if (!trimmed.startsWith("http://", ignoreCase = true) &&
-            !trimmed.startsWith("https://", ignoreCase = true)
-        ) {
-            trimmed = "https://$trimmed"
-        }
-        return trimmed
-            .removeSuffix("/")
-            .removeSuffix("/rest/v1")
-            .removeSuffix("/auth/v1")
-            .removeSuffix("/")
+        return com.example.util.SecurityUtils.validateSupabaseEndpointUrl(raw).getOrDefault("")
     }
 
     private fun isLocalHost(host: String): Boolean {
@@ -230,10 +217,12 @@ class SupabaseService {
     }
 
     suspend fun testConnection(url: String = supabaseUrl, key: String = supabaseAnonKey): SupabaseConnectionState = withContext(Dispatchers.IO) {
-        val cleanUrl = normalizeSupabaseUrl(url)
         val cleanKey = key.trim()
-        if (cleanUrl.isBlank() || cleanKey.isBlank()) {
+        if (url.isBlank() || cleanKey.isBlank()) {
             return@withContext SupabaseConnectionState.Error("Please provide both Supabase URL and Anon Key.")
+        }
+        val cleanUrl = com.example.util.SecurityUtils.validateSupabaseEndpointUrl(url).getOrElse { err ->
+            return@withContext SupabaseConnectionState.Error(err.message ?: "Invalid Supabase URL.")
         }
         val parsedHttpUrl = cleanUrl.toHttpUrlOrNull()
         if (parsedHttpUrl == null || parsedHttpUrl.host.isBlank()) {
@@ -482,23 +471,18 @@ class SupabaseService {
 
         try {
             val cleanEmail = email.trim().lowercase()
-            val escapedName = name.replace("\"", "\\\"").trim()
-            val escapedBatch = batch.replace("\"", "\\\"").trim()
-
-            val studentPayload = """
-                {
-                    "id": "$id",
-                    "name": "$escapedName",
-                    "email": "$cleanEmail",
-                    "batch": "$escapedBatch",
-                    "security_pin": "$securityPin",
-                    "role": "STUDENT",
-                    "xp_points": 100,
-                    "coins": 50,
-                    "is_active": true,
-                    "created_at": "now()"
-                }
-            """.trimIndent()
+            val studentPayload = JSONObject().apply {
+                put("id", id)
+                put("name", name.trim())
+                put("email", cleanEmail)
+                put("batch", batch.trim())
+                put("security_pin", securityPin)
+                put("role", "STUDENT")
+                put("xp_points", 100)
+                put("coins", 50)
+                put("is_active", true)
+                put("created_at", "now()")
+            }.toString()
 
             val studentReq = Request.Builder()
                 .url("$supabaseUrl/rest/v1/students")
@@ -580,21 +564,16 @@ class SupabaseService {
 
         try {
             val cleanEmail = email.trim().lowercase()
-            val escapedName = name.replace("\"", "\\\"").trim()
-            val escapedDept = department.replace("\"", "\\\"").trim()
-
-            val teacherPayload = """
-                {
-                    "id": "$id",
-                    "name": "$escapedName",
-                    "email": "$cleanEmail",
-                    "department": "$escapedDept",
-                    "security_pin": "$securityPin",
-                    "role": "TEACHER",
-                    "is_active": $isActive,
-                    "created_at": "now()"
-                }
-            """.trimIndent()
+            val teacherPayload = JSONObject().apply {
+                put("id", id)
+                put("name", name.trim())
+                put("email", cleanEmail)
+                put("department", department.trim())
+                put("security_pin", securityPin)
+                put("role", "TEACHER")
+                put("is_active", isActive)
+                put("created_at", "now()")
+            }.toString()
 
             val request = Request.Builder()
                 .url("$supabaseUrl/rest/v1/teachers")
@@ -614,8 +593,9 @@ class SupabaseService {
     suspend fun deleteTeacherAccount(id: String): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         try {
+            val encodedId = encodeQueryParam(id)
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/teachers?id=eq.$id")
+                .url("$supabaseUrl/rest/v1/teachers?id=eq.$encodedId")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .delete()
@@ -637,16 +617,14 @@ class SupabaseService {
         if (!isConfigured()) return@withContext false
 
         try {
-            val jsonPayload = """
-                {
-                    "student_id": "$studentId",
-                    "xp_points": $xp,
-                    "coins": $coins,
-                    "speaking_score": $speakingScore,
-                    "completed_stages": $completedStages,
-                    "last_active": "now()"
-                }
-            """.trimIndent()
+            val jsonPayload = JSONObject().apply {
+                put("student_id", studentId)
+                put("xp_points", xp)
+                put("coins", coins)
+                put("speaking_score", speakingScore)
+                put("completed_stages", completedStages)
+                put("last_active", "now()")
+            }.toString()
 
             val request = Request.Builder()
                 .url("$supabaseUrl/rest/v1/student_progress")
@@ -760,23 +738,15 @@ class SupabaseService {
         if (!isConfigured()) return@withContext false
         var savedInPrimary = false
 
-        val escapedTitle = assignment.title.replace("\"", "\\\"").trim()
-        val escapedTeacher = assignment.teacherName.replace("\"", "\\\"").trim()
-        val escapedBatch = assignment.batch.replace("\"", "\\\"").trim()
-        val escapedDueDate = assignment.dueDate.replace("\"", "\\\"").trim()
-        val escapedInstructions = assignment.instructions.replace("\"", "\\\"").trim()
-
-        val jsonPayload = """
-            {
-                "id": "${assignment.id}",
-                "title": "$escapedTitle",
-                "teacher_name": "$escapedTeacher",
-                "batch": "$escapedBatch",
-                "due_date": "$escapedDueDate",
-                "instructions": "$escapedInstructions",
-                "max_points": ${assignment.maxPoints}
-            }
-        """.trimIndent()
+        val jsonPayload = JSONObject().apply {
+            put("id", assignment.id)
+            put("title", assignment.title.trim())
+            put("teacher_name", assignment.teacherName.trim())
+            put("batch", assignment.batch.trim())
+            put("due_date", assignment.dueDate.trim())
+            put("instructions", assignment.instructions.trim())
+            put("max_points", assignment.maxPoints)
+        }.toString()
 
         // 1. Try primary assignments table
         try {
@@ -831,8 +801,9 @@ class SupabaseService {
         var success = false
 
         try {
+            val encodedId = encodeQueryParam(assignmentId)
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/assignments?id=eq.$assignmentId")
+                .url("$supabaseUrl/rest/v1/assignments?id=eq.$encodedId")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .delete()
@@ -2908,17 +2879,15 @@ class SupabaseService {
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         try {
-            val jsonPayload = """
-                {
-                    "student_id": "$studentId",
-                    "current_world": "$currentWorld",
-                    "completed_levels": $completedLevels,
-                    "total_stars": $totalStars,
-                    "total_coins": $totalCoins,
-                    "total_xp": $totalXp,
-                    "last_updated": "now()"
-                }
-            """.trimIndent()
+            val jsonPayload = JSONObject().apply {
+                put("student_id", studentId)
+                put("current_world", currentWorld)
+                put("completed_levels", completedLevels)
+                put("total_stars", totalStars)
+                put("total_coins", totalCoins)
+                put("total_xp", totalXp)
+                put("last_updated", "now()")
+            }.toString()
 
             val request = Request.Builder()
                 .url("$supabaseUrl/rest/v1/student_adventure_progress")

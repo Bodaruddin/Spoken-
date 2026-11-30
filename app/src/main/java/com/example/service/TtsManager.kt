@@ -1046,7 +1046,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         apiKey: String,
         persona: NovaVoicePersona
     ): PcmAudioPayload? {
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=$apiKey"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent"
         // Guide Gemini 2.5 Flash TTS with its official concise style director for Assamese so it uses genuine
         // Assamese female phonetics (Assam, India) rather than drifting into a Bengali accent.
         val ttsPrompt = when {
@@ -1077,6 +1077,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         }
         val request = Request.Builder()
             .url(url)
+            .addHeader("x-goog-api-key", apiKey)
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 

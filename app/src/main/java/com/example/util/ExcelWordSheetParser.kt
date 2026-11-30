@@ -34,6 +34,10 @@ data class ParsedSentenceBuilderRow(
 
 object ExcelWordSheetParser {
 
+    private const val MAX_UPLOAD_BYTES = 8L * 1024L * 1024L
+    private const val MAX_XLSX_XML_BYTES = 6L * 1024L * 1024L
+    private const val MAX_ZIP_ENTRIES = 256
+
     /**
      * Parses an Excel (.xlsx) or CSV/TSV input stream from an Android content Uri or file.
      */
@@ -43,7 +47,8 @@ object ExcelWordSheetParser {
             if (resolvedName.endsWith(".xlsx", ignoreCase = true)) {
                 parseXlsxStream(stream)
             } else {
-                parseCsvStream(stream)
+                val rawText = SecurityUtils.readStreamBounded(stream, MAX_UPLOAD_BYTES).toString(Charsets.UTF_8)
+                parseRawText(rawText)
             }
         } ?: emptyList()
     }
@@ -92,16 +97,18 @@ object ExcelWordSheetParser {
         val sheetRows = mutableListOf<List<String>>()
 
         try {
-            val bytes = inputStream.readBytes()
+            val bytes = SecurityUtils.readStreamBounded(inputStream, MAX_UPLOAD_BYTES)
 
             // Pass 1: Extract sharedStrings.xml
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var entriesSeen = 0
+                while (entry != null && entriesSeen < MAX_ZIP_ENTRIES) {
+                    entriesSeen++
                     if (entry.name.equals("xl/sharedStrings.xml", ignoreCase = true) ||
                         entry.name.endsWith("sharedStrings.xml", ignoreCase = true)
                     ) {
-                        val xmlContent = zip.reader(Charsets.UTF_8).readText()
+                        val xmlContent = SecurityUtils.readZipEntryBounded(zip, MAX_XLSX_XML_BYTES).toString(Charsets.UTF_8)
                         sharedStrings.addAll(extractSharedStringsFromXml(xmlContent))
                     }
                     entry = zip.nextEntry
@@ -111,11 +118,13 @@ object ExcelWordSheetParser {
             // Pass 2: Extract sheet1.xml (or first worksheet)
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var entriesSeen = 0
+                while (entry != null && entriesSeen < MAX_ZIP_ENTRIES) {
+                    entriesSeen++
                     if (entry.name.startsWith("xl/worksheets/sheet", ignoreCase = true) &&
                         entry.name.endsWith(".xml", ignoreCase = true)
                     ) {
-                        val sheetXml = zip.reader(Charsets.UTF_8).readText()
+                        val sheetXml = SecurityUtils.readZipEntryBounded(zip, MAX_XLSX_XML_BYTES).toString(Charsets.UTF_8)
                         val rows = extractRowsFromSheetXml(sheetXml, sharedStrings)
                         if (rows.isNotEmpty()) {
                             sheetRows.addAll(rows)
@@ -161,15 +170,17 @@ object ExcelWordSheetParser {
         val sheetRows = mutableListOf<List<String>>()
 
         try {
-            val bytes = inputStream.readBytes()
+            val bytes = SecurityUtils.readStreamBounded(inputStream, MAX_UPLOAD_BYTES)
 
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var entriesSeen = 0
+                while (entry != null && entriesSeen < MAX_ZIP_ENTRIES) {
+                    entriesSeen++
                     if (entry.name.equals("xl/sharedStrings.xml", ignoreCase = true) ||
                         entry.name.endsWith("sharedStrings.xml", ignoreCase = true)
                     ) {
-                        val xmlContent = zip.reader(Charsets.UTF_8).readText()
+                        val xmlContent = SecurityUtils.readZipEntryBounded(zip, MAX_XLSX_XML_BYTES).toString(Charsets.UTF_8)
                         sharedStrings.addAll(extractSharedStringsFromXml(xmlContent))
                     }
                     entry = zip.nextEntry
@@ -178,11 +189,13 @@ object ExcelWordSheetParser {
 
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var entriesSeen = 0
+                while (entry != null && entriesSeen < MAX_ZIP_ENTRIES) {
+                    entriesSeen++
                     if (entry.name.startsWith("xl/worksheets/sheet", ignoreCase = true) &&
                         entry.name.endsWith(".xml", ignoreCase = true)
                     ) {
-                        val sheetXml = zip.reader(Charsets.UTF_8).readText()
+                        val sheetXml = SecurityUtils.readZipEntryBounded(zip, MAX_XLSX_XML_BYTES).toString(Charsets.UTF_8)
                         val rows = extractRowsFromSheetXml(sheetXml, sharedStrings)
                         if (rows.isNotEmpty()) {
                             sheetRows.addAll(rows)
@@ -463,7 +476,7 @@ Collaboration,সহযোগিতা,Xohayogita,/kəˌlæbəˈreɪʃn/,noun,Wo
                     )
                 }
             } else {
-                val rawText = stream.bufferedReader().use { it.readText() }
+                val rawText = SecurityUtils.readStreamBounded(stream, MAX_UPLOAD_BYTES).toString(Charsets.UTF_8)
                 parseMissingLettersFromText(rawText, defaultCategory)
             }
         } ?: emptyList()
@@ -534,7 +547,7 @@ FLUENCY,The ability to speak smoothly easily and naturally,General
             if (resolvedName.endsWith(".xlsx", ignoreCase = true)) {
                 parseSentenceBuildersFromXlsxStream(stream, defaultHint)
             } else {
-                val rawText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val rawText = SecurityUtils.readStreamBounded(stream, MAX_UPLOAD_BYTES).toString(Charsets.UTF_8)
                 parseSentenceBuildersFromText(rawText, defaultHint)
             }
         } ?: emptyList()

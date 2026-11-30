@@ -35,10 +35,11 @@ fun AdminCredentialsDialog(
 ) {
     val currentUser by viewModel.currentUser.collectAsState()
 
+    val hasCustomCredentials = remember { viewModel.hasCustomAdminCredentials() }
     var adminName by remember { mutableStateOf(currentUser.name) }
     var adminEmail by remember { mutableStateOf(currentUser.email) }
-    var adminPassword by remember { mutableStateOf(viewModel.adminPassword) }
-    var adminPin by remember { mutableStateOf(viewModel.adminPin) }
+    var adminPassword by remember { mutableStateOf("") }
+    var adminPin by remember { mutableStateOf("") }
 
     var passwordVisible by remember { mutableStateOf(false) }
     var pinVisible by remember { mutableStateOf(false) }
@@ -147,7 +148,14 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminPassword,
                     onValueChange = { adminPassword = it },
-                    label = { Text("Admin Master Password") },
+                    label = { Text("New Admin Password") },
+                    placeholder = {
+                        Text(
+                            if (hasCustomCredentials) "Leave blank to keep current password" else "Min 4 characters",
+                            color = Color(0xFF64748B),
+                            fontSize = 12.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(18.dp))
                     },
@@ -176,7 +184,14 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminPin,
                     onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) adminPin = it },
-                    label = { Text("4-Digit Security PIN (Quick Unlock)") },
+                    label = { Text("New Security PIN (4-6 digits)") },
+                    placeholder = {
+                        Text(
+                            if (hasCustomCredentials) "Leave blank to keep current PIN" else "4-6 digit PIN",
+                            color = Color(0xFF64748B),
+                            fontSize = 12.sp
+                        )
+                    },
                     leadingIcon = {
                         Icon(Icons.Filled.Key, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(18.dp))
                     },
@@ -246,12 +261,16 @@ fun AdminCredentialsDialog(
                                 isSuccess = false
                                 return@Button
                             }
-                            if (adminPassword.length < 4) {
+                            if ((!hasCustomCredentials && adminPassword.length < 4) ||
+                                (adminPassword.isNotEmpty() && adminPassword.length < 4)
+                            ) {
                                 feedbackMessage = "Password must be at least 4 characters."
                                 isSuccess = false
                                 return@Button
                             }
-                            if (adminPin.length < 4) {
+                            if ((!hasCustomCredentials && adminPin.length < 4) ||
+                                (adminPin.isNotEmpty() && adminPin.length < 4)
+                            ) {
                                 feedbackMessage = "Security PIN must be at least 4 digits."
                                 isSuccess = false
                                 return@Button

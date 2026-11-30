@@ -1,6 +1,7 @@
 package com.example.service
 
 import com.example.data.model.SpeakingEvaluation
+import com.example.util.SecurityUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -109,7 +110,7 @@ object GeminiSpeechEvaluator {
 
         for (candidateModel in modelsToTry) {
             try {
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent?key=$cleanKey"
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent"
                 val jsonBody = JSONObject().apply {
                     val contents = JSONArray().apply {
                         val contentObj = JSONObject().apply {
@@ -129,6 +130,7 @@ object GeminiSpeechEvaluator {
 
                 val request = Request.Builder()
                     .url(url)
+                    .addHeader("x-goog-api-key", cleanKey)
                     .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
@@ -150,7 +152,7 @@ object GeminiSpeechEvaluator {
                     } catch (_: Exception) {
                         "HTTP error ${response.code}: ${response.message}"
                     }
-                    lastErrorMessage = errorMsg
+                    lastErrorMessage = SecurityUtils.redactSecrets(errorMsg, listOf(cleanKey))
 
                     val isNoLongerAvailable = errorMsg.contains("no longer available", true) ||
                                               errorMsg.contains("deprecated", true) ||
@@ -167,7 +169,7 @@ object GeminiSpeechEvaluator {
                     }
                 }
             } catch (e: Exception) {
-                lastErrorMessage = e.message ?: "Network error"
+                lastErrorMessage = SecurityUtils.redactSecrets(e.message ?: "Network error", listOf(cleanKey))
             }
         }
 
@@ -182,15 +184,14 @@ object GeminiSpeechEvaluator {
         apiKey: String,
         modelName: String = "gpt-4o-mini"
     ): Result<ApiKeyTestResult> = withContext(Dispatchers.IO) {
-        val cleanUrl = endpointUrl.trim().removeSuffix("/")
         val cleanKey = apiKey.trim()
         val cleanModel = modelName.trim().ifEmpty { "gpt-4o-mini" }
 
-        if (cleanUrl.isEmpty()) {
-            return@withContext Result.failure(IllegalArgumentException("Endpoint URL cannot be empty."))
-        }
         if (cleanKey.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("API Key cannot be empty."))
+        }
+        val cleanUrl = SecurityUtils.validateCustomAiEndpointUrl(endpointUrl).getOrElse { err ->
+            return@withContext Result.failure(err)
         }
 
         val completionsUrl = if (cleanUrl.endsWith("/chat/completions")) cleanUrl else "$cleanUrl/chat/completions"
@@ -234,10 +235,14 @@ object GeminiSpeechEvaluator {
                 } catch (_: Exception) {
                     "HTTP ${response.code}: ${response.message}"
                 }
-                return@withContext Result.failure(Exception("Custom endpoint error: $errorMsg"))
+                return@withContext Result.failure(
+                    Exception("Custom endpoint error: ${SecurityUtils.redactSecrets(errorMsg, listOf(cleanKey))}")
+                )
             }
         } catch (e: Exception) {
-            return@withContext Result.failure(Exception("Connection error: ${e.message ?: "Failed to reach endpoint."}"))
+            return@withContext Result.failure(
+                Exception("Connection error: ${SecurityUtils.redactSecrets(e.message ?: "Failed to reach endpoint.", listOf(cleanKey))}")
+            )
         }
     }
 
@@ -340,13 +345,15 @@ object GeminiSpeechEvaluator {
         studentCefrLevel: String = "B1",
         isVoiceInput: Boolean = false
     ): Result<SpeakingEvaluation> = withContext(Dispatchers.IO) {
-        val cleanUrl = endpointUrl.trim().removeSuffix("/")
         val cleanKey = apiKey.trim()
         val cleanSpoken = spokenText.trim()
         val cleanModel = modelName.trim().ifEmpty { "gpt-4o-mini" }
 
-        if (cleanUrl.isEmpty() || cleanKey.isEmpty()) {
+        if (cleanKey.isEmpty()) {
             return@withContext Result.failure(IllegalStateException("Custom endpoint or API key is not configured."))
+        }
+        val cleanUrl = SecurityUtils.validateCustomAiEndpointUrl(endpointUrl).getOrElse { err ->
+            return@withContext Result.failure(err)
         }
         if (cleanSpoken.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("No speech input was detected."))
@@ -515,16 +522,23 @@ object GeminiSpeechEvaluator {
         append("3. Incorrect word usage & vocabulary: wrong prepositions, wrong word choice, singular/plural confusion.\n")
         append("4. Sentence structure errors: broken word order, fragments where a full verb is needed.\n")
         if (isVoiceInput) {
-            append("5. VOICE TRANSCRIPTION TOLERANCE: This response came from speech-to-text. Evaluate the spoken sentence accurately, but DO NOT mark a sentence as mistaken ONLY for missing punctuation (period/comma) or lowercase letters from voice transcription. Focus on real grammar, word choice, missing words, and verb errors.\n\n")
+            append("5. VOICE TRANSCRIPTION TOLERANCE: This response came from speech-to-text. Evaluate the spoken sentence accurately, but DO NOT mark a sentence as mistaken ONLY for missing punctuation (period/comma) or lowercase letters from voice transcription. Focus on real grammar, word choice, missing words, and verb errors.\n")
         } else {
-            append("5. Spelling mistakes: check spelling carefully in typed responses (e.g., 'scool' -> 'school', 'tommorow' -> 'tomorrow').\n\n")
+            append("5. Spelling mistakes: check spelling carefully in typed responses (e.g., 'scool' -> 'school', 'tommorow' -> 'tomorrow').\n")
         }
+        append("6. CONTEXTUAL RELEVANCE & WRONG REPLIES (CRITICAL):\n")
+        append("   - If 'Question Student Was Answering' is given, check whether the student's response actually answers that question logically and stays on topic.\n")
+        append("   - If the student gives an evasive/unhelpful reply (e.g. 'I do not know', 'I don't know', 'nothing', 'no idea', 'yes'/'no' to an open Wh-question, gibberish) OR an off-topic/mismatched answer (e.g. saying 'My name is Ali' or 'Cricket' when asked 'How are you?', or saying 'I am fine' when asked 'Where do you live?' or 'Which class do you study in?'):\n")
+        append("     * Set \"hasMistake\": true.\n")
+        append("     * Set \"correctedSentence\" to a clear, simple, natural English reply that properly answers Nova's question.\n")
+        append("     * Explain in \"explanation\" why their reply did not answer the question and how to answer it properly.\n")
+        append("     * Set overallScore and grammarScore/vocabularyScore lower (45-60) so wrong replies are not praised.\n\n")
         append("STRICT CORRECTION RULES:\n")
-        append("- Never ignore grammatical mistakes.\n")
-        append("- Never invent mistakes in a grammatically correct sentence.\n")
-        append("- Preserve the student's original meaning.\n")
+        append("- Never ignore grammatical mistakes or wrong/irrelevant replies to Nova's question.\n")
+        append("- Never invent mistakes in a grammatically correct, relevant sentence.\n")
+        append("- Preserve the student's original meaning when correcting grammar.\n")
         append("- Explain mistakes in simple, student-friendly language.\n")
-        append("- Avoid correcting informal expressions that are completely acceptable in natural conversation (e.g., \"I'm doing great, thanks!\", \"Pretty good!\").\n")
+        append("- Avoid correcting informal expressions that are completely acceptable in natural conversation (e.g., \"I'm doing great, thanks!\").\n")
         append("- Suggest \"naturalEnglish\" ONLY if it genuinely improves the phrasing or makes it more natural (otherwise set \"naturalEnglish\": \"\").\n\n")
         append("Return ONLY a valid JSON object:\n")
         append("{\n")
@@ -568,7 +582,7 @@ object GeminiSpeechEvaluator {
         studentCefrLevel: String,
         isVoiceInput: Boolean
     ): Result<GrammarEvaluationResult> {
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
         val sysInstr = buildGrammarEvaluatorSystemInstruction(isVoiceInput)
         val userPrompt = buildGrammarEvaluatorUserPrompt(
             cleanSpoken = cleanSpoken,
@@ -600,6 +614,7 @@ object GeminiSpeechEvaluator {
 
         val request = Request.Builder()
             .url(url)
+            .addHeader("x-goog-api-key", cleanKey)
             .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
@@ -629,7 +644,12 @@ object GeminiSpeechEvaluator {
             return Result.failure(Exception("Gemini grammar evaluator returned an empty response."))
         }
 
-        return parseGrammarEvaluationJson(textOutput, cleanSpoken, isVoiceInput)
+        return parseGrammarEvaluationJson(
+            textOutput = textOutput,
+            cleanSpoken = cleanSpoken,
+            isVoiceInput = isVoiceInput,
+            previousNovaQuestion = previousNovaQuestion
+        )
     }
 
     private fun evaluateGrammarStepCustomEndpoint(
@@ -695,7 +715,12 @@ object GeminiSpeechEvaluator {
             return Result.failure(Exception("Endpoint grammar evaluator returned an empty response."))
         }
 
-        return parseGrammarEvaluationJson(textOutput, cleanSpoken, isVoiceInput)
+        return parseGrammarEvaluationJson(
+            textOutput = textOutput,
+            cleanSpoken = cleanSpoken,
+            isVoiceInput = isVoiceInput,
+            previousNovaQuestion = previousNovaQuestion
+        )
     }
 
     private fun normalizeVoiceTokens(text: String): String {
@@ -708,7 +733,8 @@ object GeminiSpeechEvaluator {
     internal fun parseGrammarEvaluationJson(
         textOutput: String,
         cleanSpoken: String,
-        isVoiceInput: Boolean = false
+        isVoiceInput: Boolean = false,
+        previousNovaQuestion: String? = null
     ): Result<GrammarEvaluationResult> {
         return try {
             val cleanJsonStr = extractJsonObjectString(textOutput)
@@ -753,6 +779,7 @@ object GeminiSpeechEvaluator {
             var verifiedNatural = rawNatural
             var verifiedGrammarScore = grammarScore
             var verifiedOverallScore = overallScore
+            var verifiedVocabScore = vocabularyScore
 
             if (verifiedHasMistake && verifiedCorrected != null && isVoiceInput) {
                 if (normalizeVoiceTokens(verifiedCorrected) == normalizeVoiceTokens(cleanSpoken)) {
@@ -762,12 +789,13 @@ object GeminiSpeechEvaluator {
                 }
             }
 
-            // 2) Safety net: Never ignore obvious English mistakes even if an LLM missed one.
+            // 2) Safety net: Never ignore obvious English or contextual wrong-reply mistakes even if an LLM missed one.
             if (!verifiedHasMistake) {
                 val deterministic = HumanConversationEngine.analyzeGrammarDeterministic(
                     spoken = cleanSpoken,
                     topic = null,
-                    isVoiceInput = isVoiceInput
+                    isVoiceInput = isVoiceInput,
+                    lastNovaQuestion = previousNovaQuestion
                 )
                 if (deterministic.hasError && !deterministic.correctedSentence.isNullOrBlank()) {
                     verifiedHasMistake = true
@@ -775,9 +803,16 @@ object GeminiSpeechEvaluator {
                     verifiedExplanation = deterministic.explanation ?: deterministic.shortTip
                         ?: "Use the corrected grammar structure."
                     verifiedNatural = verifiedNatural ?: deterministic.naturalExpression
-                    verifiedGrammarScore = verifiedGrammarScore.coerceAtMost(72)
-                    verifiedOverallScore = ((pronunciationScore * 0.30) + (fluencyScore * 0.25) +
-                        (verifiedGrammarScore * 0.25) + (vocabularyScore * 0.20)).toInt().coerceIn(45, 84)
+                    if (deterministic.isContextualMistake) {
+                        verifiedGrammarScore = verifiedGrammarScore.coerceAtMost(58)
+                        verifiedVocabScore = verifiedVocabScore.coerceAtMost(52)
+                        verifiedOverallScore = ((pronunciationScore * 0.25) + (fluencyScore * 0.25) +
+                            (verifiedGrammarScore * 0.25) + (verifiedVocabScore * 0.25)).toInt().coerceIn(38, 58)
+                    } else {
+                        verifiedGrammarScore = verifiedGrammarScore.coerceAtMost(72)
+                        verifiedOverallScore = ((pronunciationScore * 0.30) + (fluencyScore * 0.25) +
+                            (verifiedGrammarScore * 0.25) + (verifiedVocabScore * 0.20)).toInt().coerceIn(45, 84)
+                    }
                 }
             }
 
@@ -799,7 +834,7 @@ object GeminiSpeechEvaluator {
                     pronunciationScore = pronunciationScore,
                     fluencyScore = fluencyScore,
                     grammarScore = verifiedGrammarScore,
-                    vocabularyScore = vocabularyScore,
+                    vocabularyScore = verifiedVocabScore,
                     cefrLevel = cefrLevel,
                     feedback = feedback,
                     suggestedImprovement = suggestedImprovement,
@@ -833,10 +868,10 @@ object GeminiSpeechEvaluator {
 
         append("MANDATORY CORRECTION & FEEDBACK RULES:\n")
         if (grammarEval?.hasMistake == true) {
-            append("- A genuine English mistake WAS detected in the student's sentence.\n")
-            append("- NEVER say \"Excellent!\", \"Perfect!\", or pretend the sentence had no mistakes.\n")
-            append("- Preserve the student's original meaning.\n")
-            append("- The app will render the mandatory ❌/✅/📖/🌟 correction header automatically. So in \"aiCoachResponse\", DO NOT repeat \"Excellent\" or contradict the correction — react warmly to their idea in 1 natural sentence, then ask ONE lively, connected follow-up question.\n")
+            append("- A genuine English or contextual reply mistake WAS detected in the student's response.\n")
+            append("- NEVER say \"Excellent!\", \"Perfect!\", \"Great job!\", or pretend the reply had no mistakes.\n")
+            append("- If the student gave an off-topic, evasive (e.g., \"I do not know\"), or mismatched answer to the previous question, gently guide them to try answering that question properly using the corrected example, rather than ignoring their wrong reply.\n")
+            append("- The app will render the mandatory ❌/✅/📖/🌟 correction header automatically. So in \"aiCoachResponse\", DO NOT repeat \"Excellent\" or contradict the correction — encourage them warmly in 1 natural sentence, then ask ONE lively, connected follow-up question (or gently re-ask the question if they didn't answer it).\n")
         } else {
             append("- The student's sentence IS grammatically correct.\n")
             append("- Cheerfully appreciate what they shared and confirm their English was spot-on (e.g., \"Love that! Your sentence is grammatically correct.\").\n")
@@ -981,7 +1016,7 @@ object GeminiSpeechEvaluator {
                 studentCefrLevel = studentCefrLevel,
                 grammarEval = grammarEval
             )
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
             val priorHistory = stripTrailingDuplicateStudentTurn(conversationHistory, cleanSpoken)
             val previouslyAsked = collectPreviouslyAskedQuestions(priorHistory, previousNovaQuestion)
 
@@ -1084,6 +1119,7 @@ object GeminiSpeechEvaluator {
 
             val request = Request.Builder()
                 .url(url)
+                .addHeader("x-goog-api-key", cleanKey)
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
@@ -1363,7 +1399,7 @@ object GeminiSpeechEvaluator {
             for (useThinkingConfig in attemptWithThinking) {
                 currentCoroutineContext().ensureActive()
                 try {
-                    val streamUrl = "https://generativelanguage.googleapis.com/v1beta/models/$activeModel:streamGenerateContent?alt=sse&key=$cleanKey"
+                    val streamUrl = "https://generativelanguage.googleapis.com/v1beta/models/$activeModel:streamGenerateContent?alt=sse"
                     val jsonBody = buildNovaGeminiRequestBody(
                         systemPrompt = systemPrompt,
                         contents = contents,
@@ -1372,6 +1408,7 @@ object GeminiSpeechEvaluator {
                     )
                     val request = Request.Builder()
                         .url(streamUrl)
+                        .addHeader("x-goog-api-key", cleanKey)
                         .addHeader("Accept", "text/event-stream")
                         .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                         .build()
@@ -1560,15 +1597,17 @@ object GeminiSpeechEvaluator {
         responseLanguage: String = "Auto",
         onDelta: (String) -> Unit = {}
     ): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
-        val cleanUrl = endpointUrl.trim().removeSuffix("/")
         val cleanKey = apiKey.trim()
         val cleanPrompt = userPrompt.trim().ifBlank {
             if (attachments.isNotEmpty()) "Please inspect the attached content carefully and solve or explain every part step-by-step." else ""
         }
         val cleanModel = modelName.trim().ifEmpty { "gpt-4o-mini" }
 
-        if (cleanUrl.isEmpty() || cleanKey.isEmpty()) {
+        if (cleanKey.isEmpty()) {
             return@withContext Result.failure(IllegalStateException("Custom endpoint or API key is not configured."))
+        }
+        val cleanUrl = SecurityUtils.validateCustomAiEndpointUrl(endpointUrl).getOrElse { err ->
+            return@withContext Result.failure(err)
         }
         if (cleanPrompt.isEmpty() && attachments.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("Prompt cannot be empty."))
@@ -1886,9 +1925,10 @@ object GeminiSpeechEvaluator {
         jsonBody: JSONObject
     ): Result<Pair<String, String>> {
         return try {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$activeModel:generateContent?key=$cleanKey"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$activeModel:generateContent"
             val request = Request.Builder()
                 .url(url)
+                .addHeader("x-goog-api-key", cleanKey)
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             httpClient.newCall(request).execute().use { response ->
@@ -2063,7 +2103,7 @@ object GeminiSpeechEvaluator {
         extractGeminiChunkAndFinishReason(rawJson).first
 
     private fun parseApiErrorMessage(responseBody: String, fallback: String): String {
-        return try {
+        val raw = try {
             JSONObject(responseBody)
                 .optJSONObject("error")
                 ?.optString("message")
@@ -2072,6 +2112,7 @@ object GeminiSpeechEvaluator {
         } catch (_: Exception) {
             fallback
         }
+        return SecurityUtils.redactSecrets(raw)
     }
 
     private fun buildAttachmentAugmentedPrompt(

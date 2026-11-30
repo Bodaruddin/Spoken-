@@ -34,7 +34,8 @@ object HumanConversationEngine {
         val naturalExpression: String? = null,
         val explanation: String? = null,
         val spokenCorrectionLine: String? = null,
-        val shortTip: String? = null
+        val shortTip: String? = null,
+        val isContextualMistake: Boolean = false
     )
 
     private val genericNames = setOf(
@@ -68,16 +69,29 @@ object HumanConversationEngine {
     )
 
     /**
-     * Public deterministic grammar analyzer used both by the local fallback engine
+     * Public deterministic grammar & contextual relevance analyzer used both by the local fallback engine
      * and as a safety verification layer for Cloud Gemini evaluation.
      */
     fun analyzeGrammarDeterministic(
         spoken: String,
         topic: SpeakingPrompt? = null,
-        isVoiceInput: Boolean = false
+        isVoiceInput: Boolean = false,
+        lastNovaQuestion: String? = null
     ): GrammarAnalysis {
         val domain = if (topic != null) resolveTopicDomain(topic) else TopicDomain.CUSTOM
-        return analyzeStudentEnglish(spoken, domain, isVoiceInput)
+        val evasiveOrGibberish = detectEvasiveOrNonsenseReply(spoken, lastNovaQuestion, topic)
+        if (evasiveOrGibberish != null) {
+            return evasiveOrGibberish
+        }
+        val grammar = analyzeStudentEnglish(spoken, domain, isVoiceInput)
+        if (grammar.hasError) {
+            return grammar
+        }
+        val contextualMismatch = analyzeContextualReply(spoken, lastNovaQuestion, topic, domain)
+        if (contextualMismatch != null) {
+            return contextualMismatch
+        }
+        return grammar
     }
 
     /**
@@ -225,8 +239,13 @@ object HumanConversationEngine {
         val domain = resolveTopicDomain(topic)
         val previouslyAsked = collectAskedQuestions(previousMessages, lastNovaQuestion)
 
-        val grammar = analyzeStudentEnglish(cleanSpoken, domain, isVoiceInput)
-        val studentAskedQuestion = detectAndAnswerStudentQuestion(cleanSpoken, lower, topic)
+        val grammar = analyzeGrammarDeterministic(
+            spoken = cleanSpoken,
+            topic = topic,
+            isVoiceInput = isVoiceInput,
+            lastNovaQuestion = lastNovaQuestion
+        )
+        val studentAskedQuestion = if (grammar.isContextualMistake) null else detectAndAnswerStudentQuestion(cleanSpoken, lower, topic)
 
         // Closing session summary after completing target turns
         if (currentTurn >= targetTurns) {
@@ -253,16 +272,28 @@ object HumanConversationEngine {
             currentTurn = currentTurn
         )
 
-        val chosenQuestion = ensureSingleQuestion(
-            pickFreshTopicQuestion(
-                candidates = candidates,
-                previouslyAsked = previouslyAsked,
-                topic = topic,
-                domain = domain,
-                cleanSpoken = cleanSpoken,
-                currentTurn = currentTurn
+        val lastNovaEval = previousMessages.lastOrNull { it.isNova }?.evaluation
+        val alreadyRetriedSameTurn = lastNovaEval?.hasGrammarMistake == true &&
+            lastNovaEval.detectedWeakWords.contains("contextual-retry")
+
+        val shouldPromptRetry = grammar.isContextualMistake &&
+            !alreadyRetriedSameTurn &&
+            lastNovaQuestion.isNotBlank()
+
+        val chosenQuestion = if (shouldPromptRetry) {
+            buildRetryQuestionForPrompt(lastNovaQuestion, topic)
+        } else {
+            ensureSingleQuestion(
+                pickFreshTopicQuestion(
+                    candidates = candidates,
+                    previouslyAsked = previouslyAsked,
+                    topic = topic,
+                    domain = domain,
+                    cleanSpoken = cleanSpoken,
+                    currentTurn = currentTurn
+                )
             )
-        )
+        }
 
         val continuationParts = mutableListOf<String>()
         if (studentAskedQuestion != null) {
@@ -270,7 +301,9 @@ object HumanConversationEngine {
         }
 
         val fullReply = if (grammar.hasError && !grammar.correctedSentence.isNullOrBlank()) {
-            if (words.size >= 5 && reaction.isNotBlank() && !isGenericPraise(reaction)) {
+            if (shouldPromptRetry) {
+                continuationParts.add("Let's try answering that one more time using the example above.")
+            } else if (!grammar.isContextualMistake && words.size >= 5 && reaction.isNotBlank() && !isGenericPraise(reaction)) {
                 continuationParts.add(reaction)
             }
             continuationParts.add(chosenQuestion)
@@ -301,27 +334,47 @@ object HumanConversationEngine {
                 .replace(Regex("\\s+"), " ").trim()
         }
 
-        val adjustedGrammarScore = if (grammar.hasError) {
-            baseEval.grammarScore.coerceAtMost(72)
-        } else {
-            baseEval.grammarScore.coerceAtLeast(86)
+        val adjustedGrammarScore = when {
+            grammar.isContextualMistake -> baseEval.grammarScore.coerceAtMost(58)
+            grammar.hasError -> baseEval.grammarScore.coerceAtMost(72)
+            else -> baseEval.grammarScore.coerceAtLeast(86)
         }
-        val adjustedOverall = if (grammar.hasError) {
-            ((baseEval.pronunciationScore * 0.30) + (baseEval.fluencyScore * 0.25) +
-                (adjustedGrammarScore * 0.25) + (baseEval.vocabularyScore * 0.20)).toInt().coerceIn(45, 84)
+        val adjustedVocabScore = if (grammar.isContextualMistake) {
+            baseEval.vocabularyScore.coerceAtMost(52)
         } else {
-            baseEval.overallScore.coerceAtLeast(80)
+            baseEval.vocabularyScore
+        }
+        val adjustedOverall = when {
+            grammar.isContextualMistake ->
+                ((baseEval.pronunciationScore * 0.25) + (baseEval.fluencyScore * 0.25) +
+                    (adjustedGrammarScore * 0.25) + (adjustedVocabScore * 0.25)).toInt().coerceIn(38, 58)
+            grammar.hasError ->
+                ((baseEval.pronunciationScore * 0.30) + (baseEval.fluencyScore * 0.25) +
+                    (adjustedGrammarScore * 0.25) + (adjustedVocabScore * 0.20)).toInt().coerceIn(45, 84)
+            else ->
+                baseEval.overallScore.coerceAtLeast(80)
         }
 
         val computedCefr = baseEval.cefrLevel.ifBlank { computeCefrFromScore(adjustedOverall) }
-        val resolvedHint = hintOverride ?: buildHintForQuestion(chosenQuestion, topic)
+        val resolvedHint = if (shouldPromptRetry) {
+            grammar.shortTip ?: buildHintForQuestion(chosenQuestion, topic)
+        } else {
+            hintOverride ?: buildHintForQuestion(chosenQuestion, topic)
+        }
         val resolvedExamples = ExampleAnswerGenerator.generateForQuestion(chosenQuestion, topic)
         val improvedTip = grammar.explanation ?: grammar.shortTip ?: baseEval.suggestedImprovement
+        val weakWords = if (shouldPromptRetry) {
+            (baseEval.detectedWeakWords + "contextual-retry").distinct()
+        } else {
+            baseEval.detectedWeakWords
+        }
 
         return baseEval.copy(
             overallScore = adjustedOverall,
             grammarScore = adjustedGrammarScore,
+            vocabularyScore = adjustedVocabScore,
             cefrLevel = computedCefr,
+            detectedWeakWords = weakWords,
             aiCoachResponse = fullReply,
             followUpQuestion = chosenQuestion,
             suggestedImprovement = improvedTip,
@@ -857,6 +910,30 @@ object HumanConversationEngine {
             )
         }
 
+        // 8b. Singular third-person family/person noun + base verb ("My father work..." -> "My father works...")
+        for ((baseForm, sForm) in singularSubjMissingS) {
+            val r = Regex("""\bmy\s+(father|mother|mom|dad|brother|sister|friend|teacher|uncle|aunt|cousin)\s+$baseForm\b""", RegexOption.IGNORE_CASE)
+            r.find(trimmed)?.let { m ->
+                val roleWord = m.groupValues[1]
+                val beforeMatch = trimmed.substring(0, m.range.first).lowercase().trimEnd()
+                val precededByAux = beforeMatch.endsWith("does") || beforeMatch.endsWith("did") ||
+                    beforeMatch.endsWith("will") || beforeMatch.endsWith("can") ||
+                    beforeMatch.endsWith("could") || beforeMatch.endsWith("should") ||
+                    beforeMatch.endsWith("would")
+                if (!precededByAux) {
+                    val fixed = trimmed.replace(r, "My $roleWord $sForm").replaceFirstChar { it.uppercaseChar() }.ensureSentencePeriod()
+                    val exp = "Since \"my $roleWord\" is singular (like he/she), add -s/-es to the verb: \"My $roleWord $sForm\"."
+                    return GrammarAnalysis(
+                        hasError = true,
+                        correctedSentence = fixed,
+                        explanation = exp,
+                        spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                        shortTip = exp
+                    )
+                }
+            }
+        }
+
         // 9. Past time markers ("yesterday", "last night", "last week") with present verb
         val pastTimeMarker = Regex("""\b(yesterday|last\s+night|last\s+week|last\s+month|days\s+ago)\b""", RegexOption.IGNORE_CASE)
         if (pastTimeMarker.containsMatchIn(lower) &&
@@ -889,12 +966,17 @@ object HumanConversationEngine {
             }
         }
 
-        // 10. "didn't went / came / saw / ate / did / had" -> base verb
+        // 10. "didn't went / came / saw / ate / did / had / knew / thought..." -> base verb
         val didnTFixes = mapOf(
             "went" to "go", "came" to "come", "saw" to "see",
             "ate" to "eat", "did" to "do", "had" to "have",
             "took" to "take", "made" to "make", "woke" to "wake",
-            "studied" to "study", "played" to "play"
+            "studied" to "study", "played" to "play", "knew" to "know",
+            "thought" to "think", "said" to "say", "told" to "tell",
+            "gave" to "give", "got" to "get", "bought" to "buy",
+            "wrote" to "write", "drank" to "drink", "slept" to "sleep",
+            "met" to "meet", "found" to "find", "felt" to "feel",
+            "heard" to "hear", "kept" to "keep", "left" to "leave", "lost" to "lose"
         )
         for ((pastForm, baseForm) in didnTFixes) {
             val r = Regex("""\b(didn't|did\s+not)\s+$pastForm\b""", RegexOption.IGNORE_CASE)
@@ -990,7 +1072,157 @@ object HumanConversationEngine {
             )
         }
 
-        // 12b. Common article/plural/preposition errors
+        // 12b. Additional common learner grammar errors (missing "am/is/are", articles, prepositions)
+        Regex("""^\s*(?:i|me)\s+(fine|good|great|well|happy|sad|tired|busy|okay|ok|ready|sorry|sick|hungry|sleepy|excited|nervous|bored|angry|lonely|confused)(.*)$""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val adj = m.groupValues[1].lowercase()
+                val rest = m.groupValues[2].trim()
+                val formattedRest = when {
+                    rest.isBlank() -> ""
+                    rest.startsWith(",") || rest.startsWith(".") || rest.startsWith("!") -> rest
+                    rest.lowercase().startsWith("thank") || rest.lowercase().startsWith("and ") -> ", $rest"
+                    else -> " $rest"
+                }
+                val fixed = "I am $adj$formattedRest".ensureSentencePeriod()
+                val exp = "Use \"I am\" (with the linking verb \"am\") before \"$adj\" to form a complete sentence."
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        Regex("""^\s*i\s+doing\s+(fine|good|great|well|okay|ok)(.*)$""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val adj = m.groupValues[1].lowercase()
+                val rest = m.groupValues[2].trim()
+                val suffix = if (rest.isBlank()) "" else if (rest.startsWith(",")) rest else " $rest"
+                val fixed = "I am doing $adj$suffix".ensureSentencePeriod()
+                val exp = "Include \"am\" before \"doing\" in present continuous: \"$fixed\""
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        Regex("""^\s*(?:i|me)\s+from\s+([A-Za-z][A-Za-z ]{1,25})\s*[.!]?\s*$""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val place = m.groupValues[1].trim().split(" ").joinToString(" ") { w -> w.replaceFirstChar { it.uppercaseChar() } }
+                val fixed = "I am from $place."
+                val exp = "Include \"am\" after \"I\" when saying where you are from: \"$fixed\""
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        Regex("""\bi\s+(?:am|'m)\s+(student|teacher|boy|girl|doctor|engineer|singer|player|farmer|driver)\b""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val noun = m.groupValues[1].lowercase()
+                val article = if (noun.startsWith("e") || noun.startsWith("a") || noun.startsWith("i") || noun.startsWith("o") || noun.startsWith("u")) "an" else "a"
+                val fixed = trimmed.replace(
+                    Regex("""\b[Ii]\s+(?:am|'m)\s+${Regex.escape(noun)}\b""", RegexOption.IGNORE_CASE),
+                    "I am $article $noun"
+                ).ensureSentencePeriod()
+                val exp = "Use the article \"$article\" before singular countable nouns like \"$noun\"."
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        Regex("""^\s*i\s+(studying|living|going|reading|working|playing|eating|watching|learning)\b(.*)$""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val verbIng = m.groupValues[1].lowercase()
+                val rest = m.groupValues[2]
+                val fixed = "I am $verbIng$rest".ensureSentencePeriod()
+                val exp = "Use \"am\" before \"-ing\" verbs like \"$verbIng\" in the present continuous tense."
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        Regex("""\bi\s+(?:study|read)\s+(class|grade)\s+(\d{1,2}[A-Za-z]?)\b""", RegexOption.IGNORE_CASE)
+            .find(trimmed)?.let { m ->
+                val cls = m.groupValues[2].uppercase()
+                val fixed = "I study in Class $cls."
+                val exp = "Use the preposition \"in\" before \"Class $cls\": \"I study in Class $cls.\""
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = fixed,
+                    naturalExpression = "I am in Class $cls.",
+                    explanation = exp,
+                    spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                    shortTip = exp
+                )
+            }
+
+        if (Regex("""^\s*i\s*(?:am|'m)\s+(?:very\s+|so\s+)?boring\s*[.!]?\s*$""", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) {
+            val fixed = "I am bored."
+            val exp = "Use \"bored\" to describe how you feel, and \"boring\" to describe something that makes you feel bored."
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = fixed,
+                explanation = exp,
+                spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                shortTip = exp
+            )
+        }
+
+        if (Regex("""\bthanks\s+you\b|\bthankyou\b""", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) {
+            val fixed = trimmed.replace(Regex("""\bthanks\s+you\b|\bthankyou\b""", RegexOption.IGNORE_CASE), "thank you")
+                .replaceFirstChar { it.uppercaseChar() }.ensureSentencePeriod()
+            val exp = "Write \"thank you\" as two words without an \"s\" on \"thank\"."
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = fixed,
+                explanation = exp,
+                spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                shortTip = exp
+            )
+        }
+
+        if (Regex("""\bi\s+(?:not|no)\s+know\b|\bi\s+am\s+not\s+know\b""", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) {
+            val fixed = "I do not know."
+            val exp = "Use \"do not\" (or \"don't\") before \"know\" to form a negative sentence in simple present."
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = fixed,
+                explanation = exp,
+                spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                shortTip = exp
+            )
+        }
+
+        if (Regex("""\bmy\s+name\s+are\b""", RegexOption.IGNORE_CASE).containsMatchIn(trimmed)) {
+            val fixed = trimmed.replace(Regex("""\bmy\s+name\s+are\b""", RegexOption.IGNORE_CASE), "My name is")
+                .ensureSentencePeriod()
+            val exp = "Use singular \"is\" with \"My name\", not \"are\"."
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = fixed,
+                explanation = exp,
+                spokenCorrectionLine = "Good try! Say \"$fixed\" $exp",
+                shortTip = exp
+            )
+        }
+
+        // 12c. Common article/plural/preposition errors
         val quickFixes = listOf(
             Triple(Regex("""\ba\s+(apple|orange|umbrella|elephant|hour|exam|idea|answer)\b""", RegexOption.IGNORE_CASE), "an $1", "Use \"an\" before words that start with a vowel sound."),
             Triple(Regex("""\ban\s+(book|school|boy|girl|teacher|car|pen|friend|dog|cat|house)\b""", RegexOption.IGNORE_CASE), "a $1", "Use \"a\" before words that start with a consonant sound."),
@@ -1061,6 +1293,404 @@ object HumanConversationEngine {
             hasError = false,
             explanation = "Your sentence is grammatically correct!"
         )
+    }
+
+    // =========================================================================
+    // CONTEXTUAL RELEVANCE & WRONG-REPLY DETECTION
+    // =========================================================================
+
+    private fun detectEvasiveOrNonsenseReply(
+        spoken: String,
+        lastNovaQuestion: String?,
+        topic: SpeakingPrompt?
+    ): GrammarAnalysis? {
+        val trimmed = spoken.trim()
+        val normalized = trimmed.lowercase()
+            .replace(Regex("[^a-z0-9'\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val qClean = if (lastNovaQuestion.isNullOrBlank()) "" else AssameseTranslator.extractCleanQuestion(lastNovaQuestion).trim()
+        val qLower = qClean.lowercase()
+
+        val evasiveSet = setOf(
+            "i do not know", "i don't know", "i dont know", "dont know", "don't know", "idk",
+            "i not know", "i no know", "i am not know", "no idea", "i have no idea",
+            "not sure", "i am not sure", "i'm not sure", "im not sure",
+            "nothing", "none", "nil", "na", "n a", "skip", "pass", "next",
+            "whatever", "huh", "what", "why", "umm", "um", "uh", "hmm", "hm",
+            "err", "blah", "test", "testing", "asdf", "qwerty", "xyz", "abc"
+        )
+        val isEvasive = normalized in evasiveSet ||
+            Regex("""^(?:i\s+(?:really\s+)?)?(?:do\s+not|don't|dont|not|no)\s+know\b""").containsMatchIn(normalized)
+        val isBareGibberish = normalized.isBlank() ||
+            Regex("""^[a-z]{1,2}$""").matches(normalized) && normalized !in setOf("hi", "ok", "no") ||
+            Regex("""^(.)\1{2,}$""").matches(normalized)
+
+        val isOpenWhQuestion = qLower.startsWith("what") || qLower.startsWith("which") ||
+            qLower.startsWith("where") || qLower.startsWith("when") ||
+            qLower.startsWith("who") || qLower.startsWith("why") ||
+            qLower.startsWith("how") || qLower.contains("how are you") ||
+            qLower.contains("what is your") || qLower.contains("which class") ||
+            qLower.contains("where do you")
+
+        val isBareYesNoOnOpenQuestion = isOpenWhQuestion &&
+            normalized in setOf("yes", "yeah", "yep", "no", "nope", "ok", "okay", "sure", "maybe")
+
+        if (!isEvasive && !isBareGibberish && !isBareYesNoOnOpenQuestion) {
+            return null
+        }
+
+        val (suggestedReply, naturalSuggestion, explanationText, tipText) = buildContextualModelReply(
+            lastNovaQuestion = qClean,
+            topic = topic,
+            reason = when {
+                isBareGibberish -> "That doesn't look like a clear English reply."
+                isBareYesNoOnOpenQuestion -> "\"$trimmed\" doesn't answer an open question."
+                else -> "\"$trimmed\" doesn't answer Nova's question."
+            }
+        )
+
+        return GrammarAnalysis(
+            hasError = true,
+            correctedSentence = suggestedReply,
+            naturalExpression = naturalSuggestion,
+            explanation = explanationText,
+            spokenCorrectionLine = "Let's try a better reply! You can say: \"$suggestedReply\"",
+            shortTip = tipText,
+            isContextualMistake = true
+        )
+    }
+
+    private fun analyzeContextualReply(
+        spoken: String,
+        lastNovaQuestion: String?,
+        topic: SpeakingPrompt?,
+        domain: TopicDomain
+    ): GrammarAnalysis? {
+        if (lastNovaQuestion.isNullOrBlank()) return null
+        val qClean = AssameseTranslator.extractCleanQuestion(lastNovaQuestion).trim()
+        if (qClean.isBlank()) return null
+
+        val trimmed = spoken.trim()
+        val lower = trimmed.lowercase()
+        val qLower = qClean.lowercase()
+        val words = lower.split(Regex("\\s+")).filter { it.isNotBlank() }
+
+        // Pure digits-only answer (e.g., "15" or "123")
+        val isDigitsOnly = Regex("""^\d{1,5}$""").matches(trimmed)
+
+        // 1. "How are you?" / "How's your day?" / "How are you feeling?"
+        if (qLower.contains("how are you") || qLower.contains("how's your day") ||
+            qLower.contains("how has your day") || qLower.contains("how are you doing") ||
+            qLower.contains("how are you feeling")
+        ) {
+            val hasMoodWord = hasAnyWord(
+                lower,
+                listOf(
+                    "fine", "good", "great", "well", "happy", "okay", "ok", "tired", "busy",
+                    "sad", "excited", "nice", "awesome", "wonderful", "fantastic", "amazing",
+                    "blessed", "alright", "better", "sick", "hungry", "sleepy", "bad", "rough",
+                    "hard", "bored", "nervous", "relaxed", "fresh", "energetic", "feeling"
+                )
+            ) || lower.contains("not bad") || lower.contains("pretty good") ||
+                lower.contains("doing well") || lower.contains("doing great") ||
+                hasAnyWord(lower, listOf("hi", "hello", "hey", "good morning", "good evening", "good afternoon", "namaskar"))
+
+            if (!hasMoodWord) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I am doing well, thank you!",
+                    naturalExpression = "I'm doing great, thanks for asking!",
+                    explanation = "That doesn't answer \"$qClean\". Share how you are feeling today, like \"I am fine, thank you.\"",
+                    spokenCorrectionLine = "Let's check your reply. When someone asks how you are, say: \"I am doing well, thank you!\"",
+                    shortTip = "Share how you feel today, e.g., \"I am fine, thank you!\"",
+                    isContextualMistake = true
+                )
+            }
+            return null
+        }
+
+        // 2. "What is your name?" / "What's your name?"
+        if (qLower.contains("your name") || qLower.contains("who are you")) {
+            val extractedName = extractSpokenPersonName(trimmed)
+            val singleNonStopName = words.size in 1..2 &&
+                words.all { it.matches(Regex("[a-z]+")) } &&
+                words.none { it in stopWords || it in nonNameAdjectivesAndNouns }
+            val hasNameSignal = extractedName != null || singleNonStopName ||
+                lower.contains("name is") || lower.contains("call me")
+            if (!hasNameSignal || isDigitsOnly) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "My name is Aarav.",
+                    naturalExpression = "I'm Aarav, nice to meet you!",
+                    explanation = "That doesn't answer \"$qClean\". Introduce yourself using \"My name is ...\" or \"I am ...\".",
+                    spokenCorrectionLine = "Let's check your reply. Introduce yourself by saying: \"My name is ...\"",
+                    shortTip = "Reply with your name: \"My name is ...\"",
+                    isContextualMistake = true
+                )
+            }
+            return null
+        }
+
+        // 3. "How old are you?"
+        if (qLower.contains("how old are you")) {
+            val hasAgeSignal = Regex("""\d{1,2}""").containsMatchIn(lower) ||
+                hasAnyWord(lower, listOf("five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "years", "age"))
+            if (!hasAgeSignal) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I am 15 years old.",
+                    naturalExpression = "I'm 15.",
+                    explanation = "That doesn't answer \"$qClean\". State your age with a number, like \"I am 15 years old.\"",
+                    spokenCorrectionLine = "Let's check your reply. Say your age like: \"I am 15 years old.\"",
+                    shortTip = "Reply using a number: \"I am ... years old.\"",
+                    isContextualMistake = true
+                )
+            }
+            if (isDigitsOnly) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I am $trimmed years old.",
+                    explanation = "Try answering in a full sentence instead of just a number: \"I am $trimmed years old.\"",
+                    spokenCorrectionLine = "Good! Try saying a full sentence: \"I am $trimmed years old.\"",
+                    shortTip = "Use a full sentence: \"I am $trimmed years old.\"",
+                    isContextualMistake = false
+                )
+            }
+            return null
+        }
+
+        // 4. "Which class do you study in?" / "What grade..."
+        if (qLower.contains("which class") || qLower.contains("what class") ||
+            qLower.contains("which grade") || qLower.contains("what grade")
+        ) {
+            val hasClassSignal = Regex("""\b(class|grade|std|standard|year|semester|college|university|school|degree|graduate|graduated|xii|xi|ix|viii|vii|vi|iv|iii|ii)\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) ||
+                Regex("""\b(?:class|grade|std|standard)\s+(?:i|v|x)\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) ||
+                Regex("""\b(1[0-2]|[1-9])(?:th|st|nd|rd)?\b""").containsMatchIn(lower)
+            if (!hasClassSignal) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I study in Class 9.",
+                    naturalExpression = "I am in Class 9.",
+                    explanation = "That doesn't answer \"$qClean\". Mention your class or grade, like \"I study in Class 9.\"",
+                    spokenCorrectionLine = "Let's check your reply. Say which class you study in, like: \"I study in Class 9.\"",
+                    shortTip = "Say \"I study in Class ...\" or \"I am in Class ...\"",
+                    isContextualMistake = true
+                )
+            }
+            if (isDigitsOnly) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I study in Class $trimmed.",
+                    naturalExpression = "I am in Class $trimmed.",
+                    explanation = "Answer in a full sentence: \"I study in Class $trimmed.\"",
+                    spokenCorrectionLine = "Good! Say a full sentence: \"I study in Class $trimmed.\"",
+                    shortTip = "Say \"I study in Class $trimmed.\"",
+                    isContextualMistake = false
+                )
+            }
+            return null
+        }
+
+        // 5. "Where do you live?" / "Where are you from?"
+        if (qLower.contains("where do you live") || qLower.contains("where are you from") ||
+            qLower.contains("which city") || qLower.contains("which town")
+        ) {
+            val extractedPlace = extractPlace(trimmed, lower)
+            val hasPlaceSignal = extractedPlace != null ||
+                hasAnyWord(lower, listOf("live", "from", "stay", "city", "town", "village", "district", "state", "country", "home", "hostel", "near"))
+            val looksLikeMoodOrAge = Regex("""\byears?\s+old\b""").containsMatchIn(lower) ||
+                (words.size <= 4 && hasAnyWord(lower, listOf("fine", "good", "great", "okay", "ok", "happy", "tired")))
+            if ((!hasPlaceSignal && (looksLikeMoodOrAge || isDigitsOnly || words.any { it in nonNameAdjectivesAndNouns })) ||
+                (words.size == 1 && !hasPlaceSignal && words[0] in stopWords)
+            ) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "I live in Guwahati.",
+                    naturalExpression = "I am from Guwahati, Assam.",
+                    explanation = "That doesn't answer \"$qClean\". Name your city, town, or village using \"I live in ...\".",
+                    spokenCorrectionLine = "Let's check your reply. Say where you live, like: \"I live in Guwahati.\"",
+                    shortTip = "Say \"I live in ...\" with your city or town.",
+                    isContextualMistake = true
+                )
+            }
+            return null
+        }
+
+        // 6. Time questions ("What time...", "When do you...")
+        if (qLower.startsWith("what time") || qLower.startsWith("at what time") || qLower.startsWith("when do you")) {
+            val hasTimeSignal = extractTimeMention(trimmed) != null ||
+                Regex("""\d""").containsMatchIn(lower) ||
+                hasAnyWord(lower, listOf("am", "pm", "morning", "afternoon", "evening", "night", "noon", "midnight", "early", "late", "hour", "hours", "minute", "minutes", "day", "days", "everyday", "daily", "always", "usually", "often", "sometimes", "never", "weekend", "weekends", "weekdays", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "after", "before"))
+            if (!hasTimeSignal) {
+                val (suggested, natural, exp, tip) = buildContextualModelReply(
+                    lastNovaQuestion = qClean,
+                    topic = topic,
+                    reason = "That doesn't answer the time question."
+                )
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = suggested,
+                    naturalExpression = natural,
+                    explanation = exp,
+                    spokenCorrectionLine = "Let's check your reply. Give a clear time, like: \"$suggested\"",
+                    shortTip = tip,
+                    isContextualMistake = true
+                )
+            }
+            return null
+        }
+
+        // 7. "How many people are in your family?"
+        if (qLower.contains("how many") && qLower.contains("family")) {
+            val hasCountSignal = Regex("""\d""").containsMatchIn(lower) ||
+                hasAnyWord(lower, listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "parents", "mother", "father", "brother", "sister", "members", "people", "persons", "only me"))
+            if (!hasCountSignal) {
+                return GrammarAnalysis(
+                    hasError = true,
+                    correctedSentence = "There are four people in my family.",
+                    naturalExpression = "We are a family of four.",
+                    explanation = "That doesn't answer \"$qClean\". Mention the number of people in your family.",
+                    spokenCorrectionLine = "Let's check your reply. You can say: \"There are four people in my family.\"",
+                    shortTip = "Say \"There are ... people in my family.\"",
+                    isContextualMistake = true
+                )
+            }
+            return null
+        }
+
+        // 8. Pure digits-only reply on a non-numeric question
+        if (isDigitsOnly) {
+            val (suggested, natural, exp, tip) = buildContextualModelReply(
+                lastNovaQuestion = qClean,
+                topic = topic,
+                reason = "A number alone doesn't answer this question."
+            )
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = suggested,
+                naturalExpression = natural,
+                explanation = exp,
+                spokenCorrectionLine = "Let's try a complete sentence: \"$suggested\"",
+                shortTip = tip,
+                isContextualMistake = true
+            )
+        }
+
+        // 9. Mood-only reply ("I am fine") when asked about a subject, hobby, food, place, or career
+        val isUnrelatedMoodOnly = words.size <= 5 &&
+            hasAnyWord(lower, listOf("fine", "good", "great", "okay", "ok")) &&
+            (qLower.contains("favourite") || qLower.contains("favorite") || qLower.contains("subject") ||
+                qLower.contains("hobby") || qLower.contains("free time") || qLower.contains("dish") ||
+                qLower.contains("meal") || qLower.contains("food") || qLower.contains("career") ||
+                qLower.contains("dream") || qLower.contains("visit")) &&
+            findHobbyMatch(lower) == null && findFoodMatch(lower) == null &&
+            findStudyOrWorkMatch(lower) == null && extractPlace(trimmed, lower) == null
+
+        if (isUnrelatedMoodOnly) {
+            val (suggested, natural, exp, tip) = buildContextualModelReply(
+                lastNovaQuestion = qClean,
+                topic = topic,
+                reason = "That sounds like an answer to \"How are you?\", not \"$qClean\"."
+            )
+            return GrammarAnalysis(
+                hasError = true,
+                correctedSentence = suggested,
+                naturalExpression = natural,
+                explanation = exp,
+                spokenCorrectionLine = "Let's check your reply. Try answering with: \"$suggested\"",
+                shortTip = tip,
+                isContextualMistake = true
+            )
+        }
+
+        return null
+    }
+
+    private data class ModelReplySuggestion(
+        val correctedSentence: String,
+        val naturalExpression: String?,
+        val explanation: String,
+        val tip: String
+    )
+
+    private fun buildContextualModelReply(
+        lastNovaQuestion: String,
+        topic: SpeakingPrompt?,
+        reason: String
+    ): ModelReplySuggestion {
+        val qLower = lastNovaQuestion.lowercase()
+        val examples = if (lastNovaQuestion.isNotBlank()) {
+            ExampleAnswerGenerator.generateForQuestion(lastNovaQuestion, topic)
+        } else {
+            emptyList()
+        }
+        val firstExample = examples.firstOrNull()?.takeIf { it.isNotBlank() }
+
+        return when {
+            qLower.contains("how are you") || qLower.contains("how's your day") || qLower.contains("how are you feeling") ->
+                ModelReplySuggestion(
+                    correctedSentence = "I am doing well, thank you!",
+                    naturalExpression = "I'm doing great, thanks for asking!",
+                    explanation = "$reason When someone asks \"$lastNovaQuestion\", share how you feel today (for example: \"I am fine, thank you.\").",
+                    tip = "Say how you feel, like \"I am fine, thank you!\" or \"I'm doing great!\""
+                )
+            qLower.contains("your name") ->
+                ModelReplySuggestion(
+                    correctedSentence = "My name is Aarav.",
+                    naturalExpression = "I'm Aarav, nice to meet you!",
+                    explanation = "$reason Introduce yourself using \"My name is ...\".",
+                    tip = "Reply with \"My name is ...\""
+                )
+            qLower.contains("how old are you") ->
+                ModelReplySuggestion(
+                    correctedSentence = "I am 15 years old.",
+                    naturalExpression = "I'm 15.",
+                    explanation = "$reason Share your age using \"I am ... years old.\"",
+                    tip = "Say \"I am ... years old.\""
+                )
+            qLower.contains("which class") || qLower.contains("what class") || qLower.contains("grade") ->
+                ModelReplySuggestion(
+                    correctedSentence = "I study in Class 9.",
+                    naturalExpression = "I am in Class 9.",
+                    explanation = "$reason Tell which class or grade you study in.",
+                    tip = "Say \"I study in Class ...\""
+                )
+            qLower.contains("where do you live") || qLower.contains("where are you from") ->
+                ModelReplySuggestion(
+                    correctedSentence = "I live in Guwahati.",
+                    naturalExpression = "I am from Guwahati, Assam.",
+                    explanation = "$reason Name your city, town, or village using \"I live in ...\".",
+                    tip = "Say \"I live in ...\""
+                )
+            qLower.contains("what time") || qLower.startsWith("when") ->
+                ModelReplySuggestion(
+                    correctedSentence = firstExample ?: "I usually wake up at 6:30 AM.",
+                    naturalExpression = examples.getOrNull(1),
+                    explanation = "$reason Give a clear time using \"at\" before clock times or \"in the morning/evening\".",
+                    tip = "Use a time like \"at 7 AM\" or \"in the morning\"."
+                )
+            else -> {
+                val model = firstExample ?: "I enjoy learning and practicing English every day."
+                val qLabel = if (lastNovaQuestion.isNotBlank()) "\"$lastNovaQuestion\"" else "the question"
+                ModelReplySuggestion(
+                    correctedSentence = model,
+                    naturalExpression = examples.getOrNull(1)?.takeIf { !it.equals(model, ignoreCase = true) },
+                    explanation = "$reason Answer $qLabel in a simple, complete sentence — for example: \"$model\"",
+                    tip = buildHintForQuestion(lastNovaQuestion, topic)
+                )
+            }
+        }
+    }
+
+    private fun buildRetryQuestionForPrompt(lastNovaQuestion: String, topic: SpeakingPrompt): String {
+        val qClean = if (lastNovaQuestion.isBlank()) "" else AssameseTranslator.extractCleanQuestion(lastNovaQuestion).trim()
+        val qLower = qClean.lowercase()
+        return when {
+            qLower.contains("how are you") -> "How are you feeling today?"
+            qClean.isNotBlank() -> ensureSingleQuestion(qClean)
+            else -> "Could you tell me a little about ${topic.title.ifBlank { "this topic" }}?"
+        }
     }
 
     // =========================================================================
@@ -2252,7 +2882,7 @@ object HumanConversationEngine {
         return tokens.takeLast(2).joinToString(" ").lowercase()
     }
 
-    private fun buildHintForQuestion(question: String, topic: SpeakingPrompt): String {
+    private fun buildHintForQuestion(question: String, topic: SpeakingPrompt?): String {
         val qLower = question.lowercase()
         return when {
             qLower.contains("where do you live") || qLower.contains("where are you") ->
@@ -2272,7 +2902,8 @@ object HumanConversationEngine {
             qLower.contains("free time") || qLower.contains("hobby") ->
                 "Share one hobby you enjoy and why."
             else ->
-                topic.followUpTip.ifBlank { "Answer naturally in 1 or 2 simple, complete sentences." }
+                topic?.followUpTip?.ifBlank { "Answer naturally in 1 or 2 simple, complete sentences." }
+                    ?: "Answer naturally in 1 or 2 simple, complete sentences."
         }
     }
 }

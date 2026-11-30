@@ -1121,7 +1121,7 @@ class ExampleUnitTest {
             topic = routineTopic,
             isVoiceInput = true
         )
-        assertFalse(voiceCorrectDet.hasError)
+        assertFalse("Unexpected grammar error: $voiceCorrectDet", voiceCorrectDet.hasError)
         assertNull(voiceCorrectDet.correctedSentence)
 
         val voiceErrorDet = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
@@ -2046,6 +2046,268 @@ class ExampleUnitTest {
         assertEquals(0, failResult.savedCount)
         assertEquals(setOf("batch_test_1", "batch_test_2"), failResult.failedIds)
         assertTrue(!failResult.errorSummary.isNullOrBlank())
+    }
+
+    @Test
+    fun testNovaCorrectsWrongOrOffTopicStudentReplies() {
+        val introTopic = com.example.data.model.SpeakingPrompt(
+            id = "topic_intro",
+            title = "Introduction",
+            category = "Greetings",
+            question = "Hello! How are you?",
+            followUpTip = "Greet warmly and share how you feel.",
+            recommendedKeywords = listOf("hello", "doing great", "thank you")
+        )
+
+        // 1. Exact bug scenario: student replies "I do not know" to "Hello! How are you?"
+        val baseIdk = com.example.service.EvaluationEngine.evaluateSpeech("I do not know")
+        val idkEval = com.example.service.HumanConversationEngine.generateReply(
+            spokenText = "I do not know",
+            topic = introTopic,
+            previousMessages = emptyList(),
+            lastNovaQuestion = "Hello! How are you?",
+            baseEval = baseIdk,
+            currentTurn = 1,
+            targetTurns = 6
+        )
+        assertTrue(idkEval.hasGrammarMistake)
+        assertFalse(idkEval.correctedSentence.isNullOrBlank())
+        assertTrue(idkEval.aiCoachResponse.orEmpty().contains("❌ Your Sentence: \"I do not know\""))
+        assertTrue(idkEval.aiCoachResponse.orEmpty().contains("✅ Correct Sentence:"))
+        assertFalse(idkEval.aiCoachResponse.orEmpty().contains("grammatically correct", ignoreCase = true))
+        assertTrue(idkEval.overallScore < 60)
+        assertTrue(idkEval.followUpQuestion.orEmpty().contains("how are you", ignoreCase = true))
+
+        // 2. Student retries properly after correction -> praised and advances to next question
+        val retryOkBase = com.example.service.EvaluationEngine.evaluateSpeech("I am doing great, thank you!")
+        val retryOkEval = com.example.service.HumanConversationEngine.generateReply(
+            spokenText = "I am doing great, thank you!",
+            topic = introTopic,
+            previousMessages = listOf(
+                com.example.data.model.NovaChatMessage(
+                    isNova = true,
+                    text = idkEval.aiCoachResponse.orEmpty(),
+                    evaluation = idkEval
+                )
+            ),
+            lastNovaQuestion = idkEval.followUpQuestion.orEmpty(),
+            baseEval = retryOkBase,
+            currentTurn = 2,
+            targetTurns = 6
+        )
+        assertFalse(retryOkEval.hasGrammarMistake)
+        assertNull(retryOkEval.correctedSentence)
+        assertTrue(retryOkEval.aiCoachResponse.orEmpty().contains("grammatically correct", ignoreCase = true))
+
+        // 3. Student still answers wrongly on second consecutive attempt -> corrected, and conversation still progresses
+        val secondWrongEval = com.example.service.HumanConversationEngine.generateReply(
+            spokenText = "nothing",
+            topic = introTopic,
+            previousMessages = listOf(
+                com.example.data.model.NovaChatMessage(
+                    isNova = true,
+                    text = idkEval.aiCoachResponse.orEmpty(),
+                    evaluation = idkEval
+                )
+            ),
+            lastNovaQuestion = idkEval.followUpQuestion.orEmpty(),
+            baseEval = com.example.service.EvaluationEngine.evaluateSpeech("nothing"),
+            currentTurn = 2,
+            targetTurns = 6
+        )
+        assertTrue(secondWrongEval.hasGrammarMistake)
+        assertFalse(secondWrongEval.followUpQuestion.orEmpty().contains("how are you feeling today", ignoreCase = true))
+
+        // 4. Contextual mismatches on specific questions
+        val nameMismatch = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I am fine",
+            topic = introTopic,
+            lastNovaQuestion = "What is your name?"
+        )
+        assertTrue(nameMismatch.hasError)
+        assertTrue(nameMismatch.isContextualMistake)
+        assertTrue(nameMismatch.correctedSentence.orEmpty().contains("My name is", ignoreCase = true))
+
+        val classMismatch = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I like cricket",
+            topic = introTopic,
+            lastNovaQuestion = "Which class do you study in?"
+        )
+        assertTrue(classMismatch.hasError)
+        assertTrue(classMismatch.isContextualMistake)
+        assertTrue(classMismatch.correctedSentence.orEmpty().contains("Class", ignoreCase = true))
+
+        val placeMismatch = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I am 15 years old",
+            topic = introTopic,
+            lastNovaQuestion = "Where do you live?"
+        )
+        assertTrue(placeMismatch.hasError)
+        assertTrue(placeMismatch.isContextualMistake)
+        assertTrue(placeMismatch.correctedSentence.orEmpty().contains("live in", ignoreCase = true))
+
+        // 5. Additional learner grammar fixes
+        val iFine = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I fine",
+            topic = introTopic,
+            lastNovaQuestion = "Hello! How are you?"
+        )
+        assertTrue(iFine.hasError)
+        assertEquals("I am fine.", iFine.correctedSentence)
+
+        val iStudent = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I am student",
+            topic = introTopic
+        )
+        assertTrue(iStudent.hasError)
+        assertEquals("I am a student.", iStudent.correctedSentence)
+
+        val thanksYou = com.example.service.HumanConversationEngine.analyzeGrammarDeterministic(
+            spoken = "I am fine thanks you",
+            topic = introTopic,
+            lastNovaQuestion = "Hello! How are you?"
+        )
+        assertTrue(thanksYou.hasError)
+        assertEquals("I am fine thank you.", thanksYou.correctedSentence)
+
+        // 6. Gemini JSON parser safety net catches "I do not know" even if LLM returned hasMistake = false
+        val missedContextualJson = """
+            {
+              "hasMistake": false,
+              "correctedSentence": "",
+              "explanation": "",
+              "overallScore": 90,
+              "grammarScore": 92,
+              "vocabularyScore": 88
+            }
+        """.trimIndent()
+        val parsed = com.example.service.GeminiSpeechEvaluator.parseGrammarEvaluationJson(
+            textOutput = missedContextualJson,
+            cleanSpoken = "I do not know",
+            isVoiceInput = false,
+            previousNovaQuestion = "Hello! How are you?"
+        ).getOrThrow()
+        assertTrue(parsed.hasMistake)
+        assertFalse(parsed.correctedSentence.isNullOrBlank())
+        assertTrue(parsed.overallScore < 60)
+    }
+
+    @Test
+    fun testSecurityPbkdf2HashingAndConstantTimeVerification() {
+        val secret = "S3cur3Admin!Pass"
+        val hash1 = com.example.util.SecurityUtils.hashSecret(secret)
+        val hash2 = com.example.util.SecurityUtils.hashSecret(secret)
+
+        assertTrue(com.example.util.SecurityUtils.isHashedSecret(hash1))
+        assertNotEquals(secret, hash1)
+        assertNotEquals("Salted hashes must be unique per invocation", hash1, hash2)
+        assertTrue(com.example.util.SecurityUtils.verifySecret(secret, hash1))
+        assertTrue(com.example.util.SecurityUtils.verifySecret(secret, hash2))
+        assertFalse(com.example.util.SecurityUtils.verifySecret("WrongPass", hash1))
+        assertFalse(com.example.util.SecurityUtils.verifySecret("", hash1))
+
+        assertTrue(com.example.util.SecurityUtils.constantTimeEquals("pin9842", "pin9842"))
+        assertFalse(com.example.util.SecurityUtils.constantTimeEquals("pin9842", "pin9843"))
+        assertFalse(com.example.util.SecurityUtils.constantTimeEquals("pin9842", null))
+    }
+
+    @Test
+    fun testSecurityUrlValidationBlocksCleartextAndSsrf() {
+        val ai = { url: String -> com.example.util.SecurityUtils.validateCustomAiEndpointUrl(url) }
+        assertTrue(ai("http://api.openai.com/v1").isFailure)
+        assertTrue(ai("https://169.254.169.254/latest/meta-data/").isFailure)
+        assertTrue(ai("https://127.0.0.1:8080/v1").isFailure)
+        assertTrue(ai("https://10.0.0.5/v1").isFailure)
+        assertTrue(ai("https://192.168.1.10/v1").isFailure)
+        assertTrue(ai("https://localhost/v1").isFailure)
+        assertTrue(ai("https://metadata.google.internal/computeMetadata/v1").isFailure)
+        assertTrue(ai("https://user:pass@api.openai.com/v1").isFailure)
+
+        val validAi = ai("https://api.openai.com/v1/")
+        assertTrue(validAi.isSuccess)
+        assertEquals("https://api.openai.com/v1", validAi.getOrNull())
+
+        val sb = { url: String -> com.example.util.SecurityUtils.validateSupabaseEndpointUrl(url) }
+        assertTrue(sb("http://remote-project.supabase.co").isFailure)
+        assertTrue(sb("https://169.254.169.254").isFailure)
+        assertTrue(sb("http://169.254.169.254").isFailure)
+        assertTrue(sb("https://user:secret@myproj.supabase.co").isFailure)
+
+        val validSb = sb("https://myproj.supabase.co/rest/v1/")
+        assertTrue(validSb.isSuccess)
+        assertEquals("https://myproj.supabase.co", validSb.getOrNull())
+
+        val localMockSb = sb("http://127.0.0.1:8080/")
+        assertTrue(localMockSb.isSuccess)
+    }
+
+    @Test
+    fun testSecurityBoundedStreamZipProtectionAndPathConfinement() {
+        val smallStream = java.io.ByteArrayInputStream(ByteArray(128))
+        val readOk = com.example.util.SecurityUtils.readStreamBounded(smallStream, 256)
+        assertEquals(128, readOk.size)
+
+        var streamBlocked = false
+        try {
+            com.example.util.SecurityUtils.readStreamBounded(java.io.ByteArrayInputStream(ByteArray(512)), 256)
+        } catch (e: IllegalArgumentException) {
+            streamBlocked = true
+        }
+        assertTrue("Oversized stream must be rejected", streamBlocked)
+
+        val baos = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(baos).use { zos ->
+            zos.putNextEntry(java.util.zip.ZipEntry("xl/sharedStrings.xml"))
+            zos.write(ByteArray(4096) { 'A'.code.toByte() })
+            zos.closeEntry()
+        }
+        var zipBlocked = false
+        java.util.zip.ZipInputStream(java.io.ByteArrayInputStream(baos.toByteArray())).use { zis ->
+            zis.nextEntry
+            try {
+                com.example.util.SecurityUtils.readZipEntryBounded(zis, 1024)
+            } catch (e: IllegalArgumentException) {
+                zipBlocked = true
+            }
+        }
+        assertTrue("Oversized ZIP entry must be blocked", zipBlocked)
+
+        val sanitized = com.example.util.SecurityUtils.sanitizeFileNameComponent("../../etc/passwd?x=1")
+        assertFalse(sanitized.contains(".."))
+        assertFalse(sanitized.contains("/"))
+        assertFalse(sanitized.contains("\\"))
+
+        val baseDir = kotlin.io.path.createTempDirectory("speakly_cert_test").toFile()
+        try {
+            val confined = com.example.util.SecurityUtils.resolveConfinedFile(baseDir, "Speakly_${sanitized}.pdf")
+            assertTrue(confined.canonicalPath.startsWith(baseDir.canonicalPath))
+
+            var traversalBlocked = false
+            try {
+                com.example.util.SecurityUtils.resolveConfinedFile(baseDir, "..")
+            } catch (_: IllegalArgumentException) {
+                traversalBlocked = true
+            }
+            assertTrue(traversalBlocked)
+        } finally {
+            baseDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun testSecuritySecretRedactionAndNoHardcodedSupabaseSecrets() {
+        val rawError = "Request failed at https://generativelanguage.googleapis.com/v1beta/models?key=AIzaSyDummySecretValue1234567890 with header Bearer secretTokenValue999"
+        val redacted = com.example.util.SecurityUtils.redactSecrets(
+            rawError,
+            listOf("secretTokenValue999")
+        )
+        assertFalse(redacted.contains("AIzaSyDummySecretValue"))
+        assertFalse(redacted.contains("secretTokenValue999"))
+        assertTrue(redacted.contains("[REDACTED"))
+
+        val service = com.example.data.remote.SupabaseService()
+        assertFalse(service.supabaseUrl.contains("bdodzycv"))
+        assertFalse(service.supabaseAnonKey.contains("sb_publishable_"))
     }
 }
 

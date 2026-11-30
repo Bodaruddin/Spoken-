@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.data.model.*
+import com.example.util.SecurityUtils
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -24,11 +25,15 @@ class AppPreferences(context: Context) {
         private const val KEY_TEACHERS_LIST = "key_teachers_list"
         private const val KEY_ACADEMIC_CLASSES = "key_academic_classes"
 
-        // Staff Credentials Keys
+        // Staff Credentials Keys (salted PBKDF2 hashes + legacy migration keys)
         private const val KEY_ADMIN_PASSWORD = "key_admin_password"
         private const val KEY_ADMIN_PIN = "key_admin_pin"
         private const val KEY_TEACHER_PASSWORD = "key_teacher_password"
         private const val KEY_TEACHER_PIN = "key_teacher_pin"
+        private const val KEY_ADMIN_PASSWORD_HASH = "key_admin_password_hash"
+        private const val KEY_ADMIN_PIN_HASH = "key_admin_pin_hash"
+        private const val KEY_TEACHER_PASSWORD_HASH = "key_teacher_password_hash"
+        private const val KEY_TEACHER_PIN_HASH = "key_teacher_pin_hash"
 
         // Per-user profile prefix
         private const val PREFIX_STUDENT_PROFILE = "key_student_profile_"
@@ -106,12 +111,13 @@ class AppPreferences(context: Context) {
     // =========================================================================
 
     fun saveSession(user: User) {
-        val userJson = userToJson(user).toString()
+        val sanitizedUser = user.copy(securityPin = "")
+        val userJson = userToJson(sanitizedUser).toString()
         val editor = prefs.edit()
             .putBoolean(KEY_IS_LOGGED_IN, true)
             .putString(KEY_SESSION_USER, userJson)
-            .putString(KEY_SESSION_ROLE, user.role.name)
-        if (user.role == Role.ADMIN) {
+            .putString(KEY_SESSION_ROLE, sanitizedUser.role.name)
+        if (sanitizedUser.role == Role.ADMIN) {
             editor.putBoolean(KEY_IS_ADMIN_SESSION, true)
         }
         editor.apply()
@@ -263,38 +269,90 @@ class AppPreferences(context: Context) {
     }
 
     // =========================================================================
-    // STAFF CREDENTIALS PERSISTENCE
+    // STAFF CREDENTIALS PERSISTENCE (Salted PBKDF2-HMAC-SHA256)
     // =========================================================================
 
-    fun saveAdminCredentials(password: String, pin: String) {
-        prefs.edit()
-            .putString(KEY_ADMIN_PASSWORD, password)
-            .putString(KEY_ADMIN_PIN, pin)
+    private fun migrateLegacyStaffCredentialsIfNeeded() {
+        val legacyAdminPw = prefs.getString(KEY_ADMIN_PASSWORD, null)
+        val legacyAdminPin = prefs.getString(KEY_ADMIN_PIN, null)
+        val legacyTeacherPw = prefs.getString(KEY_TEACHER_PASSWORD, null)
+        val legacyTeacherPin = prefs.getString(KEY_TEACHER_PIN, null)
+        if (legacyAdminPw == null && legacyAdminPin == null && legacyTeacherPw == null && legacyTeacherPin == null) {
+            return
+        }
+        val editor = prefs.edit()
+        if (!legacyAdminPw.isNullOrBlank() && prefs.getString(KEY_ADMIN_PASSWORD_HASH, null).isNullOrBlank()) {
+            editor.putString(KEY_ADMIN_PASSWORD_HASH, SecurityUtils.hashSecret(legacyAdminPw.trim()))
+        }
+        if (!legacyAdminPin.isNullOrBlank() && prefs.getString(KEY_ADMIN_PIN_HASH, null).isNullOrBlank()) {
+            editor.putString(KEY_ADMIN_PIN_HASH, SecurityUtils.hashSecret(legacyAdminPin.trim()))
+        }
+        if (!legacyTeacherPw.isNullOrBlank() && prefs.getString(KEY_TEACHER_PASSWORD_HASH, null).isNullOrBlank()) {
+            editor.putString(KEY_TEACHER_PASSWORD_HASH, SecurityUtils.hashSecret(legacyTeacherPw.trim()))
+        }
+        if (!legacyTeacherPin.isNullOrBlank() && prefs.getString(KEY_TEACHER_PIN_HASH, null).isNullOrBlank()) {
+            editor.putString(KEY_TEACHER_PIN_HASH, SecurityUtils.hashSecret(legacyTeacherPin.trim()))
+        }
+        editor.remove(KEY_ADMIN_PASSWORD)
+            .remove(KEY_ADMIN_PIN)
+            .remove(KEY_TEACHER_PASSWORD)
+            .remove(KEY_TEACHER_PIN)
             .apply()
     }
 
-    fun getAdminPassword(): String? {
-        return prefs.getString(KEY_ADMIN_PASSWORD, null)
+    fun saveAdminCredentials(password: String, pin: String) {
+        migrateLegacyStaffCredentialsIfNeeded()
+        val editor = prefs.edit()
+            .remove(KEY_ADMIN_PASSWORD)
+            .remove(KEY_ADMIN_PIN)
+        if (password.isNotBlank()) {
+            editor.putString(KEY_ADMIN_PASSWORD_HASH, SecurityUtils.hashSecret(password.trim()))
+        }
+        if (pin.isNotBlank()) {
+            editor.putString(KEY_ADMIN_PIN_HASH, SecurityUtils.hashSecret(pin.trim()))
+        }
+        editor.apply()
     }
 
-    fun getAdminPin(): String? {
-        return prefs.getString(KEY_ADMIN_PIN, null)
+    fun hasCustomAdminCredentials(): Boolean {
+        migrateLegacyStaffCredentialsIfNeeded()
+        return !prefs.getString(KEY_ADMIN_PASSWORD_HASH, null).isNullOrBlank() ||
+            !prefs.getString(KEY_ADMIN_PIN_HASH, null).isNullOrBlank()
     }
+
+    fun verifyAdminPassword(candidate: String): Boolean {
+        migrateLegacyStaffCredentialsIfNeeded()
+        val storedHash = prefs.getString(KEY_ADMIN_PASSWORD_HASH, null) ?: return false
+        return SecurityUtils.verifySecret(candidate, storedHash)
+    }
+
+    fun verifyAdminPin(candidate: String): Boolean {
+        migrateLegacyStaffCredentialsIfNeeded()
+        val storedHash = prefs.getString(KEY_ADMIN_PIN_HASH, null) ?: return false
+        return SecurityUtils.verifySecret(candidate, storedHash)
+    }
+
+    fun getAdminPassword(): String? = null
+
+    fun getAdminPin(): String? = null
 
     fun saveTeacherCredentials(password: String, pin: String) {
-        prefs.edit()
-            .putString(KEY_TEACHER_PASSWORD, password)
-            .putString(KEY_TEACHER_PIN, pin)
-            .apply()
+        migrateLegacyStaffCredentialsIfNeeded()
+        val editor = prefs.edit()
+            .remove(KEY_TEACHER_PASSWORD)
+            .remove(KEY_TEACHER_PIN)
+        if (password.isNotBlank()) {
+            editor.putString(KEY_TEACHER_PASSWORD_HASH, SecurityUtils.hashSecret(password.trim()))
+        }
+        if (pin.isNotBlank()) {
+            editor.putString(KEY_TEACHER_PIN_HASH, SecurityUtils.hashSecret(pin.trim()))
+        }
+        editor.apply()
     }
 
-    fun getTeacherPassword(): String? {
-        return prefs.getString(KEY_TEACHER_PASSWORD, null)
-    }
+    fun getTeacherPassword(): String? = null
 
-    fun getTeacherPin(): String? {
-        return prefs.getString(KEY_TEACHER_PIN, null)
-    }
+    fun getTeacherPin(): String? = null
 
     // =========================================================================
     // TEACHER UPLOADED EXAMS PERSISTENCE

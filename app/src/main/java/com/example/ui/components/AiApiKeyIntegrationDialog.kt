@@ -603,7 +603,8 @@ fun AiApiKeyIntegrationDialog(
                             onClick = {
                                 viewModel.saveCustomGeminiApiKey(inputKey)
                                 if (selectedTab == 1) {
-                                    viewModel.setCustomEndpointUrl(inputCustomUrl)
+                                    val urlSaved = viewModel.setCustomEndpointUrl(inputCustomUrl)
+                                    if (!urlSaved) return@Button
                                     viewModel.setCustomModelName(inputCustomModel)
                                     viewModel.setAiProviderType("CUSTOM_ENDPOINT")
                                 } else {

@@ -1865,7 +1865,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     private val _allowStudentRegistration = MutableStateFlow(true)
     val allowStudentRegistration: StateFlow<Boolean> = _allowStudentRegistration.asStateFlow()
 
-    private val _allowTeacherRegistration = MutableStateFlow(true)
+    private val _allowTeacherRegistration = MutableStateFlow(false)
     val allowTeacherRegistration: StateFlow<Boolean> = _allowTeacherRegistration.asStateFlow()
 
     fun setAllowStudentRegistration(allow: Boolean) {

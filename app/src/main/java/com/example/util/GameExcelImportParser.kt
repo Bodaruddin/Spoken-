@@ -128,7 +128,7 @@ object GameExcelImportParser {
             if (resolvedName.endsWith(".xlsx", ignoreCase = true)) {
                 parseFromXlsxStream(stream, gameType, defaultVocabMode, defaultCategory)
             } else {
-                val rawText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val rawText = SecurityUtils.readStreamBounded(stream, 8L * 1024L * 1024L).toString(Charsets.UTF_8)
                 parseFromText(rawText, gameType, defaultVocabMode, defaultCategory)
             }
         } ?: emptyList()

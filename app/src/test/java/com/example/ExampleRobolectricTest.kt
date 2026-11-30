@@ -1911,6 +1911,7 @@ class ExampleRobolectricTest {
     serverThread.start()
 
     vm.supabaseService.supabaseUrl = "http://127.0.0.1:$livePort"
+    vm.supabaseService.supabaseAnonKey = "test-anon-key"
     val flushResult = kotlinx.coroutines.runBlocking {
       vm.flushPendingGameChallengeSyncs()
     }

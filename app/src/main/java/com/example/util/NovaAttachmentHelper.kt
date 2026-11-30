@@ -34,7 +34,11 @@ object NovaAttachmentHelper {
 
     private const val MAX_IMAGE_DIMENSION = 1400
     private const val MAX_THUMBNAIL_DIMENSION = 360
+    private const val MAX_IMAGE_BYTES = 15L * 1024L * 1024L
     private const val MAX_PDF_BYTES = 6 * 1024 * 1024
+    private const val MAX_DOCUMENT_BYTES = 8L * 1024L * 1024L
+    private const val MAX_DOCX_XML_BYTES = 4L * 1024L * 1024L
+    private const val MAX_ZIP_ENTRIES = 256
     private const val MAX_TEXT_CHARS = 24000
 
     fun createCameraImageUri(context: Context): Uri {
@@ -71,8 +75,9 @@ object NovaAttachmentHelper {
                 lowerName.endsWith(".webp")
 
             if (isImage) {
-                val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: return@withContext Result.failure(IllegalStateException("Could not read selected image."))
+                val rawBytes = resolver.openInputStream(uri)?.use {
+                    SecurityUtils.readStreamBounded(it, MAX_IMAGE_BYTES)
+                } ?: return@withContext Result.failure(IllegalStateException("Could not read selected image."))
                 val rawDecoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
                     ?: return@withContext Result.failure(IllegalStateException("Unsupported image format."))
                 val decoded = applyExifOrientation(rawDecoded, rawBytes)
@@ -102,8 +107,9 @@ object NovaAttachmentHelper {
                 )
             }
 
-            val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@withContext Result.failure(IllegalStateException("Could not open selected file."))
+            val rawBytes = resolver.openInputStream(uri)?.use {
+                SecurityUtils.readStreamBounded(it, MAX_DOCUMENT_BYTES)
+            } ?: return@withContext Result.failure(IllegalStateException("Could not open selected file."))
             val sizeLabel = formatBytes(rawBytes.size.toLong())
 
             // PDF supported natively via Gemini inline_data
@@ -227,9 +233,11 @@ object NovaAttachmentHelper {
         return try {
             ZipInputStream(bytes.inputStream()).use { zip ->
                 var entry = zip.nextEntry
-                while (entry != null) {
+                var entriesSeen = 0
+                while (entry != null && entriesSeen < MAX_ZIP_ENTRIES) {
+                    entriesSeen++
                     if (entry.name == "word/document.xml") {
-                        val xml = zip.readBytes().toString(Charsets.UTF_8)
+                        val xml = SecurityUtils.readZipEntryBounded(zip, MAX_DOCX_XML_BYTES).toString(Charsets.UTF_8)
                         return xml
                             .replace(Regex("</w:p>"), "\n")
                             .replace(Regex("<[^>]+>"), " ")

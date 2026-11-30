@@ -39,20 +39,21 @@ object CertificatePdfGenerator {
             renderCertificateCanvas(context, canvas, submission, pageWidth, pageHeight)
             document.finishPage(page)
 
-            // Save file in external files / downloads
-            val safeStudentName = submission.studentName.replace(Regex("[^a-zA-Z0-9_]"), "_")
-            val safeFileName = "Certificate_${safeStudentName}_${submission.certificateId}.pdf"
+            // Save file in external files / downloads using sanitized components & confined path
+            val safeStudentName = SecurityUtils.sanitizeFileNameComponent(submission.studentName, fallback = "student", maxLength = 48)
+            val safeCertId = SecurityUtils.sanitizeFileNameComponent(submission.certificateId, fallback = "cert", maxLength = 36)
+            val safeFileName = "Certificate_${safeStudentName}_${safeCertId}.pdf"
             val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
                 ?: File(context.filesDir, "certificates")
             if (!downloadsDir.exists()) {
                 downloadsDir.mkdirs()
             }
 
-            val file = File(downloadsDir, safeFileName)
-            val outputStream = FileOutputStream(file)
-            document.writeTo(outputStream)
-            outputStream.flush()
-            outputStream.close()
+            val file = SecurityUtils.resolveConfinedFile(downloadsDir, safeFileName)
+            FileOutputStream(file).use { outputStream ->
+                document.writeTo(outputStream)
+                outputStream.flush()
+            }
             document.close()
 
             onSuccess(file)
