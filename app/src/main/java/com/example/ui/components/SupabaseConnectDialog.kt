@@ -43,7 +43,8 @@ fun SupabaseConnectDialog(
     var copiedFeedback by remember { mutableStateOf(false) }
 
     val currentUser by viewModel.currentUser.collectAsState()
-    val isAdmin = currentUser.role == com.example.data.model.Role.ADMIN
+    val isAdminSession by viewModel.isAdminSession.collectAsState()
+    val isAdmin = currentUser.role == com.example.data.model.Role.ADMIN || isAdminSession
 
     if (!isAdmin) {
         LaunchedEffect(Unit) { onDismiss() }

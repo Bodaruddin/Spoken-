@@ -83,6 +83,7 @@ class AppPreferences(context: Context) {
         private const val KEY_CLOUD_HUMAN_VOICE = "key_cloud_human_voice"
         private const val KEY_NOVA_VOICE_SPEED = "key_nova_voice_speed"
         private const val KEY_PENDING_GAME_CHALLENGE_SYNCS = "key_pending_game_challenge_syncs"
+        private const val KEY_PENDING_VOCAB_SYNCS = "key_pending_vocab_syncs"
     }
 
 
@@ -2470,6 +2471,92 @@ class AppPreferences(context: Context) {
             arr.put(obj)
         }
         prefs.edit().putString(KEY_PENDING_GAME_CHALLENGE_SYNCS, arr.toString()).apply()
+    }
+
+    // =========================================================================
+    // PENDING CLOUD VOCABULARY SYNC QUEUE (Retry queue for Assamese word uploads)
+    // =========================================================================
+
+    fun enqueuePendingVocabularySyncs(words: List<VocabularyWord>) {
+        if (words.isEmpty()) return
+        try {
+            val existingById = LinkedHashMap<String, VocabularyWord>()
+            getPendingVocabularySyncs().forEach { existingById[it.id] = it }
+            words.forEach { w ->
+                if (w.id.isNotBlank() && w.word.isNotBlank()) {
+                    existingById[w.id] = w
+                }
+            }
+            savePendingVocabularySyncsList(existingById.values.toList())
+        } catch (_: Exception) {}
+    }
+
+    fun removePendingVocabularySyncIds(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        try {
+            val remaining = getPendingVocabularySyncs().filterNot { it.id in ids }
+            savePendingVocabularySyncsList(remaining)
+        } catch (_: Exception) {}
+    }
+
+    fun getPendingVocabularySyncs(): List<VocabularyWord> {
+        val raw = prefs.getString(KEY_PENDING_VOCAB_SYNCS, null) ?: return emptyList()
+        return try {
+            val array = JSONArray(raw)
+            val list = mutableListOf<VocabularyWord>()
+            for (i in 0 until array.length()) {
+                val obj = array.getJSONObject(i)
+                val id = obj.optString("id", "").trim()
+                val word = obj.optString("word", "").trim()
+                if (id.isNotBlank() && word.isNotBlank()) {
+                    list.add(
+                        VocabularyWord(
+                            id = id,
+                            word = word,
+                            phonetic = obj.optString("phonetic", ""),
+                            partOfSpeech = obj.optString("partOfSpeech", "noun"),
+                            meaning = obj.optString("meaning", ""),
+                            exampleSentence = obj.optString("exampleSentence", ""),
+                            category = obj.optString("category", "General"),
+                            isFavorite = obj.optBoolean("isFavorite", false),
+                            isMastered = obj.optBoolean("isMastered", false),
+                            assameseMeaning = obj.optString("assameseMeaning", ""),
+                            assameseTransliteration = obj.optString("assameseTransliteration", ""),
+                            syllables = obj.optString("syllables", ""),
+                            coachingTip = obj.optString("coachingTip", ""),
+                            addedByTeacher = obj.optString("addedByTeacher", "Faculty Instructor")
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun savePendingVocabularySyncsList(words: List<VocabularyWord>) {
+        val array = JSONArray()
+        words.forEach { w ->
+            val obj = JSONObject().apply {
+                put("id", w.id)
+                put("word", w.word)
+                put("phonetic", w.phonetic)
+                put("partOfSpeech", w.partOfSpeech)
+                put("meaning", w.meaning)
+                put("exampleSentence", w.exampleSentence)
+                put("category", w.category)
+                put("isFavorite", w.isFavorite)
+                put("isMastered", w.isMastered)
+                put("assameseMeaning", w.assameseMeaning)
+                put("assameseTransliteration", w.assameseTransliteration)
+                put("syllables", w.syllables)
+                put("coachingTip", w.coachingTip)
+                put("addedByTeacher", w.addedByTeacher)
+            }
+            array.put(obj)
+        }
+        prefs.edit().putString(KEY_PENDING_VOCAB_SYNCS, array.toString()).apply()
     }
 }
 

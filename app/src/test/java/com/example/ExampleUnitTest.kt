@@ -2309,6 +2309,183 @@ class ExampleUnitTest {
         assertFalse(service.supabaseUrl.contains("bdodzycv"))
         assertFalse(service.supabaseAnonKey.contains("sb_publishable_"))
     }
+
+    @Test
+    fun testAssameseExcelParsingWithSelfClosingCellsAndBatchRepositoryAdd() {
+        val sharedStringsXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <si><t>Sl</t></si>
+                <si><t>English Word</t></si>
+                <si><t>Assamese Meaning</t></si>
+                <si><t>Category</t></si>
+                <si><t>Confidence</t></si>
+                <si><t>আত্মবিশ্বাস</t></si>
+                <si><t>Mindset</t></si>
+                <si><t>Opportunity</t></si>
+                <si><t>সুযোগ</t></si>
+                <si><t>Career</t></si>
+            </sst>
+        """.trimIndent()
+
+        // Includes self-closing empty cell <c r="A2" s="1"/> before valid cells
+        val sheetXml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <sheetData>
+                    <row r="1">
+                        <c r="A1" t="s"><v>0</v></c>
+                        <c r="B1" t="s"><v>1</v></c>
+                        <c r="C1" t="s"><v>2</v></c>
+                        <c r="D1" t="s"><v>3</v></c>
+                    </row>
+                    <row r="2">
+                        <c r="A2" s="1"/>
+                        <c r="B2" t="s"><v>4</v></c>
+                        <c r="C2" t="s"><v>5</v></c>
+                        <c r="D2" t="s"><v>6</v></c>
+                    </row>
+                    <row r="3">
+                        <c r="A3" s="1"/>
+                        <c r="B3" t="s"><v>7</v></c>
+                        <c r="C3" t="s"><v>8</v></c>
+                        <c r="D3" t="s"><v>9</v></c>
+                    </row>
+                </sheetData>
+            </worksheet>
+        """.trimIndent()
+
+        val baos = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(baos).use { zos ->
+            zos.putNextEntry(java.util.zip.ZipEntry("xl/sharedStrings.xml"))
+            zos.write(sharedStringsXml.toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+            zos.putNextEntry(java.util.zip.ZipEntry("xl/worksheets/sheet1.xml"))
+            zos.write(sheetXml.toByteArray(Charsets.UTF_8))
+            zos.closeEntry()
+        }
+
+        val parsed = com.example.util.ExcelWordSheetParser.parseXlsxStream(java.io.ByteArrayInputStream(baos.toByteArray()))
+        assertEquals(2, parsed.size)
+        assertEquals("Confidence", parsed[0].englishWord)
+        assertEquals("আত্মবিশ্বাস", parsed[0].assameseMeaning)
+        assertEquals("Mindset", parsed[0].category)
+        assertEquals("Opportunity", parsed[1].englishWord)
+        assertEquals("সুযোগ", parsed[1].assameseMeaning)
+        assertEquals("Career", parsed[1].category)
+
+        val repo = LinguaQuestRepository(null)
+        val initialSize = repo.vocabularyWords.value.size
+        val batch = parsed.mapIndexed { idx, row ->
+            com.example.data.model.VocabularyWord(
+                id = "vocab_test_$idx",
+                word = row.englishWord,
+                phonetic = row.ipa,
+                partOfSpeech = row.partOfSpeech,
+                meaning = "English vocabulary term with Assamese translation.",
+                exampleSentence = row.exampleSentence,
+                category = row.category,
+                assameseMeaning = row.assameseMeaning,
+                assameseTransliteration = row.assameseTransliteration
+            )
+        }
+        val saved = repo.addVocabularyWords(batch)
+        assertEquals(2, saved.size)
+        assertEquals(initialSize + 2, repo.vocabularyWords.value.size)
+
+        // Updating an existing word preserves its ID without duplicating rows
+        val updated = repo.addVocabularyWords(
+            listOf(batch[0].copy(id = "vocab_new_id", assameseMeaning = "আত্মবিশ্বাস (updated)"))
+        )
+        assertEquals(1, updated.size)
+        assertEquals("vocab_test_0", updated[0].id)
+        assertEquals(initialSize + 2, repo.vocabularyWords.value.size)
+    }
+
+    @Test
+    fun testSupabaseVocabularyBatchSaveAndFetchEndToEnd() = kotlinx.coroutines.runBlocking {
+        val storedRows = java.util.concurrent.CopyOnWriteArrayList<org.json.JSONObject>()
+        var batchPostCount = 0
+
+        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        try {
+            server.createContext("/rest/v1/vocabulary_words") { ex ->
+                when (ex.requestMethod.uppercase()) {
+                    "POST" -> {
+                        batchPostCount++
+                        val body = ex.requestBody.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        val arr = org.json.JSONArray(body)
+                        for (i in 0 until arr.length()) {
+                            storedRows.add(arr.getJSONObject(i))
+                        }
+                        val resp = "[]".toByteArray(Charsets.UTF_8)
+                        ex.sendResponseHeaders(201, resp.size.toLong())
+                        ex.responseBody.use { it.write(resp) }
+                    }
+                    "GET" -> {
+                        val arr = org.json.JSONArray()
+                        storedRows.forEach { arr.put(it) }
+                        val resp = arr.toString().toByteArray(Charsets.UTF_8)
+                        ex.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+                        ex.sendResponseHeaders(200, resp.size.toLong())
+                        ex.responseBody.use { it.write(resp) }
+                    }
+                    else -> {
+                        ex.sendResponseHeaders(200, -1)
+                    }
+                }
+            }
+            server.createContext("/rest/v1/speaking_evaluations") { ex ->
+                val resp = "[]".toByteArray(Charsets.UTF_8)
+                ex.responseHeaders.add("Content-Type", "application/json; charset=utf-8")
+                ex.sendResponseHeaders(if (ex.requestMethod.equals("POST", true)) 201 else 200, resp.size.toLong())
+                ex.responseBody.use { it.write(resp) }
+            }
+            server.start()
+
+            val service = com.example.data.remote.SupabaseService().apply {
+                supabaseUrl = "http://127.0.0.1:${server.address.port}"
+                supabaseAnonKey = "test-anon-key"
+            }
+
+            val words = listOf(
+                com.example.data.model.VocabularyWord(
+                    id = "vocab_1",
+                    word = "Confidence",
+                    phonetic = "/ˈkɒnfɪdəns/",
+                    partOfSpeech = "noun",
+                    meaning = "Self-assurance",
+                    exampleSentence = "Confidence grows with daily practice.",
+                    category = "Mindset",
+                    assameseMeaning = "আত্মবিশ্বাস",
+                    assameseTransliteration = "Aatmabixwaas"
+                ),
+                com.example.data.model.VocabularyWord(
+                    id = "vocab_2",
+                    word = "Opportunity",
+                    phonetic = "/ˌɒpəˈtjuːnɪti/",
+                    partOfSpeech = "noun",
+                    meaning = "A favorable chance",
+                    exampleSentence = "Every conversation is an opportunity.",
+                    category = "Career",
+                    assameseMeaning = "সুযোগ",
+                    assameseTransliteration = "Xujog"
+                )
+            )
+
+            val res = service.saveVocabularyWordsBatch(words)
+            assertTrue(res.allSucceeded)
+            assertEquals(2, res.savedCount)
+            assertEquals(1, batchPostCount)
+
+            val fetched = service.fetchVocabularyWords()
+            assertEquals(2, fetched.size)
+            assertTrue(fetched.any { it.word == "Confidence" && it.assameseMeaning == "আত্মবিশ্বাস" })
+            assertTrue(fetched.any { it.word == "Opportunity" && it.assameseMeaning == "সুযোগ" })
+        } finally {
+            server.stop(0)
+        }
+    }
 }
 
 

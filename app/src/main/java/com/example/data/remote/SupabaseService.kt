@@ -823,80 +823,73 @@ class SupabaseService {
     // VOCABULARY WORDS SYNC (ENGLISH & ASSAMESE)
     // =========================================================================
 
+    private fun toVocabularyWordJson(word: VocabularyWord): JSONObject {
+        return JSONObject().apply {
+            put("id", word.id)
+            put("word", word.word)
+            put("phonetic", word.phonetic)
+            put("part_of_speech", word.partOfSpeech)
+            put("meaning", word.meaning)
+            put("example_sentence", word.exampleSentence)
+            put("category", word.category)
+            put("is_favorite", word.isFavorite)
+            put("is_mastered", word.isMastered)
+            put("assamese_meaning", word.assameseMeaning)
+            put("assamese_transliteration", word.assameseTransliteration)
+            put("syllables", word.syllables)
+            put("coaching_tip", word.coachingTip)
+            put("added_by_teacher", word.addedByTeacher)
+        }
+    }
+
+    private fun toVocabSyncChannelJson(word: VocabularyWord): JSONObject {
+        val obj = toVocabularyWordJson(word)
+        return JSONObject().apply {
+            put("student_id", "VOCABULARY_SYNC")
+            put("target_phrase", word.id)
+            put("spoken_text", word.word)
+            put("feedback", obj.toString())
+            put("pronunciation_score", 100)
+            put("fluency_score", 100)
+            put("grammar_score", 100)
+            put("vocabulary_score", 100)
+            put("overall_score", 100)
+        }
+    }
+
     suspend fun fetchVocabularyWords(): List<VocabularyWord> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<VocabularyWord>()
         val seenIds = mutableSetOf<String>()
         val seenWords = mutableSetOf<String>()
+        val pageSize = 1000
+        val maxPages = 5
 
-        // 1. Primary vocabulary_words table
+        // 1. Primary vocabulary_words table (paginated to support >1000 uploaded words)
         try {
-            val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/vocabulary_words?select=*")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
+            for (page in 0 until maxPages) {
+                val start = page * pageSize
+                val end = start + pageSize - 1
+                val request = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/vocabulary_words?select=*&order=id.asc")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Range-Unit", "items")
+                    .addHeader("Range", "$start-$end")
+                    .get()
+                    .build()
 
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
-                    val jsonArray = JSONArray(body)
-                    for (i in 0 until jsonArray.length()) {
-                        val obj = jsonArray.getJSONObject(i)
-                        val id = obj.optString("id", "")
-                        val w = obj.optString("word", "").trim()
-                        if (id.isNotBlank() && w.isNotBlank()) {
-                            list.add(
-                                VocabularyWord(
-                                    id = id,
-                                    word = w,
-                                    phonetic = obj.optString("phonetic", ""),
-                                    partOfSpeech = obj.optString("part_of_speech", "noun"),
-                                    meaning = obj.optString("meaning", ""),
-                                    exampleSentence = obj.optString("example_sentence", ""),
-                                    category = obj.optString("category", "General"),
-                                    isFavorite = obj.optBoolean("is_favorite", false),
-                                    isMastered = obj.optBoolean("is_mastered", false),
-                                    assameseMeaning = obj.optString("assamese_meaning", ""),
-                                    assameseTransliteration = obj.optString("assamese_transliteration", ""),
-                                    syllables = obj.optString("syllables", ""),
-                                    coachingTip = obj.optString("coaching_tip", ""),
-                                    addedByTeacher = obj.optString("added_by_teacher", "Faculty Instructor")
-                                )
-                            )
-                            seenIds.add(id)
-                            seenWords.add(w.lowercase())
-                        }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.e("SupabaseService", "Primary vocabulary_words fetch notice: ${e.message}")
-        }
-
-        // 2. Also fetch from speaking_evaluations sync channel (ensures words appear immediately)
-        try {
-            val fbReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.VOCABULARY_SYNC&select=*")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
-
-            client.newCall(fbReq).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
-                    val jsonArray = JSONArray(body)
-                    for (i in 0 until jsonArray.length()) {
-                        val row = jsonArray.getJSONObject(i)
-                        val targetId = row.optString("target_phrase", "")
-                        val feedback = row.optString("feedback", "")
-                        if (feedback.isNotBlank()) {
-                            try {
-                                val obj = JSONObject(feedback)
-                                val id = obj.optString("id", targetId)
-                                val w = obj.optString("word", row.optString("spoken_text", "")).trim()
+                var pageCount = 0
+                client.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string() ?: ""
+                        if (body.trim().startsWith("[")) {
+                            val jsonArray = JSONArray(body)
+                            pageCount = jsonArray.length()
+                            for (i in 0 until jsonArray.length()) {
+                                val obj = jsonArray.getJSONObject(i)
+                                val id = obj.optString("id", "")
+                                val w = obj.optString("word", "").trim()
                                 if (id.isNotBlank() && w.isNotBlank() && id !in seenIds && w.lowercase() !in seenWords) {
                                     list.add(
                                         VocabularyWord(
@@ -919,36 +912,213 @@ class SupabaseService {
                                     seenIds.add(id)
                                     seenWords.add(w.lowercase())
                                 }
-                            } catch (_: Exception) {}
+                            }
                         }
+                    } else if (response.code == 416) {
+                        pageCount = 0
                     }
                 }
+                if (pageCount < pageSize) break
+            }
+        } catch (e: Exception) {
+            Log.e("SupabaseService", "Primary vocabulary_words fetch notice: ${e.message}")
+        }
+
+        // 2. Also fetch from speaking_evaluations sync channel (paginated)
+        try {
+            for (page in 0 until maxPages) {
+                val start = page * pageSize
+                val end = start + pageSize - 1
+                val fbReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.VOCABULARY_SYNC&select=*")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Range-Unit", "items")
+                    .addHeader("Range", "$start-$end")
+                    .get()
+                    .build()
+
+                var pageCount = 0
+                client.newCall(fbReq).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string() ?: ""
+                        if (body.trim().startsWith("[")) {
+                            val jsonArray = JSONArray(body)
+                            pageCount = jsonArray.length()
+                            for (i in 0 until jsonArray.length()) {
+                                val row = jsonArray.getJSONObject(i)
+                                val targetId = row.optString("target_phrase", "")
+                                val feedback = row.optString("feedback", "")
+                                if (feedback.isNotBlank()) {
+                                    try {
+                                        val obj = JSONObject(feedback)
+                                        val id = obj.optString("id", targetId)
+                                        val w = obj.optString("word", row.optString("spoken_text", "")).trim()
+                                        if (id.isNotBlank() && w.isNotBlank() && id !in seenIds && w.lowercase() !in seenWords) {
+                                            list.add(
+                                                VocabularyWord(
+                                                    id = id,
+                                                    word = w,
+                                                    phonetic = obj.optString("phonetic", ""),
+                                                    partOfSpeech = obj.optString("part_of_speech", "noun"),
+                                                    meaning = obj.optString("meaning", ""),
+                                                    exampleSentence = obj.optString("example_sentence", ""),
+                                                    category = obj.optString("category", "General"),
+                                                    isFavorite = obj.optBoolean("is_favorite", false),
+                                                    isMastered = obj.optBoolean("is_mastered", false),
+                                                    assameseMeaning = obj.optString("assamese_meaning", ""),
+                                                    assameseTransliteration = obj.optString("assamese_transliteration", ""),
+                                                    syllables = obj.optString("syllables", ""),
+                                                    coachingTip = obj.optString("coaching_tip", ""),
+                                                    addedByTeacher = obj.optString("added_by_teacher", "Faculty Instructor")
+                                                )
+                                            )
+                                            seenIds.add(id)
+                                            seenWords.add(w.lowercase())
+                                        }
+                                    } catch (_: Exception) {}
+                                }
+                            }
+                        }
+                    } else if (response.code == 416) {
+                        pageCount = 0
+                    }
+                }
+                if (pageCount < pageSize) break
             }
         } catch (_: Exception) {}
 
         list
     }
 
+    suspend fun saveVocabularyWordsBatch(
+        words: List<VocabularyWord>,
+        chunkSize: Int = 40
+    ): SupabaseBatchSyncResult = withContext(Dispatchers.IO) {
+        if (words.isEmpty()) {
+            return@withContext SupabaseBatchSyncResult(totalCount = 0, savedCount = 0)
+        }
+        val deduplicated = LinkedHashMap<String, VocabularyWord>()
+        words.forEach { w ->
+            if (w.id.isNotBlank() && w.word.isNotBlank()) {
+                deduplicated[w.id] = w
+            }
+        }
+        val uniqueItems = deduplicated.values.toList()
+        if (!isConfigured()) {
+            return@withContext SupabaseBatchSyncResult(
+                totalCount = uniqueItems.size,
+                savedCount = 0,
+                failedIds = uniqueItems.map { it.id }.toSet(),
+                errorSummary = "Supabase database is not configured."
+            )
+        }
+
+        val savedIds = mutableSetOf<String>()
+        val failedIds = mutableSetOf<String>()
+        var lastError: String? = null
+        val safeChunkSize = chunkSize.coerceIn(1, 50)
+
+        uniqueItems.chunked(safeChunkSize).forEach { chunk ->
+            var chunkPrimarySaved = false
+            var chunkFallbackSaved = false
+
+            // 1. Batch upsert into primary vocabulary_words table
+            val primaryArr = JSONArray().apply {
+                chunk.forEach { put(toVocabularyWordJson(it)) }
+            }
+            for (attempt in 0..1) {
+                try {
+                    val postReq = Request.Builder()
+                        .url("$supabaseUrl/rest/v1/vocabulary_words")
+                        .addHeader("apikey", supabaseAnonKey)
+                        .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                        .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
+                        .post(primaryArr.toString().toRequestBody("application/json".toMediaType()))
+                        .build()
+
+                    var retryable = false
+                    client.newCall(postReq).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            chunkPrimarySaved = true
+                        } else {
+                            val snippet = resp.body?.string()?.take(180)?.trim().orEmpty()
+                            lastError = "vocabulary_words batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                            Log.w("SupabaseService", "saveVocabularyWordsBatch primary failed: $lastError")
+                            retryable = resp.code == 429 || resp.code >= 500
+                        }
+                    }
+                    if (chunkPrimarySaved || !retryable || attempt == 1) break
+                } catch (e: Exception) {
+                    lastError = e.message ?: e.javaClass.simpleName
+                    Log.w("SupabaseService", "saveVocabularyWordsBatch primary exception: $lastError")
+                    if (attempt == 1) break
+                }
+                try { Thread.sleep(250L) } catch (_: InterruptedException) {}
+            }
+
+            // 2. Also batch sync into speaking_evaluations (VOCABULARY_SYNC channel)
+            val chunkIds = chunk.map { it.id }
+            val fallbackArr = JSONArray().apply {
+                chunk.forEach { put(toVocabSyncChannelJson(it)) }
+            }
+            for (attempt in 0..1) {
+                try {
+                    cleanSyncRowsBatch("VOCABULARY_SYNC", chunkIds)
+                    val fallbackReq = Request.Builder()
+                        .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                        .addHeader("apikey", supabaseAnonKey)
+                        .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                        .post(fallbackArr.toString().toRequestBody("application/json".toMediaType()))
+                        .build()
+
+                    var retryable = false
+                    client.newCall(fallbackReq).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            chunkFallbackSaved = true
+                        } else {
+                            val snippet = resp.body?.string()?.take(180)?.trim().orEmpty()
+                            lastError = "VOCABULARY_SYNC batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                            Log.w("SupabaseService", "saveVocabularyWordsBatch fallback failed: $lastError")
+                            retryable = resp.code == 429 || resp.code >= 500
+                        }
+                    }
+                    if (chunkFallbackSaved || !retryable || attempt == 1) break
+                } catch (e: Exception) {
+                    lastError = e.message ?: e.javaClass.simpleName
+                    Log.w("SupabaseService", "saveVocabularyWordsBatch fallback exception: $lastError")
+                    if (attempt == 1) break
+                }
+                try { Thread.sleep(250L) } catch (_: InterruptedException) {}
+            }
+
+            if (chunkPrimarySaved || chunkFallbackSaved) {
+                chunkIds.forEach { savedIds.add(it) }
+            } else {
+                // Fall back to single-row upserts so 1 problematic row doesn't drop the whole batch
+                chunk.forEach { item ->
+                    if (saveVocabularyWord(item)) {
+                        savedIds.add(item.id)
+                    } else {
+                        failedIds.add(item.id)
+                    }
+                }
+            }
+        }
+
+        SupabaseBatchSyncResult(
+            totalCount = uniqueItems.size,
+            savedCount = savedIds.size,
+            failedIds = failedIds,
+            errorSummary = if (failedIds.isEmpty()) null else lastError
+        )
+    }
+
     suspend fun saveVocabularyWord(word: VocabularyWord): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         var savedInPrimary = false
 
-        val obj = JSONObject().apply {
-            put("id", word.id)
-            put("word", word.word)
-            put("phonetic", word.phonetic)
-            put("part_of_speech", word.partOfSpeech)
-            put("meaning", word.meaning)
-            put("example_sentence", word.exampleSentence)
-            put("category", word.category)
-            put("is_favorite", word.isFavorite)
-            put("is_mastered", word.isMastered)
-            put("assamese_meaning", word.assameseMeaning)
-            put("assamese_transliteration", word.assameseTransliteration)
-            put("syllables", word.syllables)
-            put("coaching_tip", word.coachingTip)
-            put("added_by_teacher", word.addedByTeacher)
-        }
+        val obj = toVocabularyWordJson(word)
 
         // 1. Try primary vocabulary_words table
         val encodedWordId = try { java.net.URLEncoder.encode(word.id, "UTF-8") } catch (_: Exception) { word.id }
@@ -1016,17 +1186,7 @@ class SupabaseService {
             if (!patched) {
                 cleanSyncRows("VOCABULARY_SYNC", word.id)
 
-                val evalObj = JSONObject().apply {
-                    put("student_id", "VOCABULARY_SYNC")
-                    put("target_phrase", word.id)
-                    put("spoken_text", word.word)
-                    put("feedback", obj.toString())
-                    put("pronunciation_score", 100)
-                    put("fluency_score", 100)
-                    put("grammar_score", 100)
-                    put("vocabulary_score", 100)
-                    put("overall_score", 100)
-                }
+                val evalObj = toVocabSyncChannelJson(word)
 
                 val fallbackReq = Request.Builder()
                     .url("$supabaseUrl/rest/v1/speaking_evaluations")

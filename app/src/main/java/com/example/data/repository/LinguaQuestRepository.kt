@@ -3829,6 +3829,49 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         registerWordInEngines(word)
     }
 
+    /**
+     * Batch-adds or updates vocabulary words in a single state update and single persistence write.
+     * Returns the final list of saved words (preserving existing IDs when updating an existing word).
+     */
+    fun addVocabularyWords(words: List<VocabularyWord>): List<VocabularyWord> {
+        if (words.isEmpty()) return emptyList()
+        val resolvedBatch = mutableListOf<VocabularyWord>()
+        _vocabularyWords.update { currentList ->
+            val mutable = currentList.toMutableList()
+            val newlyAdded = mutableListOf<VocabularyWord>()
+            words.forEach { incoming ->
+                val cleanKey = incoming.word.trim().lowercase()
+                if (cleanKey.isBlank()) return@forEach
+                val existingIdx = mutable.indexOfFirst {
+                    it.id == incoming.id || it.word.trim().lowercase() == cleanKey
+                }
+                if (existingIdx >= 0) {
+                    val existing = mutable[existingIdx]
+                    val merged = incoming.copy(id = existing.id)
+                    mutable[existingIdx] = merged
+                    resolvedBatch.add(merged)
+                } else {
+                    val pendingIdx = newlyAdded.indexOfFirst {
+                        it.id == incoming.id || it.word.trim().lowercase() == cleanKey
+                    }
+                    if (pendingIdx >= 0) {
+                        val merged = incoming.copy(id = newlyAdded[pendingIdx].id)
+                        newlyAdded[pendingIdx] = merged
+                        val batchIdx = resolvedBatch.indexOfFirst { it.id == merged.id }
+                        if (batchIdx >= 0) resolvedBatch[batchIdx] = merged else resolvedBatch.add(merged)
+                    } else {
+                        newlyAdded.add(incoming)
+                        resolvedBatch.add(incoming)
+                    }
+                }
+            }
+            newlyAdded + mutable
+        }
+        appPreferences?.saveVocabularyWords(_vocabularyWords.value)
+        resolvedBatch.forEach { registerWordInEngines(it) }
+        return resolvedBatch
+    }
+
     fun deleteVocabularyWord(wordId: String) {
         val wordToDelete = _vocabularyWords.value.find { it.id == wordId }
         _vocabularyWords.update { list -> list.filterNot { it.id == wordId } }

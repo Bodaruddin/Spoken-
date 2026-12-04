@@ -90,6 +90,10 @@ fun SpeakingAndPhoneticsManagement(
     val vocabularyWords by viewModel.vocabularyWords.collectAsState()
     val milestoneTarget by viewModel.novaMilestoneTarget.collectAsState()
     val cloudNotice by viewModel.cloudSyncNotice.collectAsState()
+    val supabaseStatus by viewModel.supabaseStatus.collectAsState()
+    val pendingVocabSyncCount by viewModel.pendingVocabularySyncCount.collectAsState()
+    val isSyncingVocabulary by viewModel.isSyncingVocabulary.collectAsState()
+    val isAdminSession by viewModel.isAdminSession.collectAsState()
 
     LaunchedEffect(cloudNotice) {
         cloudNotice?.let {
@@ -339,6 +343,12 @@ fun SpeakingAndPhoneticsManagement(
             SpeakingManageTab.VOCAB_ASSAMESE -> {
                 TeacherVocabularyManagementList(
                     vocabularyWords = vocabularyWords,
+                    supabaseStatus = supabaseStatus,
+                    pendingSyncCount = pendingVocabSyncCount,
+                    isSyncing = isSyncingVocabulary,
+                    canConfigureDatabase = userRole == Role.ADMIN || isAdminSession,
+                    onSyncNow = { viewModel.syncVocabularyNow() },
+                    onConnectDatabase = { viewModel.toggleSupabaseModal(true) },
                     onAddNew = { showCreateVocabDialog = true },
                     onOpenExcelImport = { showImportExcelDialog = true },
                     onDelete = { vocabToDelete = it },
@@ -2556,6 +2566,12 @@ fun CreateRoleplayScenarioDialog(
 @Composable
 fun TeacherVocabularyManagementList(
     vocabularyWords: List<VocabularyWord>,
+    supabaseStatus: com.example.data.remote.SupabaseConnectionState = com.example.data.remote.SupabaseConnectionState.Disconnected,
+    pendingSyncCount: Int = 0,
+    isSyncing: Boolean = false,
+    canConfigureDatabase: Boolean = false,
+    onSyncNow: () -> Unit = {},
+    onConnectDatabase: () -> Unit = {},
     onAddNew: () -> Unit,
     onOpenExcelImport: () -> Unit = {},
     onDelete: (VocabularyWord) -> Unit,
@@ -2564,6 +2580,12 @@ fun TeacherVocabularyManagementList(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
+
+    val categories = remember(vocabularyWords) {
+        val base = listOf("All", "Communication", "Mindset", "Workplace", "Academic", "General")
+        val extras = vocabularyWords.map { it.category.trim() }.filter { it.isNotBlank() && it !in base }.distinct().sorted()
+        base + extras
+    }
 
     val filteredWords = remember(vocabularyWords, searchQuery, selectedCategory) {
         vocabularyWords.filter { word ->
@@ -2696,6 +2718,90 @@ fun TeacherVocabularyManagementList(
                         fontSize = 12.sp,
                         color = MutedGray
                     )
+
+                    // Cloud Database Sync Banner
+                    val isDbConnected = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isDbConnected && pendingSyncCount == 0) {
+                            EmeraldSuccess.copy(alpha = 0.12f)
+                        } else {
+                            AmberGold.copy(alpha = 0.14f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDbConnected && pendingSyncCount == 0) EmeraldSuccess.copy(alpha = 0.45f)
+                            else AmberGold.copy(alpha = 0.55f)
+                        ),
+                        modifier = Modifier.fillMaxWidth().testTag("vocab_db_sync_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        isSyncing -> "Syncing Assamese words with database..."
+                                        isDbConnected && pendingSyncCount > 0 -> "$pendingSyncCount word(s) waiting to sync to Supabase"
+                                        isDbConnected -> "Supabase Database Connected"
+                                        pendingSyncCount > 0 -> "Database Offline • $pendingSyncCount word(s) saved locally"
+                                        else -> "Database Not Connected (Local Mode)"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDbConnected && pendingSyncCount == 0) EmeraldSuccess else AmberGold
+                                )
+                                Text(
+                                    text = when {
+                                        isDbConnected -> "Tap Sync DB to push local words & load cloud dictionary."
+                                        canConfigureDatabase -> "Connect your Supabase URL & Anon Key to load & save Assamese words in the cloud."
+                                        else -> "Ask Admin to connect Supabase to sync words across devices."
+                                    },
+                                    fontSize = 10.5.sp,
+                                    color = MutedGray,
+                                    lineHeight = 14.sp
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            if (isDbConnected) {
+                                FilledTonalButton(
+                                    onClick = onSyncNow,
+                                    enabled = !isSyncing,
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("vocab_sync_db_btn")
+                                ) {
+                                    Text(
+                                        text = if (isSyncing) "Syncing..." else "Sync DB",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            } else if (canConfigureDatabase) {
+                                Button(
+                                    onClick = onConnectDatabase,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.testTag("vocab_connect_db_btn")
+                                ) {
+                                    Text(
+                                        text = "Connect DB",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.Black
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -2734,7 +2840,6 @@ fun TeacherVocabularyManagementList(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val categories = listOf("All", "Communication", "Mindset", "Workplace", "Academic", "General")
                 items(categories) { cat ->
                     val isSel = selectedCategory == cat
                     Surface(

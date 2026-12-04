@@ -44,10 +44,15 @@ object ExcelWordSheetParser {
     fun parseFromUri(context: Context, uri: Uri, fileName: String? = null): List<ParsedVocabRow> {
         val resolvedName = fileName ?: uri.lastPathSegment ?: "words.csv"
         return context.contentResolver.openInputStream(uri)?.use { stream ->
-            if (resolvedName.endsWith(".xlsx", ignoreCase = true)) {
-                parseXlsxStream(stream)
+            val bytes = SecurityUtils.readStreamBounded(stream, MAX_UPLOAD_BYTES)
+            val isZipMagic = bytes.size >= 4 &&
+                bytes[0] == 0x50.toByte() &&
+                bytes[1] == 0x4B.toByte() &&
+                (bytes[2] == 0x03.toByte() || bytes[2] == 0x05.toByte() || bytes[2] == 0x07.toByte())
+            if (resolvedName.endsWith(".xlsx", ignoreCase = true) || isZipMagic) {
+                parseXlsxStream(bytes.inputStream())
             } else {
-                val rawText = SecurityUtils.readStreamBounded(stream, MAX_UPLOAD_BYTES).toString(Charsets.UTF_8)
+                val rawText = bytes.toString(Charsets.UTF_8)
                 parseRawText(rawText)
             }
         } ?: emptyList()
@@ -150,8 +155,8 @@ object ExcelWordSheetParser {
      */
     private fun extractSharedStringsFromXml(xml: String): List<String> {
         val list = mutableListOf<String>()
-        val siRegex = "<si>(.*?)</si>".toRegex(RegexOption.DOT_MATCHES_ALL)
-        val tRegex = "<t[^>]*>(.*?)</t>".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val siRegex = "<(?:[a-zA-Z0-9_]+:)?si(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?si>".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val tRegex = "<(?:[a-zA-Z0-9_]+:)?t(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?t>".toRegex(RegexOption.DOT_MATCHES_ALL)
 
         siRegex.findAll(xml).forEach { match ->
             val siBody = match.groupValues[1]
@@ -227,35 +232,55 @@ object ExcelWordSheetParser {
      */
     private fun extractRowsFromSheetXml(xml: String, sharedStrings: List<String>): List<List<String>> {
         val rows = mutableListOf<List<String>>()
-        val rowRegex = "<row[^>]*>(.*?)</row>".toRegex(RegexOption.DOT_MATCHES_ALL)
-        val cellRegex = """<c\s+r="([A-Z]+)[0-9]+"(?:\s+[^>]*?t="([a-zA-Z]+)")?[^>]*>(?:.*?<v>([^<]*)</v>)?(?:.*?<is>(.*?)</is>)?.*?</c>""".toRegex(RegexOption.DOT_MATCHES_ALL)
-        val tRegex = "<t[^>]*>(.*?)</t>".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val rowRegex = "<(?:[a-zA-Z0-9_]+:)?row(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?row>".toRegex(RegexOption.DOT_MATCHES_ALL)
+        // Match either self-closing <c .../> or open/close <c ...>...</c> without crossing cell boundaries
+        val cellTagRegex = """<(?:[a-zA-Z0-9_]+:)?c\b([^>]*?)(?:/>|>(.*?)</(?:[a-zA-Z0-9_]+:)?c>)""".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val refAttrRegex = """\br="([A-Za-z]+)[0-9]+"""".toRegex()
+        val typeAttrRegex = """\bt="([a-zA-Z]+)"""".toRegex()
+        val vTagRegex = """<(?:[a-zA-Z0-9_]+:)?v(?:\\s[^>]*)?>([^<]*)</(?:[a-zA-Z0-9_]+:)?v>""".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val isTagRegex = """<(?:[a-zA-Z0-9_]+:)?is(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?is>""".toRegex(RegexOption.DOT_MATCHES_ALL)
+        val tRegex = "<(?:[a-zA-Z0-9_]+:)?t(?:\\s[^>]*)?>(.*?)</(?:[a-zA-Z0-9_]+:)?t>".toRegex(RegexOption.DOT_MATCHES_ALL)
 
         rowRegex.findAll(xml).forEach { rowMatch ->
             val rowBody = rowMatch.groupValues[1]
-            val cellMatches = cellRegex.findAll(rowBody).toList()
-            if (cellMatches.isNotEmpty()) {
-                val maxColIdx = cellMatches.maxOf { excelColumnToIndex(it.groupValues[1]) }
-                val rowCells = MutableList(maxColIdx + 1) { "" }
-                for (c in cellMatches) {
-                    val colIdx = excelColumnToIndex(c.groupValues[1])
-                    val type = c.groupValues[2]
-                    val value = c.groupValues[3]
-                    val inlineBody = c.groupValues[4]
-                    val inlineText = if (inlineBody.isNotBlank()) {
-                        tRegex.findAll(inlineBody).joinToString("") { it.groupValues[1] }
-                    } else ""
+            val parsedCells = mutableListOf<Pair<Int, String>>()
+            var fallbackCol = 0
 
-                    val textValue = when {
-                        type == "s" -> {
-                            val idx = value.toIntOrNull() ?: -1
-                            sharedStrings.getOrNull(idx) ?: ""
-                        }
-                        inlineText.isNotBlank() -> unescapeXml(inlineText)
-                        type == "inlineStr" || type == "str" -> unescapeXml(value)
-                        else -> unescapeXml(value)
+            cellTagRegex.findAll(rowBody).forEach { cMatch ->
+                val attrs = cMatch.groupValues[1]
+                val body = cMatch.groupValues[2]
+                val colLetters = refAttrRegex.find(attrs)?.groupValues?.get(1)
+                val colIdx = if (colLetters != null) excelColumnToIndex(colLetters) else fallbackCol
+                fallbackCol = colIdx + 1
+
+                if (body.isBlank()) {
+                    parsedCells.add(colIdx to "")
+                    return@forEach
+                }
+                val type = typeAttrRegex.find(attrs)?.groupValues?.get(1) ?: ""
+                val value = vTagRegex.find(body)?.groupValues?.get(1) ?: ""
+                val inlineBody = isTagRegex.find(body)?.groupValues?.get(1) ?: ""
+                val inlineText = if (inlineBody.isNotBlank()) {
+                    tRegex.findAll(inlineBody).joinToString("") { it.groupValues[1] }
+                } else ""
+
+                val textValue = when {
+                    type == "s" -> {
+                        val idx = value.trim().toIntOrNull() ?: -1
+                        sharedStrings.getOrNull(idx) ?: ""
                     }
-                    rowCells[colIdx] = textValue.trim()
+                    inlineText.isNotBlank() -> unescapeXml(inlineText)
+                    type == "inlineStr" || type == "str" -> unescapeXml(value)
+                    else -> unescapeXml(value)
+                }
+                parsedCells.add(colIdx to textValue.trim())
+            }
+
+            if (parsedCells.isNotEmpty()) {
+                val maxColIdx = parsedCells.maxOf { it.first }
+                val rowCells = MutableList(maxColIdx + 1) { "" }
+                parsedCells.forEach { (colIdx, textVal) ->
+                    rowCells[colIdx] = textVal
                 }
                 if (rowCells.any { it.isNotBlank() }) {
                     rows.add(rowCells)

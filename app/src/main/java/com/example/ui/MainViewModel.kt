@@ -105,9 +105,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeVoiceLabel: StateFlow<String> = ttsManager.activeVoiceLabel
     val cloudHumanVoiceEnabled: StateFlow<Boolean> = ttsManager.cloudHumanVoiceEnabled
 
+    private val _pendingVocabularySyncCount = MutableStateFlow(0)
+    val pendingVocabularySyncCount: StateFlow<Int> = _pendingVocabularySyncCount.asStateFlow()
+
+    private val _isSyncingVocabulary = MutableStateFlow(false)
+    val isSyncingVocabulary: StateFlow<Boolean> = _isSyncingVocabulary.asStateFlow()
+
+    private val pendingVocabSyncMutex = Mutex()
+
     init {
         appPreferences.getSupabaseUrl()?.let { supabaseService.supabaseUrl = it }
         appPreferences.getSupabaseAnonKey()?.let { supabaseService.supabaseAnonKey = it }
+        if (supabaseService.isConfigured()) {
+            _supabaseStatus.value = com.example.data.remote.SupabaseConnectionState.Connected(
+                supabaseService.supabaseUrl,
+                "Connected to Supabase PostgreSQL database"
+            )
+        }
+        _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
         ttsManager.setGeminiApiKeyProvider {
             if (_aiProviderType.value == "CUSTOM_ENDPOINT") "" else getEffectiveGeminiApiKey()
         }
@@ -133,6 +148,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!supabaseService.isConfigured()) return
         try {
             flushPendingGameChallengeSyncs()
+        } catch (_: Exception) { }
+        try {
+            flushPendingVocabularySyncs()
         } catch (_: Exception) { }
         try {
             val remoteTeachers = supabaseService.fetchTeachers()
@@ -293,7 +311,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val showSupabaseModal: StateFlow<Boolean> = _showSupabaseModal.asStateFlow()
 
     fun toggleSupabaseModal(show: Boolean) {
-        if (show && currentUser.value.role != Role.ADMIN) {
+        if (show && !hasAdminAuthority()) {
             _showSupabaseModal.value = false
             return
         }
@@ -301,7 +319,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun connectSupabase(url: String, key: String) {
-        if (currentUser.value.role != Role.ADMIN) {
+        if (!hasAdminAuthority()) {
             _supabaseStatus.value = com.example.data.remote.SupabaseConnectionState.Error("Access Restricted: Only Administrators can configure and connect the database.")
             return
         }
@@ -4159,6 +4177,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearCloudSyncNotice() { _cloudSyncNotice.value = null }
 
     // Vocabulary & Assamese Translation Management (Teacher & Admin)
+    suspend fun flushPendingVocabularySyncs(): com.example.data.remote.SupabaseBatchSyncResult {
+        if (!supabaseService.isConfigured()) {
+            val count = appPreferences.getPendingVocabularySyncs().size
+            _pendingVocabularySyncCount.value = count
+            return com.example.data.remote.SupabaseBatchSyncResult(totalCount = count, savedCount = 0)
+        }
+        return pendingVocabSyncMutex.withLock {
+            val pending = appPreferences.getPendingVocabularySyncs()
+            if (pending.isEmpty()) {
+                _pendingVocabularySyncCount.value = 0
+                return@withLock com.example.data.remote.SupabaseBatchSyncResult(0, 0)
+            }
+            _isSyncingVocabulary.value = true
+            try {
+                val result = supabaseService.saveVocabularyWordsBatch(pending)
+                val succeededIds = pending.map { it.id }.filterNot { it in result.failedIds }.toSet()
+                appPreferences.removePendingVocabularySyncIds(succeededIds)
+                _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+                result
+            } finally {
+                _isSyncingVocabulary.value = false
+            }
+        }
+    }
+
+    fun syncVocabularyNow() {
+        if (!supabaseService.isConfigured()) {
+            _cloudSyncNotice.value = "Supabase database is not connected yet. Connect it in Admin Panel to sync words."
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _isSyncingVocabulary.value = true
+            try {
+                val pushRes = flushPendingVocabularySyncs()
+                val remoteVocab = supabaseService.fetchVocabularyWords()
+                if (remoteVocab.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteVocabulary(remoteVocab)
+                    }
+                }
+                withContext(Dispatchers.Main) {
+                    _cloudSyncNotice.value = when {
+                        pushRes.totalCount > 0 && pushRes.allSucceeded ->
+                            "Synced ${pushRes.savedCount} Assamese words to Supabase & loaded ${remoteVocab.size} cloud entries!"
+                        pushRes.totalCount > 0 && !pushRes.allSucceeded ->
+                            "Synced ${pushRes.savedCount}/${pushRes.totalCount} words (${pushRes.errorSummary ?: "check Supabase table/RLS"})."
+                        remoteVocab.isNotEmpty() ->
+                            "Loaded ${remoteVocab.size} Assamese words from Supabase database!"
+                        else ->
+                            "Connected to Supabase. No additional cloud words found."
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    _cloudSyncNotice.value = "Database sync failed: ${e.localizedMessage ?: "Network error"}"
+                }
+            } finally {
+                _isSyncingVocabulary.value = false
+            }
+        }
+    }
+
     fun addTeacherVocabularyWord(
         word: String,
         assameseMeaning: String,
@@ -4172,7 +4252,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         meaning: String = ""
     ) {
         val cleanWord = word.trim().replaceFirstChar { it.uppercase() }
-        val newWord = VocabularyWord(
+        val candidateWord = VocabularyWord(
             id = "vocab_${System.currentTimeMillis()}",
             word = cleanWord,
             phonetic = phonetic.trim().ifBlank { "/${word.trim().lowercase()}/" },
@@ -4186,16 +4266,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             coachingTip = coachingTip.trim().ifBlank { "Focus on clear pronunciation and natural spoken stress." },
             addedByTeacher = currentUser.value.name.ifBlank { "Faculty Instructor" }
         )
-        repository.addVocabularyWord(newWord)
-        if (supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                val ok = supabaseService.saveVocabularyWord(newWord)
-                withContext(Dispatchers.Main) {
-                    if (ok) {
-                        _cloudSyncNotice.value = "Synced '${newWord.word}' to Supabase database!"
-                    } else {
-                        _cloudSyncNotice.value = "Saved locally. Syncing to database in background..."
-                    }
+        val savedList = repository.addVocabularyWords(listOf(candidateWord))
+        val savedWord = savedList.firstOrNull() ?: candidateWord
+        appPreferences.enqueuePendingVocabularySyncs(listOf(savedWord))
+        _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+
+        if (!supabaseService.isConfigured()) {
+            _cloudSyncNotice.value = "Saved '${savedWord.word}' on this device. Connect Supabase in Admin Panel to save it to your database."
+            return
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = pendingVocabSyncMutex.withLock {
+                _isSyncingVocabulary.value = true
+                try {
+                    val res = supabaseService.saveVocabularyWordsBatch(listOf(savedWord))
+                    val succeededIds = listOf(savedWord.id).filterNot { it in res.failedIds }.toSet()
+                    appPreferences.removePendingVocabularySyncIds(succeededIds)
+                    _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+                    res
+                } finally {
+                    _isSyncingVocabulary.value = false
+                }
+            }
+            withContext(Dispatchers.Main) {
+                if (result.allSucceeded) {
+                    _cloudSyncNotice.value = "Synced '${savedWord.word}' to Supabase database!"
+                } else {
+                    _cloudSyncNotice.value = "Saved '${savedWord.word}' locally; database sync failed (${result.errorSummary ?: "network error"}). Will retry automatically."
                 }
             }
         }
@@ -4203,6 +4301,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTeacherVocabularyWord(wordId: String) {
         repository.deleteVocabularyWord(wordId)
+        appPreferences.removePendingVocabularySyncIds(setOf(wordId))
+        _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 supabaseService.deleteVocabularyWord(wordId)
@@ -4213,38 +4313,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun batchImportVocabularyWords(
         words: List<com.example.util.ParsedVocabRow>
     ): Int {
-        var count = 0
         val teacherName = currentUser.value.name.ifBlank { "Faculty Instructor" }
-        val newWordsList = mutableListOf<VocabularyWord>()
-        words.forEach { row ->
-            if (row.englishWord.isNotBlank() && row.assameseMeaning.isNotBlank()) {
-                val newWord = VocabularyWord(
-                    id = "vocab_${System.currentTimeMillis()}_$count",
-                    word = row.englishWord.trim().replaceFirstChar { it.uppercase() },
-                    phonetic = row.ipa.trim().ifBlank { "/${row.englishWord.lowercase()}/" },
-                    partOfSpeech = row.partOfSpeech.trim().ifBlank { "noun" },
-                    meaning = "English vocabulary term with Assamese translation.",
-                    exampleSentence = row.exampleSentence.trim().ifBlank { "We use '${row.englishWord}' in daily spoken English." },
-                    category = row.category.trim().ifBlank { "General" },
-                    assameseMeaning = row.assameseMeaning.trim(),
-                    assameseTransliteration = row.assameseTransliteration.trim(),
-                    syllables = row.syllables.trim().ifBlank { row.englishWord },
-                    coachingTip = row.coachingTip.trim().ifBlank { "Practice clear articulation and natural stress." },
-                    addedByTeacher = teacherName
+        val baseTimestamp = System.currentTimeMillis()
+        val incomingWords = mutableListOf<VocabularyWord>()
+        words.forEachIndexed { idx, row ->
+            val cleanEng = row.englishWord.trim()
+            if (cleanEng.isNotBlank()) {
+                val formattedWord = cleanEng.replaceFirstChar { it.uppercase() }
+                incomingWords.add(
+                    VocabularyWord(
+                        id = "vocab_${baseTimestamp}_$idx",
+                        word = formattedWord,
+                        phonetic = row.ipa.trim().ifBlank { "/${cleanEng.lowercase()}/" },
+                        partOfSpeech = row.partOfSpeech.trim().ifBlank { "noun" },
+                        meaning = "English vocabulary term with Assamese translation.",
+                        exampleSentence = row.exampleSentence.trim().ifBlank { "We use '$formattedWord' in daily spoken English." },
+                        category = row.category.trim().ifBlank { "General" },
+                        assameseMeaning = row.assameseMeaning.trim().ifBlank { "অৰ্থ" },
+                        assameseTransliteration = row.assameseTransliteration.trim(),
+                        syllables = row.syllables.trim().ifBlank { formattedWord },
+                        coachingTip = row.coachingTip.trim().ifBlank { "Practice clear articulation and natural stress." },
+                        addedByTeacher = teacherName
+                    )
                 )
-                repository.addVocabularyWord(newWord)
-                newWordsList.add(newWord)
-                count++
             }
         }
-        if (newWordsList.isNotEmpty() && supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                var syncedCount = 0
-                newWordsList.forEach {
-                    if (supabaseService.saveVocabularyWord(it)) syncedCount++
+        if (incomingWords.isEmpty()) return 0
+
+        val savedWords = repository.addVocabularyWords(incomingWords)
+        val count = savedWords.size
+        appPreferences.enqueuePendingVocabularySyncs(savedWords)
+        _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+
+        if (!supabaseService.isConfigured()) {
+            _cloudSyncNotice.value = "Saved $count Assamese words locally. Connect Supabase in Admin Panel to upload them to your database."
+            return count
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = pendingVocabSyncMutex.withLock {
+                _isSyncingVocabulary.value = true
+                try {
+                    val res = supabaseService.saveVocabularyWordsBatch(savedWords)
+                    val succeededIds = savedWords.map { it.id }.filterNot { it in res.failedIds }.toSet()
+                    appPreferences.removePendingVocabularySyncIds(succeededIds)
+                    _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+                    res
+                } finally {
+                    _isSyncingVocabulary.value = false
                 }
-                withContext(Dispatchers.Main) {
-                    _cloudSyncNotice.value = "Synced $syncedCount / $count words to Supabase database!"
+            }
+            withContext(Dispatchers.Main) {
+                _cloudSyncNotice.value = if (result.allSucceeded) {
+                    "Synced ${result.savedCount} / $count Assamese words to Supabase database!"
+                } else {
+                    "Saved $count words locally; ${result.failedIds.size}/$count failed DB sync (${result.errorSummary ?: "network error"}). Tap Sync DB to retry."
                 }
             }
         }

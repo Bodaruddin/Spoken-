@@ -251,7 +251,7 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     }
 
     // Supabase Cloud Connect Modal (strictly restricted to Admin)
-    if (showSupabaseModal && currentUser.role == Role.ADMIN) {
+    if (showSupabaseModal && (currentUser.role == Role.ADMIN || isAdminSession)) {
         SupabaseConnectDialog(
             viewModel = viewModel,
             onDismiss = { viewModel.toggleSupabaseModal(false) }
