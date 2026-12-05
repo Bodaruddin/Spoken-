@@ -70,7 +70,7 @@ enum class SpeakingSubTab {
 }
 
 enum class ActiveGameType(val title: String, val desc: String, val emoji: String) {
-    WORD_MATCH("Vocabulary Challenge", "Picture Match, Meanings, Synonyms, Opposites & Scramble", "🧩"),
+    WORD_MATCH("Vocabulary Challenge", "Picture Match, Meanings, Synonyms, Opposites, Antonyms & Scramble", "🧩"),
     MISSING_LETTERS("Missing Letters", "Complete the word spelling correctly", "🔤"),
     SENTENCE_BUILDER("Sentence Builder", "Arrange words into grammatical syntax", "🏗️"),
     LISTEN_CHOOSE("Listen & Choose", "Listen to audio speech & select answer", "🎧"),

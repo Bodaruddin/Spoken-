@@ -58,6 +58,9 @@ fun formatVocabularyChallengeCardContent(item: WordMatchChallenge): Triple<Strin
         VocabularyActivityType.OPPOSITE_WORDS ->
             "Opposite: ${item.antonym.ifBlank { "—" }}" +
                 if (item.definition.isNotBlank()) " • ${item.definition}" else ""
+        VocabularyActivityType.ANTONYMS ->
+            "Antonym: ${item.antonym.ifBlank { "—" }}" +
+                if (item.definition.isNotBlank()) " • ${item.definition}" else ""
         VocabularyActivityType.WORD_SCRAMBLE ->
             "Hint: ${item.scrambleHint.ifBlank { item.definition }.ifBlank { "Unscramble tiles" }}"
     }
@@ -128,7 +131,7 @@ fun TeacherVocabularyChallengeManagementHeader(
                         }
                         Column {
                             Text(
-                                text = "Manage 5 Activity Modes",
+                                text = "Manage ${modeConfigs.size} Activity Modes",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
                                 color = Color.White
@@ -154,13 +157,21 @@ fun TeacherVocabularyChallengeManagementHeader(
                             val itemCount = allChallenges.count {
                                 VocabularyActivityType.fromName(it.activityType) == cfg.activityType
                             }
+                            val isModeSelected = selectedFilter == cfg.activityType
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (cfg.isEnabled) Color(0xFF17133B) else Color(0xFF0B1120),
+                                color = when {
+                                    isModeSelected -> Color(0xFF241B57)
+                                    cfg.isEnabled -> Color(0xFF17133B)
+                                    else -> Color(0xFF0B1120)
+                                },
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (cfg.isEnabled) Color(0xFF6366F1).copy(alpha = 0.6f)
-                                    else Color(0xFF334155)
+                                    if (isModeSelected) 1.5.dp else 1.dp,
+                                    when {
+                                        isModeSelected -> Color(0xFFA855F7)
+                                        cfg.isEnabled -> Color(0xFF6366F1).copy(alpha = 0.6f)
+                                        else -> Color(0xFF334155)
+                                    }
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -169,28 +180,41 @@ fun TeacherVocabularyChallengeManagementHeader(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(cfg.activityType.emoji, fontSize = 22.sp)
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                onSelectFilter(if (isModeSelected) null else cfg.activityType)
+                                            }
+                                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text(
-                                            text = cfg.title,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
-                                            color = if (cfg.isEnabled) Color.White else Color(0xFF94A3B8),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "$itemCount items • ${cfg.questionsPerRound} Qs/round • +${cfg.xpReward} XP",
-                                            fontSize = 11.sp,
-                                            color = if (cfg.isEnabled) Color(0xFF93C5FD) else Color(0xFF64748B)
-                                        )
+                                        Text(cfg.activityType.emoji, fontSize = 22.sp)
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = cfg.title,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = if (cfg.isEnabled) Color.White else Color(0xFF94A3B8),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "$itemCount items • ${cfg.questionsPerRound} Qs/round • +${cfg.xpReward} XP",
+                                                fontSize = 11.sp,
+                                                color = if (cfg.isEnabled) Color(0xFF93C5FD) else Color(0xFF64748B)
+                                            )
+                                        }
                                     }
 
                                     IconButton(
@@ -511,6 +535,9 @@ fun VocabularyChallengeEditorDialog(
             activityType == VocabularyActivityType.OPPOSITE_WORDS && cleanAnt.isBlank() -> {
                 errorMsg = "Please enter the correct opposite word (antonym)."
             }
+            activityType == VocabularyActivityType.ANTONYMS && cleanAnt.isBlank() -> {
+                errorMsg = "Please enter the correct antonym word."
+            }
             activityType == VocabularyActivityType.WORD_SCRAMBLE && cleanHint.isBlank() && cleanDef.isBlank() -> {
                 errorMsg = "Please provide a scramble hint or definition clue."
             }
@@ -520,6 +547,7 @@ fun VocabularyChallengeEditorDialog(
                         VocabularyActivityType.PICTURE_MATCHING -> "Visual vocabulary item ($cleanWord)"
                         VocabularyActivityType.SYNONYMS -> "Similar in meaning to $cleanSyn"
                         VocabularyActivityType.OPPOSITE_WORDS -> "Opposite in meaning to $cleanAnt"
+                        VocabularyActivityType.ANTONYMS -> "Antonym (contrasting meaning) of $cleanAnt"
                         VocabularyActivityType.WORD_SCRAMBLE -> cleanHint
                         VocabularyActivityType.MEANING_MATCHING -> cleanDef
                     }
@@ -566,7 +594,7 @@ fun VocabularyChallengeEditorDialog(
                 if (initialItem == null && onOpenBulkImport != null) {
                     BulkExcelInlineCallout(
                         title = "Bulk Vocabulary Excel Import",
-                        subtitle = "Upload .xlsx / .csv or paste rows for all 5 modes",
+                        subtitle = "Upload .xlsx / .csv or paste rows for all ${VocabularyActivityType.values().size} modes",
                         testTag = "vocab_dialog_open_bulk_import_btn",
                         onClick = onOpenBulkImport
                     )
@@ -665,15 +693,33 @@ fun VocabularyChallengeEditorDialog(
                     )
                 }
 
-                if (activityType == VocabularyActivityType.OPPOSITE_WORDS) {
+                if (activityType == VocabularyActivityType.OPPOSITE_WORDS ||
+                    activityType == VocabularyActivityType.ANTONYMS
+                ) {
                     OutlinedTextField(
                         value = antonym,
                         onValueChange = {
                             antonym = it
                             errorMsg = null
                         },
-                        label = { Text("Correct Opposite Word (Antonym) *") },
-                        placeholder = { Text("Word with opposite meaning") },
+                        label = {
+                            Text(
+                                if (activityType == VocabularyActivityType.ANTONYMS) {
+                                    "Correct Antonym *"
+                                } else {
+                                    "Correct Opposite Word (Antonym) *"
+                                }
+                            )
+                        },
+                        placeholder = {
+                            Text(
+                                if (activityType == VocabularyActivityType.ANTONYMS) {
+                                    "Word with contrasting / antonym meaning"
+                                } else {
+                                    "Word with opposite meaning"
+                                }
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()

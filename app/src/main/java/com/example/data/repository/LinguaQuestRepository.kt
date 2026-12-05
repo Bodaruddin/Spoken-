@@ -2546,6 +2546,128 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             category = "Descriptive", createdBy = "System",
             activityType = VocabularyActivityType.WORD_SCRAMBLE.name, pictureEmoji = "💎",
             scrambleHint = "A sparkling gemstone formed deep beneath the earth"
+        ),
+
+        // 6. Antonyms (20 curated contrasting word pairs for 2 fresh 10-question rounds)
+        WordMatchChallenge(
+            id = "wm_ant_1", word = "Victory", definition = "Success in defeating an opponent or overcoming a challenge",
+            category = "General", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Defeat", distractors = listOf("Triumph", "Success", "Glory")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_2", word = "Generous", definition = "Willing to give and share freely with others",
+            category = "Character", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Stingy", distractors = listOf("Kind", "Giving", "Helpful")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_3", word = "Courage", definition = "The strength to face danger or difficulty without fear",
+            category = "Character", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Cowardice", distractors = listOf("Bravery", "Valor", "Boldness")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_4", word = "Harmony", definition = "Peaceful agreement and smooth cooperation",
+            category = "Communication", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Conflict", distractors = listOf("Unity", "Peace", "Balance")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_5", word = "Ascend", definition = "To climb or move upward toward a higher level",
+            category = "Action", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Descend", distractors = listOf("Rise", "Climb", "Soar")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_6", word = "Artificial", definition = "Made by humans rather than occurring naturally",
+            category = "Science", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Natural", distractors = listOf("Synthetic", "Manmade", "Plastic")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_7", word = "Humble", definition = "Modest and respectful without arrogance",
+            category = "Character", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Arrogant", distractors = listOf("Modest", "Polite", "Gentle")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_8", word = "Permanent", definition = "Lasting or remaining unchanged indefinitely",
+            category = "Descriptive", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Temporary", distractors = listOf("Lasting", "Enduring", "Eternal")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_9", word = "Visible", definition = "Able to be clearly seen by the eye",
+            category = "Science", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Invisible", distractors = listOf("Clear", "Bright", "Obvious")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_10", word = "Innocent", definition = "Free from guilt or wrongdoing",
+            category = "Academic", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Guilty", distractors = listOf("Pure", "Honest", "Blameless")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_11", word = "Flexible", definition = "Capable of bending easily or adapting to change",
+            category = "Descriptive", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Rigid", distractors = listOf("Elastic", "Supple", "Adaptable")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_12", word = "Frequent", definition = "Occurring or done many times at short intervals",
+            category = "General", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Rare", distractors = listOf("Regular", "Common", "Often")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_13", word = "Arrival", definition = "The act of reaching a destination",
+            category = "Travel", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Departure", distractors = listOf("Entry", "Welcome", "Landing")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_14", word = "Create", definition = "To bring something new into existence",
+            category = "Action", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Destroy", distractors = listOf("Build", "Invent", "Design")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_15", word = "Polite", definition = "Showing good manners and respectful behavior",
+            category = "Communication", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Rude", distractors = listOf("Courteous", "Civil", "Gracious")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_16", word = "Shallow", definition = "Of little depth from top to bottom",
+            category = "Nature", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Deep", distractors = listOf("Flat", "Low", "Thin")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_17", word = "Include", definition = "To contain or make part of a whole group",
+            category = "Academic", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Exclude", distractors = listOf("Add", "Involve", "Contain")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_18", word = "Cheerful", definition = "Noticeably happy, bright, and optimistic",
+            category = "Character", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Gloomy", distractors = listOf("Joyful", "Lively", "Sunny")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_19", word = "Ancient", definition = "Belonging to the very distant past",
+            category = "Academic", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Modern", distractors = listOf("Antique", "Historic", "Old")
+        ),
+        WordMatchChallenge(
+            id = "wm_ant_20", word = "Abundant", definition = "Existing or available in large quantities",
+            category = "Descriptive", createdBy = "System",
+            activityType = VocabularyActivityType.ANTONYMS.name, pictureEmoji = "🆚",
+            antonym = "Scarce", distractors = listOf("Plentiful", "Rich", "Ample")
         )
     )
 
@@ -2577,6 +2699,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 VocabularyActivityType.MEANING_MATCHING -> 50
                 VocabularyActivityType.SYNONYMS -> 55
                 VocabularyActivityType.OPPOSITE_WORDS -> 55
+                VocabularyActivityType.ANTONYMS -> 55
                 VocabularyActivityType.WORD_SCRAMBLE -> 65
             },
             questionsPerRound = 10,

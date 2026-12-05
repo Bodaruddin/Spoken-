@@ -37,6 +37,7 @@ sealed interface ParsedGameImportRow {
             get() = when (activityType) {
                 VocabularyActivityType.SYNONYMS -> "Synonym: $synonym • $definition"
                 VocabularyActivityType.OPPOSITE_WORDS -> "Opposite: $antonym • $definition"
+                VocabularyActivityType.ANTONYMS -> "Antonym: $antonym • $definition"
                 VocabularyActivityType.WORD_SCRAMBLE -> "Hint: ${scrambleHint.ifBlank { definition }}"
                 else -> definition
             }
@@ -161,7 +162,7 @@ object GameExcelImportParser {
 
     fun getColumnGuide(gameType: BulkImportGameType): List<String> = when (gameType) {
         BulkImportGameType.WORD_MATCH -> listOf(
-            "Word", "Definition / Meaning", "Activity Mode (optional)", "Category", "Emoji", "Synonym / Opposite / Hint", "Wrong Options (; separated)"
+            "Word", "Definition / Meaning", "Activity Mode (optional)", "Category", "Emoji", "Synonym / Antonym / Opposite / Hint", "Wrong Options (; separated)"
         )
         BulkImportGameType.LISTEN_CHOOSE -> listOf(
             "Audio Script (TTS)", "Question", "Option A", "Option B", "Option C", "Option D (optional)", "Correct (A/B/C/D or 1-4)"
@@ -185,12 +186,13 @@ object GameExcelImportParser {
 
     fun getSampleCsv(gameType: BulkImportGameType): String = when (gameType) {
         BulkImportGameType.WORD_MATCH -> """
-Word,Definition,Activity Mode,Category,Emoji,Synonym / Opposite / Hint,Wrong Options
+Word,Definition,Activity Mode,Category,Emoji,Synonym / Antonym / Opposite / Hint,Wrong Options
 Telescope,An optical instrument used to observe distant planets and stars,Picture Matching,Science,🔭,,Microscope;Compass;Camera
 Volcano,A mountain that erupts with molten lava and ash,Picture Matching,Nature,🌋,,Glacier;Desert;Canyon
 Eloquent,Fluent and persuasive in speaking or writing,Meaning Matching,Communication,🗣️,,Silent and shy;Very forgetful;Slow to react
 Diligent,Showing careful and persistent effort in work,Synonyms,Character,⭐,Hardworking,Lazy;Careless;Fearful
 Ancient,Belonging to the very distant past,Opposite Words,History,🏛️,Modern,Old;Historic;Classic
+Victory,Success in overcoming an opponent or challenge,Antonyms,General,🆚,Defeat,Triumph;Success;Glory
 Compass,A magnetic tool that always points north for navigation,Word Scramble,Travel,🧭,Helps travelers find north,
         """.trimIndent()
 
@@ -334,13 +336,18 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
             val distractors = splitOptionList(cells.getOrNull(distractorsCol) ?: "")
 
             val synonym = if (mode == VocabularyActivityType.SYNONYMS) extra.ifBlank { rawDef } else ""
-            val antonym = if (mode == VocabularyActivityType.OPPOSITE_WORDS) extra.ifBlank { rawDef } else ""
+            val antonym = if (mode == VocabularyActivityType.OPPOSITE_WORDS || mode == VocabularyActivityType.ANTONYMS) {
+                extra.ifBlank { rawDef }
+            } else {
+                ""
+            }
             val scrambleHint = if (mode == VocabularyActivityType.WORD_SCRAMBLE) extra.ifBlank { rawDef } else ""
             val finalDef = rawDef.ifBlank {
                 when (mode) {
                     VocabularyActivityType.PICTURE_MATCHING -> "Visual vocabulary item ($word)"
                     VocabularyActivityType.SYNONYMS -> "Similar in meaning to $synonym"
                     VocabularyActivityType.OPPOSITE_WORDS -> "Opposite in meaning to $antonym"
+                    VocabularyActivityType.ANTONYMS -> "Antonym (contrasting meaning) of $antonym"
                     VocabularyActivityType.WORD_SCRAMBLE -> scrambleHint.ifBlank { "Unscramble the letters to spell $word" }
                     VocabularyActivityType.MEANING_MATCHING -> "English vocabulary word: $word"
                 }
@@ -367,7 +374,8 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
             s.contains("picture") || s.contains("blitz") || s.contains("image") -> VocabularyActivityType.PICTURE_MATCHING
             s.contains("meaning") || s.contains("definition") -> VocabularyActivityType.MEANING_MATCHING
             s.contains("synonym") -> VocabularyActivityType.SYNONYMS
-            s.contains("opposite") || s.contains("antonym") -> VocabularyActivityType.OPPOSITE_WORDS
+            s.contains("antonym") -> VocabularyActivityType.ANTONYMS
+            s.contains("opposite") -> VocabularyActivityType.OPPOSITE_WORDS
             s.contains("scramble") || s.contains("jumble") -> VocabularyActivityType.WORD_SCRAMBLE
             else -> fallback
         }

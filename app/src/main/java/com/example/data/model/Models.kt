@@ -503,6 +503,7 @@ enum class VocabularyActivityType(
     MEANING_MATCHING("Meaning Matching", "📖", "Connect English words to accurate meanings"),
     SYNONYMS("Synonyms", "🔁", "Find words with the same or similar meaning"),
     OPPOSITE_WORDS("Opposite Words", "⚖️", "Match words with their exact antonyms"),
+    ANTONYMS("Antonyms", "🆚", "Master contrasting words & exact antonyms"),
     WORD_SCRAMBLE("Word Scramble", "🔀", "Unscramble letter tiles to form the word");
 
     companion object {

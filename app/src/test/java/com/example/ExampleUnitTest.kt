@@ -813,12 +813,13 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun `vocabulary challenge defaults, 5-activity CRUD, mode config, progress, and remote sync`() {
+    fun `vocabulary challenge defaults, 6-activity CRUD, mode config, progress, and remote sync`() {
         val repository = LinguaQuestRepository(null)
 
-        // 1. All 5 activity modes are present and have at least 6 default items each
+        // 1. All 6 activity modes (including Antonyms) are present and have at least 6 default items each
         val allTypes = com.example.data.model.VocabularyActivityType.values()
-        assertEquals(5, allTypes.size)
+        assertEquals(6, allTypes.size)
+        assertTrue(com.example.data.model.VocabularyActivityType.ANTONYMS in allTypes)
         val initialChallenges = repository.wordMatchChallenges.value
         allTypes.forEach { type ->
             val count = initialChallenges.count {
@@ -826,10 +827,10 @@ class ExampleUnitTest {
             }
             assertTrue("Expected at least 6 items for ${type.name}, got $count", count >= 6)
         }
-        assertEquals(5, repository.vocabularyModeConfigs.value.size)
+        assertEquals(6, repository.vocabularyModeConfigs.value.size)
         assertTrue(repository.vocabularyModeConfigs.value.all { it.isEnabled })
 
-        // 2. Teacher creates & updates items across all 5 activities
+        // 2. Teacher creates & updates items across all 6 activities
         val picItem = repository.addWordMatchChallenge(
             word = "Microscope",
             definition = "Instrument used to see tiny objects",
@@ -857,6 +858,15 @@ class ExampleUnitTest {
             antonym = "Scarce",
             distractors = listOf("Plentiful", "Bright", "Calm")
         )
+        val antItem = repository.addWordMatchChallenge(
+            word = "Benevolent",
+            definition = "Well meaning and kindly",
+            category = "Character",
+            createdBy = "Prof. Eleanor Vance",
+            activityType = com.example.data.model.VocabularyActivityType.ANTONYMS.name,
+            antonym = "Cruel",
+            distractors = listOf("Kind", "Generous", "Gentle")
+        )
         val scrItem = repository.addWordMatchChallenge(
             word = "Lantern",
             definition = "Portable lamp with a protective case",
@@ -872,6 +882,8 @@ class ExampleUnitTest {
         assertEquals("Frank", updatedSyn.synonym)
         assertEquals(3, picItem.distractors.size)
         assertEquals("Scarce", oppItem.antonym)
+        assertEquals("Cruel", antItem.antonym)
+        assertEquals(com.example.data.model.VocabularyActivityType.ANTONYMS.name, antItem.activityType)
         assertEquals("Handheld glowing light used outdoors", scrItem.scrambleHint)
 
         // Delete item
@@ -893,6 +905,17 @@ class ExampleUnitTest {
         assertEquals(1, updatedPicMode.questionsPerRound)
         assertFalse(updatedPicMode.isEnabled)
 
+        // Antonyms mode config toggle & XP reward update
+        val antMode = repository.vocabularyModeConfigs.value.first {
+            it.activityType == com.example.data.model.VocabularyActivityType.ANTONYMS
+        }
+        repository.updateVocabularyModeConfig(antMode.copy(xpReward = 75, questionsPerRound = 8))
+        val updatedAntMode = repository.vocabularyModeConfigs.value.first {
+            it.activityType == com.example.data.model.VocabularyActivityType.ANTONYMS
+        }
+        assertEquals(75, updatedAntMode.xpReward)
+        assertEquals(8, updatedAntMode.questionsPerRound)
+
         // 4. Progress tracking
         repository.recordVocabularyChallengeResult(
             activityType = com.example.data.model.VocabularyActivityType.WORD_SCRAMBLE,
@@ -900,11 +923,33 @@ class ExampleUnitTest {
             totalCount = 5,
             xpAwarded = 55
         )
+        repository.recordVocabularyChallengeResult(
+            activityType = com.example.data.model.VocabularyActivityType.ANTONYMS,
+            correctCount = 5,
+            totalCount = 5,
+            xpAwarded = 75
+        )
         val progress = repository.vocabularyChallengeProgress.value
         assertTrue(com.example.data.model.VocabularyActivityType.WORD_SCRAMBLE.name in progress.completedModes)
-        assertEquals(1, progress.totalRoundsPlayed)
-        assertEquals(55, progress.totalXpEarned)
-        assertEquals(80, progress.bestAccuracyPercent)
+        assertTrue(com.example.data.model.VocabularyActivityType.ANTONYMS.name in progress.completedModes)
+        assertEquals(2, progress.totalRoundsPlayed)
+        assertEquals(130, progress.totalXpEarned)
+        assertEquals(100, progress.bestAccuracyPercent)
+
+        // 5. Bulk CSV import recognizes Antonyms mode distinctly from Opposite Words
+        val sampleCsv = com.example.util.GameExcelImportParser.getSampleCsv(
+            com.example.util.BulkImportGameType.WORD_MATCH
+        )
+        val parsed = com.example.util.GameExcelImportParser.parseFromText(
+            rawText = sampleCsv,
+            gameType = com.example.util.BulkImportGameType.WORD_MATCH
+        ).filterIsInstance<com.example.util.ParsedGameImportRow.WordMatchRow>()
+        val parsedAntonym = parsed.firstOrNull {
+            it.activityType == com.example.data.model.VocabularyActivityType.ANTONYMS
+        }
+        assertNotNull("Expected Antonyms row in sample CSV", parsedAntonym)
+        assertEquals("Victory", parsedAntonym?.word)
+        assertEquals("Defeat", parsedAntonym?.antonym)
     }
 
     @Test

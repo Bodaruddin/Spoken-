@@ -124,6 +124,13 @@ private fun paletteForActivity(type: VocabularyActivityType): ActivityPalette = 
         cardGradient = listOf(Color(0xFF472109), Color(0xFF2B1304)),
         accentText = Color(0xFFFDE68A)
     )
+    VocabularyActivityType.ANTONYMS -> ActivityPalette(
+        borderColor = Color(0xFFFB7185),
+        badgeBg = Color(0xFFBE123C),
+        buttonGradient = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+        cardGradient = listOf(Color(0xFF4C0D24), Color(0xFF2C0715)),
+        accentText = Color(0xFFFDA4AF)
+    )
     VocabularyActivityType.WORD_SCRAMBLE -> ActivityPalette(
         borderColor = Color(0xFFF472B6),
         badgeBg = Color(0xFFBE185D),
@@ -258,7 +265,7 @@ private fun VocabularyChallengeSelectionView(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "5 Interactive Word Mastery Modes",
+                        text = "${modeConfigs.size} Interactive Word Mastery Modes",
                         fontSize = 11.5.sp,
                         color = Color(0xFF93C5FD),
                         maxLines = 1
@@ -325,7 +332,7 @@ private fun VocabularyChallengeSelectionView(
                                 color = Color.White
                             )
                             Text(
-                                text = "Build mastery through Picture Matching, Meanings, Synonyms, Opposite Words & Word Scramble.",
+                                text = "Build mastery through Picture Matching, Meanings, Synonyms, Opposite Words, Antonyms & Word Scramble.",
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp,
                                 color = Color(0xFFCBD5E1)
@@ -1027,6 +1034,23 @@ private fun McqVocabularyQuestionCard(
                                 textAlign = TextAlign.Center
                             )
                         }
+                        VocabularyActivityType.ANTONYMS -> {
+                            Text(
+                                text = "FIND THE ANTONYM (CONTRASTING WORD)",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.accentText,
+                                letterSpacing = 0.8.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = item.word,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                         VocabularyActivityType.WORD_SCRAMBLE -> {}
                     }
 
@@ -1549,6 +1573,12 @@ private fun buildMcqForActivity(
             poolFallback = allChallenges.mapNotNull { it.antonym.takeIf { a -> a.isNotBlank() } } +
                 allChallenges.map { it.word } +
                 listOf("Modern", "Scarce", "Pessimistic", "Opaque", "Shrink", "Temporary")
+        }
+        VocabularyActivityType.ANTONYMS -> {
+            correct = item.antonym.ifBlank { "Antonym" }
+            poolFallback = allChallenges.mapNotNull { it.antonym.takeIf { a -> a.isNotBlank() } } +
+                allChallenges.map { it.word } +
+                listOf("Defeat", "Stingy", "Cowardice", "Conflict", "Descend", "Rigid")
         }
         VocabularyActivityType.WORD_SCRAMBLE -> {
             correct = item.word
