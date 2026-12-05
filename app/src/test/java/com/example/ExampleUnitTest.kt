@@ -2531,6 +2531,103 @@ class ExampleUnitTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun testAdventureMissionTypesAddEditDeleteAndRemoteMerge() {
+        val repository = LinguaQuestRepository(null)
+
+        // 1. Starts with the 5 built-in mission types
+        assertEquals(5, repository.adventureMissionTypes.value.size)
+
+        // 2. Add a custom mission type
+        val customType = repository.addAdventureMissionType(
+            displayName = "Antonyms Duel",
+            emoji = "🆚",
+            baseType = com.example.data.model.AdventureMissionType.QUIZ
+        )
+        assertEquals(6, repository.adventureMissionTypes.value.size)
+        assertEquals("Antonyms Duel", customType.displayName)
+        assertEquals("🆚", customType.emoji)
+        assertEquals(com.example.data.model.AdventureMissionType.QUIZ, customType.baseType)
+
+        // 3. Create an adventure mission using the custom mission type
+        val world = repository.adventureWorlds.value.first()
+        val level = world.levels.first()
+        val mission = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Victory vs Defeat",
+            description = "Choose the antonym of Victory.",
+            type = customType.baseType,
+            targetSentence = "",
+            options = listOf("Defeat", "Triumph", "Success", "Glory"),
+            correctAnswer = "Defeat",
+            clue = "Opposite of winning",
+            xp = 40,
+            coins = 20,
+            missionTypeId = customType.id,
+            customTypeName = customType.displayName,
+            customTypeEmoji = customType.emoji
+        )
+        assertNotNull(mission)
+        assertEquals(customType.id, mission!!.missionTypeId)
+        assertEquals("Antonyms Duel", mission.resolvedTypeDisplayName(repository.adventureMissionTypes.value))
+        assertEquals("🆚", mission.resolvedTypeEmoji(repository.adventureMissionTypes.value))
+
+        // 4. Edit the custom mission type -> updates both config and missions referencing it
+        val edited = repository.updateAdventureMissionType(
+            id = customType.id,
+            displayName = "Antonyms Blitz",
+            emoji = "⚡",
+            baseType = com.example.data.model.AdventureMissionType.QUIZ
+        )
+        assertNotNull(edited)
+        assertEquals("Antonyms Blitz", edited!!.displayName)
+        assertEquals("⚡", edited.emoji)
+        val refreshedMission = repository.adventureWorlds.value
+            .first { it.id == world.id }
+            .levels.first { it.id == level.id }
+            .missions.first { it.id == mission.id }
+        assertEquals("Antonyms Blitz", refreshedMission.resolvedTypeDisplayName(repository.adventureMissionTypes.value))
+        assertEquals("⚡", refreshedMission.resolvedTypeEmoji(repository.adventureMissionTypes.value))
+
+        // 5. Delete the custom mission type -> removed from selectable list, mission still resolves cleanly
+        assertTrue(repository.deleteAdventureMissionType(customType.id))
+        assertEquals(5, repository.adventureMissionTypes.value.size)
+        assertFalse(repository.adventureMissionTypes.value.any { it.id == customType.id })
+        assertEquals("Antonyms Blitz", refreshedMission.resolvedTypeDisplayName(repository.adventureMissionTypes.value))
+
+        // 6. Cannot delete the very last remaining mission type
+        val allRemaining = repository.adventureMissionTypes.value.map { it.id }
+        allRemaining.dropLast(1).forEach { id ->
+            assertTrue(repository.deleteAdventureMissionType(id))
+        }
+        assertEquals(1, repository.adventureMissionTypes.value.size)
+        assertFalse(repository.deleteAdventureMissionType(repository.adventureMissionTypes.value.first().id))
+        assertEquals(1, repository.adventureMissionTypes.value.size)
+
+        // 7. Remote Supabase merge restores/merges ADVENTURE_MISSION_TYPE records
+        repository.mergeRemoteGameChallenges(
+            listOf(
+                com.example.data.model.SupabaseGameChallenge(
+                    id = "mt_remote_idiom",
+                    type = "ADVENTURE_MISSION_TYPE",
+                    titleOrWord = "Idiom Quest",
+                    hintOrMeaning = "🧠",
+                    category = com.example.data.model.AdventureMissionType.QUIZ.name,
+                    extraData = org.json.JSONObject().apply {
+                        put("baseType", com.example.data.model.AdventureMissionType.QUIZ.name)
+                        put("emoji", "🧠")
+                        put("isDefault", false)
+                    }.toString()
+                )
+            )
+        )
+        val mergedRemote = repository.adventureMissionTypes.value.firstOrNull { it.id == "mt_remote_idiom" }
+        assertNotNull(mergedRemote)
+        assertEquals("Idiom Quest", mergedRemote?.displayName)
+        assertEquals("🧠", mergedRemote?.emoji)
+    }
 }
 
 

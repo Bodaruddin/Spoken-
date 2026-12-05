@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.example.ui.screens.common
 
 import androidx.compose.animation.AnimatedVisibility
@@ -6,9 +8,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
@@ -38,6 +43,7 @@ fun AdventureWorldsManagementList(
     contentPadding: PaddingValues = PaddingValues(14.dp)
 ) {
     val worlds by viewModel.adventureWorlds.collectAsState()
+    val missionTypes by viewModel.adventureMissionTypes.collectAsState()
 
     var showCreateWorldDialog by remember { mutableStateOf(false) }
     var worldToEdit by remember { mutableStateOf<AdventureWorld?>(null) }
@@ -47,6 +53,12 @@ fun AdventureWorldsManagementList(
     var missionToEdit by remember { mutableStateOf<Triple<String, String, AdventureMission>?>(null) } // worldId, levelId, mission
     var worldToDelete by remember { mutableStateOf<AdventureWorld?>(null) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
+
+    var showAddMissionTypeDialog by remember { mutableStateOf(false) }
+    var missionTypeToEdit by remember { mutableStateOf<AdventureMissionTypeConfig?>(null) }
+    var missionTypeToDelete by remember { mutableStateOf<AdventureMissionTypeConfig?>(null) }
+    var onMissionTypeCreated by remember { mutableStateOf<((AdventureMissionTypeConfig) -> Unit)?>(null) }
+    var missionTypesExpanded by remember { mutableStateOf(false) }
 
     var expandedWorldId by remember { mutableStateOf<String?>(worlds.firstOrNull()?.id) }
 
@@ -107,6 +119,156 @@ fun AdventureWorldsManagementList(
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Add World", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            // Manage Mission Types Collapsible Card
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFF10153A),
+                border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("adventure_mission_types_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { missionTypesExpanded = !missionTypesExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF312E81),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("🏷️", fontSize = 18.sp)
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Mission Types (${missionTypes.size})",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Add, edit, or delete mission types for Adventure levels",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilledTonalButton(
+                                onClick = {
+                                    onMissionTypeCreated = null
+                                    showAddMissionTypeDialog = true
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 36.dp)
+                                    .testTag("adventure_card_add_mission_type_btn")
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text("Add Type", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Icon(
+                                imageVector = if (missionTypesExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (missionTypesExpanded) "Collapse mission types" else "Expand mission types",
+                                tint = Color(0xFFCBD5E1)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = missionTypesExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            missionTypes.forEach { typeConfig ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF171D4B),
+                                    border = BorderStroke(1.dp, Color(0xFF313D75)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("adventure_mission_type_row_${typeConfig.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(typeConfig.emoji, fontSize = 20.sp)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = typeConfig.displayName,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "Format: ${typeConfig.baseType.displayName}",
+                                                fontSize = 11.sp,
+                                                color = Color(0xFF93C5FD)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { missionTypeToEdit = typeConfig },
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .testTag("adventure_card_edit_type_${typeConfig.id}")
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Edit,
+                                                contentDescription = "Edit ${typeConfig.displayName}",
+                                                tint = Color(0xFFFBBF24),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = { missionTypeToDelete = typeConfig },
+                                            enabled = missionTypes.size > 1,
+                                            modifier = Modifier
+                                                .size(48.dp)
+                                                .testTag("adventure_card_delete_type_${typeConfig.id}")
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.DeleteOutline,
+                                                contentDescription = "Delete ${typeConfig.displayName}",
+                                                tint = if (missionTypes.size > 1) Color(0xFFF87171) else Color(0xFF475569),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -324,7 +486,7 @@ fun AdventureWorldsManagementList(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                         ) {
-                                                            Text(mission.type.emoji, fontSize = 13.sp)
+                                                            Text(mission.resolvedTypeEmoji(missionTypes), fontSize = 13.sp)
                                                             Text(
                                                                 mission.title,
                                                                 color = Color.White,
@@ -335,7 +497,7 @@ fun AdventureWorldsManagementList(
                                                                 modifier = Modifier.weight(1f, fill = false)
                                                             )
                                                             Text(
-                                                                "(${mission.type.displayName})",
+                                                                "(${mission.resolvedTypeDisplayName(missionTypes)})",
                                                                 color = Color(0xFF94A3B8),
                                                                 fontSize = 10.sp,
                                                                 maxLines = 1
@@ -538,7 +700,23 @@ fun AdventureWorldsManagementList(
     }
 
     levelForNewMission?.let { (worldId, level) ->
-        var missionType by remember { mutableStateOf(AdventureMissionType.QUIZ) }
+        var selectedTypeId by remember(level.id) {
+            mutableStateOf(missionTypes.firstOrNull()?.id ?: AdventureMissionType.QUIZ.name)
+        }
+        val selectedTypeConfig = missionTypes.firstOrNull { it.id == selectedTypeId }
+            ?: missionTypes.firstOrNull()
+            ?: AdventureMissionTypeConfig(
+                id = AdventureMissionType.QUIZ.name,
+                displayName = AdventureMissionType.QUIZ.displayName,
+                emoji = AdventureMissionType.QUIZ.emoji,
+                baseType = AdventureMissionType.QUIZ,
+                isDefault = true
+            )
+        LaunchedEffect(missionTypes) {
+            if (missionTypes.none { it.id == selectedTypeId } && missionTypes.isNotEmpty()) {
+                selectedTypeId = missionTypes.first().id
+            }
+        }
         var title by remember { mutableStateOf("") }
         var description by remember { mutableStateOf("") }
         var targetSentence by remember { mutableStateOf("") }
@@ -550,87 +728,67 @@ fun AdventureWorldsManagementList(
             onDismissRequest = { levelForNewMission = null },
             title = { Text("Add Mission / Question", fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        Text("Select Mission Type:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            AdventureMissionType.values().forEach { type ->
-                                val isSel = missionType == type
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier
-                                        .padding(2.dp)
-                                        .clickable { missionType = type }
-                                ) {
-                                    Text(
-                                        text = "${type.emoji} ${type.displayName.take(7)}",
-                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 10.sp,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            label = { Text("Mission Title") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = description,
-                            onValueChange = { description = it },
-                            label = { Text("Question / Instructions") },
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = targetSentence,
-                            onValueChange = { targetSentence = it },
-                            label = { Text("Target Sentence / Audio Text") },
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = optionsText,
-                            onValueChange = { optionsText = it },
-                            label = { Text("Options (comma-separated)") },
-                            placeholder = { Text("Option A, Option B, Option C, Option D") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = correctAnswer,
-                            onValueChange = { correctAnswer = it },
-                            label = { Text("Correct Answer") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = clue,
-                            onValueChange = { clue = it },
-                            label = { Text("Clue / Hint (Optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    AdventureMissionTypeSelectorSection(
+                        missionTypes = missionTypes,
+                        selectedType = selectedTypeConfig,
+                        onSelectType = { selectedTypeId = it.id },
+                        onAddType = {
+                            onMissionTypeCreated = { created -> selectedTypeId = created.id }
+                            showAddMissionTypeDialog = true
+                        },
+                        onEditSelectedType = { missionTypeToEdit = it },
+                        onDeleteSelectedType = { missionTypeToDelete = it }
+                    )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Mission Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Question / Instructions") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = targetSentence,
+                        onValueChange = { targetSentence = it },
+                        label = { Text("Target Sentence / Audio Text") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = optionsText,
+                        onValueChange = { optionsText = it },
+                        label = { Text("Options (comma-separated)") },
+                        placeholder = { Text("Option A, Option B, Option C, Option D") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = correctAnswer,
+                        onValueChange = { correctAnswer = it },
+                        label = { Text("Correct Answer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = clue,
+                        onValueChange = { clue = it },
+                        label = { Text("Clue / Hint (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
@@ -643,17 +801,21 @@ fun AdventureWorldsManagementList(
                                 levelId = level.id,
                                 title = title,
                                 description = description,
-                                type = missionType,
+                                type = selectedTypeConfig.baseType,
                                 targetSentence = targetSentence,
                                 options = opts,
                                 correctAnswer = correctAnswer,
                                 clue = clue,
                                 xp = 40,
-                                coins = 20
+                                coins = 20,
+                                missionTypeId = selectedTypeConfig.id,
+                                customTypeName = selectedTypeConfig.displayName,
+                                customTypeEmoji = selectedTypeConfig.emoji
                             )
                             levelForNewMission = null
                         }
-                    }
+                    },
+                    modifier = Modifier.testTag("adventure_confirm_add_mission_btn")
                 ) {
                     Text("Add Mission")
                 }
@@ -852,7 +1014,28 @@ fun AdventureWorldsManagementList(
     }
 
     missionToEdit?.let { (worldId, levelId, mission) ->
-        var missionType by remember(mission.id) { mutableStateOf(mission.type) }
+        var selectedTypeId by remember(mission.id) {
+            mutableStateOf(
+                missionTypes.firstOrNull { it.id == mission.missionTypeId }?.id
+                    ?: missionTypes.firstOrNull { it.baseType == mission.type }?.id
+                    ?: missionTypes.firstOrNull()?.id
+                    ?: mission.type.name
+            )
+        }
+        val selectedTypeConfig = missionTypes.firstOrNull { it.id == selectedTypeId }
+            ?: missionTypes.firstOrNull()
+            ?: AdventureMissionTypeConfig(
+                id = mission.missionTypeId.ifBlank { mission.type.name },
+                displayName = mission.resolvedTypeDisplayName(missionTypes),
+                emoji = mission.resolvedTypeEmoji(missionTypes),
+                baseType = mission.type,
+                isDefault = false
+            )
+        LaunchedEffect(missionTypes) {
+            if (missionTypes.none { it.id == selectedTypeId } && missionTypes.isNotEmpty()) {
+                selectedTypeId = missionTypes.first().id
+            }
+        }
         var title by remember(mission.id) { mutableStateOf(mission.title) }
         var description by remember(mission.id) { mutableStateOf(mission.description) }
         var targetSentence by remember(mission.id) { mutableStateOf(mission.targetSentence) }
@@ -864,86 +1047,66 @@ fun AdventureWorldsManagementList(
             onDismissRequest = { missionToEdit = null },
             title = { Text("Edit Mission / Question", fontWeight = FontWeight.Bold) },
             text = {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        Text("Mission Type:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            AdventureMissionType.values().forEach { type ->
-                                val isSel = missionType == type
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier
-                                        .padding(2.dp)
-                                        .clickable { missionType = type }
-                                ) {
-                                    Text(
-                                        text = "${type.emoji} ${type.displayName.take(7)}",
-                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        fontSize = 10.sp,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            label = { Text("Mission Title") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = description,
-                            onValueChange = { description = it },
-                            label = { Text("Question / Instructions") },
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = targetSentence,
-                            onValueChange = { targetSentence = it },
-                            label = { Text("Target Sentence / Audio Text") },
-                            maxLines = 2,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = optionsText,
-                            onValueChange = { optionsText = it },
-                            label = { Text("Options (comma-separated)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = correctAnswer,
-                            onValueChange = { correctAnswer = it },
-                            label = { Text("Correct Answer") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = clue,
-                            onValueChange = { clue = it },
-                            label = { Text("Clue / Hint (Optional)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                    AdventureMissionTypeSelectorSection(
+                        missionTypes = missionTypes,
+                        selectedType = selectedTypeConfig,
+                        onSelectType = { selectedTypeId = it.id },
+                        onAddType = {
+                            onMissionTypeCreated = { created -> selectedTypeId = created.id }
+                            showAddMissionTypeDialog = true
+                        },
+                        onEditSelectedType = { missionTypeToEdit = it },
+                        onDeleteSelectedType = { missionTypeToDelete = it }
+                    )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("Mission Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("Question / Instructions") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = targetSentence,
+                        onValueChange = { targetSentence = it },
+                        label = { Text("Target Sentence / Audio Text") },
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = optionsText,
+                        onValueChange = { optionsText = it },
+                        label = { Text("Options (comma-separated)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = correctAnswer,
+                        onValueChange = { correctAnswer = it },
+                        label = { Text("Correct Answer") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = clue,
+                        onValueChange = { clue = it },
+                        label = { Text("Clue / Hint (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
             confirmButton = {
@@ -957,23 +1120,90 @@ fun AdventureWorldsManagementList(
                                 missionId = mission.id,
                                 title = title,
                                 description = description,
-                                type = missionType,
+                                type = selectedTypeConfig.baseType,
                                 targetSentence = targetSentence,
                                 options = opts,
                                 correctAnswer = correctAnswer,
                                 clue = clue,
                                 xp = mission.xp,
-                                coins = mission.coins
+                                coins = mission.coins,
+                                missionTypeId = selectedTypeConfig.id,
+                                customTypeName = selectedTypeConfig.displayName,
+                                customTypeEmoji = selectedTypeConfig.emoji
                             )
                             missionToEdit = null
                         }
-                    }
+                    },
+                    modifier = Modifier.testTag("adventure_confirm_edit_mission_btn")
                 ) {
                     Text("Save Mission")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { missionToEdit = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showAddMissionTypeDialog) {
+        AdventureMissionTypeEditorDialog(
+            initial = null,
+            onDismiss = {
+                showAddMissionTypeDialog = false
+                onMissionTypeCreated = null
+            },
+            onSave = { displayName, emoji, baseType ->
+                val created = viewModel.addAdventureMissionType(
+                    displayName = displayName,
+                    emoji = emoji,
+                    baseType = baseType
+                )
+                onMissionTypeCreated?.invoke(created)
+                onMissionTypeCreated = null
+                showAddMissionTypeDialog = false
+            }
+        )
+    }
+
+    missionTypeToEdit?.let { editingType ->
+        AdventureMissionTypeEditorDialog(
+            initial = editingType,
+            onDismiss = { missionTypeToEdit = null },
+            onSave = { displayName, emoji, baseType ->
+                viewModel.updateAdventureMissionType(
+                    id = editingType.id,
+                    displayName = displayName,
+                    emoji = emoji,
+                    baseType = baseType
+                )
+                missionTypeToEdit = null
+            }
+        )
+    }
+
+    missionTypeToDelete?.let { deletingType ->
+        AlertDialog(
+            onDismissRequest = { missionTypeToDelete = null },
+            title = { Text("Delete Mission Type?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Remove \"${deletingType.emoji} ${deletingType.displayName}\" from selectable mission types? Existing missions will continue to work cleanly.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteAdventureMissionType(deletingType.id)
+                        missionTypeToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("adventure_confirm_delete_mission_type_btn")
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { missionTypeToDelete = null }) {
                     Text("Cancel")
                 }
             }
@@ -1003,6 +1233,274 @@ fun AdventureWorldsManagementList(
             }
         )
     }
+}
+
+@Composable
+private fun AdventureMissionTypeSelectorSection(
+    missionTypes: List<AdventureMissionTypeConfig>,
+    selectedType: AdventureMissionTypeConfig,
+    onSelectType: (AdventureMissionTypeConfig) -> Unit,
+    onAddType: () -> Unit,
+    onEditSelectedType: (AdventureMissionTypeConfig) -> Unit,
+    onDeleteSelectedType: (AdventureMissionTypeConfig) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Select Mission Type:",
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp
+            )
+            FilledTonalButton(
+                onClick = onAddType,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 36.dp)
+                    .testTag("adventure_add_mission_type_btn")
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Add Type", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            missionTypes.forEach { typeConfig ->
+                val isSelected = selectedType.id == typeConfig.id
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onSelectType(typeConfig) },
+                    label = {
+                        Text(
+                            text = "${typeConfig.emoji} ${typeConfig.displayName}",
+                            fontSize = 11.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.testTag("adventure_mission_type_chip_${typeConfig.id}")
+                )
+            }
+        }
+
+        // Edit & Delete bar for currently selected Mission Type
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                    Text(
+                        text = "${selectedType.emoji} ${selectedType.displayName}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Gameplay: ${selectedType.baseType.displayName}",
+                        fontSize = 10.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onEditSelectedType(selectedType) },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("adventure_edit_mission_type_btn")
+                    ) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = "Edit Mission Type",
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { onDeleteSelectedType(selectedType) },
+                        enabled = missionTypes.size > 1,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("adventure_delete_mission_type_btn")
+                    ) {
+                        Icon(
+                            Icons.Filled.DeleteOutline,
+                            contentDescription = "Delete Mission Type",
+                            tint = if (missionTypes.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AdventureMissionTypeEditorDialog(
+    initial: AdventureMissionTypeConfig?,
+    onDismiss: () -> Unit,
+    onSave: (displayName: String, emoji: String, baseType: AdventureMissionType) -> Unit
+) {
+    var displayName by remember(initial) { mutableStateOf(initial?.displayName ?: "") }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji ?: "🎯") }
+    var baseType by remember(initial) { mutableStateOf(initial?.baseType ?: AdventureMissionType.QUIZ) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val quickEmojis = listOf("❓", "🧩", "🏗️", "🎧", "🗣️", "🆚", "📖", "✍️", "🎯", "🧠", "⚡", "🌟")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (initial == null) "Add Mission Type" else "Edit Mission Type",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = {
+                        displayName = it
+                        errorMsg = null
+                    },
+                    label = { Text("Mission Type Name *") },
+                    placeholder = { Text("e.g. Antonyms Quiz, Grammar Trial") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adventure_mission_type_name_input")
+                )
+
+                OutlinedTextField(
+                    value = emoji,
+                    onValueChange = { emoji = it },
+                    label = { Text("Icon Emoji") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adventure_mission_type_emoji_input")
+                )
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(quickEmojis) { em ->
+                        Surface(
+                            shape = CircleShape,
+                            color = if (emoji == em) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(
+                                1.dp,
+                                if (emoji == em) MaterialTheme.colorScheme.primary else Color.Transparent
+                            ),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clickable { emoji = em }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(em, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Gameplay Format",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = "Choose how students play missions of this type:",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AdventureMissionType.values().forEach { engine ->
+                            FilterChip(
+                                selected = baseType == engine,
+                                onClick = { baseType = engine },
+                                label = {
+                                    Text(
+                                        text = "${engine.emoji} ${engine.displayName}",
+                                        fontSize = 11.sp
+                                    )
+                                },
+                                modifier = Modifier.testTag("adventure_mission_base_type_${engine.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
+                errorMsg?.let { err ->
+                    Text(
+                        text = err,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val clean = displayName.trim()
+                    if (clean.isBlank()) {
+                        errorMsg = "Please enter a mission type name."
+                    } else {
+                        onSave(clean, emoji.trim().ifBlank { baseType.emoji }, baseType)
+                    }
+                },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("adventure_mission_type_save_btn")
+            ) {
+                Text(if (initial == null) "Add Type" else "Save Type", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 // -------------------------------------------------------------

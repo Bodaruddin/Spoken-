@@ -401,6 +401,23 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     )
     val adventureWorlds: StateFlow<List<AdventureWorld>> = _adventureWorlds.asStateFlow()
 
+    private fun defaultAdventureMissionTypes(): List<AdventureMissionTypeConfig> =
+        AdventureMissionType.values().map { type ->
+            AdventureMissionTypeConfig(
+                id = type.name,
+                displayName = type.displayName,
+                emoji = type.emoji,
+                baseType = type,
+                isDefault = true
+            )
+        }
+
+    private val _adventureMissionTypes = MutableStateFlow(
+        appPreferences?.getAdventureMissionTypes()?.takeIf { it.isNotEmpty() }
+            ?: defaultAdventureMissionTypes()
+    )
+    val adventureMissionTypes: StateFlow<List<AdventureMissionTypeConfig>> = _adventureMissionTypes.asStateFlow()
+
     private val _adventureProgress = MutableStateFlow(
         run {
             val saved = appPreferences?.getAdventureProgress()
@@ -5598,10 +5615,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val currentGc = _grammarChallenges.value.toMutableList()
         val currentPv = _pictureVocabChallenges.value.toMutableList()
         val currentAdventureWorlds = _adventureWorlds.value.toMutableList()
+        val currentAdventureMissionTypes = _adventureMissionTypes.value.toMutableList()
+        var adventureMissionTypesChanged = false
 
         val adventureWorldRecords = mutableListOf<SupabaseGameChallenge>()
         val adventureLevelRecords = mutableListOf<SupabaseGameChallenge>()
         val adventureMissionRecords = mutableListOf<SupabaseGameChallenge>()
+        val adventureMissionTypeRecords = mutableListOf<SupabaseGameChallenge>()
 
         for (rc in remoteChallenges) {
             when (rc.type.uppercase()) {
@@ -5873,7 +5893,39 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 "ADVENTURE_WORLD" -> adventureWorldRecords.add(rc)
                 "ADVENTURE_LEVEL" -> adventureLevelRecords.add(rc)
                 "ADVENTURE_MISSION" -> adventureMissionRecords.add(rc)
+                "ADVENTURE_MISSION_TYPE" -> adventureMissionTypeRecords.add(rc)
             }
+        }
+
+        for (rc in adventureMissionTypeRecords) {
+            val extra = if (rc.extraData.trim().startsWith("{")) {
+                try { org.json.JSONObject(rc.extraData) } catch (_: Exception) { null }
+            } else null
+            val baseTypeName = extra?.optString("baseType", rc.category).orEmpty()
+                .ifBlank { AdventureMissionType.QUIZ.name }
+            val baseType = try {
+                AdventureMissionType.valueOf(baseTypeName)
+            } catch (_: Exception) {
+                AdventureMissionType.QUIZ
+            }
+            val displayName = rc.titleOrWord.trim().ifBlank { baseType.displayName }
+            val emoji = extra?.optString("emoji", rc.hintOrMeaning).orEmpty()
+                .ifBlank { baseType.emoji }
+            val isDefault = extra?.optBoolean("isDefault", false) ?: false
+            val merged = AdventureMissionTypeConfig(
+                id = rc.id,
+                displayName = displayName,
+                emoji = emoji,
+                baseType = baseType,
+                isDefault = isDefault
+            )
+            val idx = currentAdventureMissionTypes.indexOfFirst { it.id == rc.id }
+            if (idx >= 0) {
+                currentAdventureMissionTypes[idx] = merged
+            } else {
+                currentAdventureMissionTypes.add(merged)
+            }
+            adventureMissionTypesChanged = true
         }
 
         // Merge English Adventure Worlds -> Levels -> Missions in order so parent entities exist first
@@ -6035,7 +6087,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 coins = extra?.optInt("coins", 20) ?: 20,
                 scrambledWords = scrambledList,
                 audioPrompt = extra?.optString("audioPrompt", targetSentence).orEmpty().ifBlank { targetSentence },
-                explanation = extra?.optString("explanation", "").orEmpty()
+                explanation = extra?.optString("explanation", "").orEmpty(),
+                missionTypeId = extra?.optString("missionTypeId", missionType.name).orEmpty().ifBlank { missionType.name },
+                customTypeName = extra?.optString("customTypeName", "").orEmpty(),
+                customTypeEmoji = extra?.optString("customTypeEmoji", "").orEmpty()
             )
             val updatedMissions = targetLevel.missions.toMutableList()
             val existingMissionIdx = updatedMissions.indexOfFirst { it.id == rc.id }
@@ -6102,6 +6157,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             val sortedWorlds = currentAdventureWorlds.sortedBy { it.order }
             _adventureWorlds.value = sortedWorlds
             appPreferences?.saveAdventureWorlds(sortedWorlds)
+        }
+        if (adventureMissionTypesChanged) {
+            _adventureMissionTypes.value = currentAdventureMissionTypes
+            appPreferences?.saveAdventureMissionTypes(currentAdventureMissionTypes)
         }
     }
 
@@ -6688,6 +6747,110 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         return removedIds
     }
 
+    // Admin Mission Type Management (Add / Edit / Delete)
+    fun addAdventureMissionType(
+        displayName: String,
+        emoji: String,
+        baseType: AdventureMissionType
+    ): AdventureMissionTypeConfig {
+        val cleanName = displayName.trim().ifBlank { baseType.displayName }
+        val cleanEmoji = emoji.trim().ifBlank { baseType.emoji }
+        val created = AdventureMissionTypeConfig(
+            id = "mt_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}",
+            displayName = cleanName,
+            emoji = cleanEmoji,
+            baseType = baseType,
+            isDefault = false
+        )
+        _adventureMissionTypes.update { it + created }
+        appPreferences?.saveAdventureMissionTypes(_adventureMissionTypes.value)
+        return created
+    }
+
+    fun updateAdventureMissionType(
+        id: String,
+        displayName: String,
+        emoji: String,
+        baseType: AdventureMissionType
+    ): AdventureMissionTypeConfig? {
+        val cleanName = displayName.trim()
+        if (cleanName.isBlank()) return null
+        val cleanEmoji = emoji.trim().ifBlank { baseType.emoji }
+        var updatedConfig: AdventureMissionTypeConfig? = null
+
+        _adventureMissionTypes.update { list ->
+            list.map { item ->
+                if (item.id == id) {
+                    item.copy(
+                        displayName = cleanName,
+                        emoji = cleanEmoji,
+                        baseType = baseType
+                    ).also { updatedConfig = it }
+                } else {
+                    item
+                }
+            }
+        }
+
+        if (updatedConfig != null) {
+            appPreferences?.saveAdventureMissionTypes(_adventureMissionTypes.value)
+            var worldsUpdated = false
+            _adventureWorlds.update { worlds ->
+                worlds.map { world ->
+                    world.copy(
+                        levels = world.levels.map { level ->
+                            level.copy(
+                                missions = level.missions.map { mission ->
+                                    if (mission.missionTypeId == id) {
+                                        worldsUpdated = true
+                                        mission.copy(
+                                            type = baseType,
+                                            customTypeName = cleanName,
+                                            customTypeEmoji = cleanEmoji,
+                                            scrambledWords = when (baseType) {
+                                                AdventureMissionType.SENTENCE_BUILDER ->
+                                                    mission.scrambledWords.ifEmpty {
+                                                        mission.targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
+                                                    }
+                                                AdventureMissionType.WORD_PUZZLE ->
+                                                    mission.scrambledWords.ifEmpty {
+                                                        mission.correctAnswer.map { it.toString() }.shuffled()
+                                                    }
+                                                else -> mission.scrambledWords
+                                            }
+                                        )
+                                    } else {
+                                        mission
+                                    }
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+            if (worldsUpdated) {
+                saveAdventureStateToPreferences()
+            }
+        }
+        return updatedConfig
+    }
+
+    fun deleteAdventureMissionType(id: String): Boolean {
+        val current = _adventureMissionTypes.value
+        if (current.size <= 1) return false
+        val remaining = current.filterNot { it.id == id }
+        if (remaining.size == current.size) return false
+        _adventureMissionTypes.value = remaining
+        appPreferences?.saveAdventureMissionTypes(remaining)
+        return true
+    }
+
+    fun resetAdventureMissionTypesToDefault() {
+        val defaults = defaultAdventureMissionTypes()
+        _adventureMissionTypes.value = defaults
+        appPreferences?.saveAdventureMissionTypes(defaults)
+    }
+
     // Admin Mission Management
     fun addAdventureMission(
         worldId: String,
@@ -6700,8 +6863,14 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         correctAnswer: String,
         clue: String,
         xp: Int,
-        coins: Int
+        coins: Int,
+        missionTypeId: String = type.name,
+        customTypeName: String = "",
+        customTypeEmoji: String = ""
     ): AdventureMission? {
+        val matchedConfig = _adventureMissionTypes.value.firstOrNull { it.id == missionTypeId }
+        val resolvedTypeName = customTypeName.trim().ifBlank { matchedConfig?.displayName ?: type.displayName }
+        val resolvedTypeEmoji = customTypeEmoji.trim().ifBlank { matchedConfig?.emoji ?: type.emoji }
         val newMission = AdventureMission(
             id = "m_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
             levelId = levelId,
@@ -6719,7 +6888,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
             } else if (type == AdventureMissionType.WORD_PUZZLE) {
                 correctAnswer.map { it.toString() }.shuffled()
-            } else emptyList()
+            } else emptyList(),
+            missionTypeId = missionTypeId.ifBlank { type.name },
+            customTypeName = resolvedTypeName,
+            customTypeEmoji = resolvedTypeEmoji
         )
 
         _adventureWorlds.update { list ->
@@ -6799,8 +6971,14 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         correctAnswer: String,
         clue: String,
         xp: Int,
-        coins: Int
+        coins: Int,
+        missionTypeId: String = type.name,
+        customTypeName: String = "",
+        customTypeEmoji: String = ""
     ) {
+        val matchedConfig = _adventureMissionTypes.value.firstOrNull { it.id == missionTypeId }
+        val resolvedTypeName = customTypeName.trim().ifBlank { matchedConfig?.displayName ?: type.displayName }
+        val resolvedTypeEmoji = customTypeEmoji.trim().ifBlank { matchedConfig?.emoji ?: type.emoji }
         _adventureWorlds.update { list ->
             list.map { w ->
                 if (w.id == worldId) {
@@ -6824,7 +7002,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                                                     targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
                                                 } else if (type == AdventureMissionType.WORD_PUZZLE) {
                                                     correctAnswer.map { it.toString() }.shuffled()
-                                                } else emptyList()
+                                                } else emptyList(),
+                                                missionTypeId = missionTypeId.ifBlank { type.name },
+                                                customTypeName = resolvedTypeName,
+                                                customTypeEmoji = resolvedTypeEmoji
                                             )
                                         } else m
                                     }

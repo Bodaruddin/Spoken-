@@ -346,6 +346,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val speakingWeeks = repository.speakingWeeks
     val roleplays = repository.roleplays
     val adventureWorlds = repository.adventureWorlds
+    val adventureMissionTypes = repository.adventureMissionTypes
     val adventureProgress = repository.adventureProgress
     val adventureBadges = repository.adventureBadges
     val adventureLeaderboard = repository.adventureLeaderboard
@@ -829,6 +830,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             put("worldId", worldId)
             put("levelId", levelId)
             put("missionType", type.name)
+            put("missionTypeId", missionTypeId)
+            put("customTypeName", customTypeName)
+            put("customTypeEmoji", customTypeEmoji)
             put("targetSentence", targetSentence)
             put("correctAnswer", correctAnswer)
             put("clue", clue)
@@ -837,6 +841,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             put("audioPrompt", audioPrompt)
             put("explanation", explanation)
             put("scrambledWords", org.json.JSONArray(scrambledWords))
+        }.toString(),
+        createdBy = author
+    )
+
+    private fun AdventureMissionTypeConfig.toSupabaseChallenge(author: String): SupabaseGameChallenge = SupabaseGameChallenge(
+        id = id,
+        type = "ADVENTURE_MISSION_TYPE",
+        titleOrWord = displayName,
+        hintOrMeaning = emoji,
+        category = baseType.name,
+        options = emptyList(),
+        correctIndex = 0,
+        extraData = org.json.JSONObject().apply {
+            put("baseType", baseType.name)
+            put("emoji", emoji)
+            put("isDefault", isDefault)
         }.toString(),
         createdBy = author
     )
@@ -3829,8 +3849,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return missions
     }
 
-    fun addAdventureMission(worldId: String, levelId: String, title: String, description: String, type: AdventureMissionType, targetSentence: String, options: List<String>, correctAnswer: String, clue: String, xp: Int, coins: Int): AdventureMission? {
-        val created = repository.addAdventureMission(worldId, levelId, title, description, type, targetSentence, options, correctAnswer, clue, xp, coins)
+    fun addAdventureMissionType(
+        displayName: String,
+        emoji: String,
+        baseType: AdventureMissionType
+    ): AdventureMissionTypeConfig {
+        val created = repository.addAdventureMissionType(displayName, emoji, baseType)
+        val author = currentUser.value.name.ifBlank { "Faculty Instructor" }
+        syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge(author)), "'${created.displayName}' mission type")
+        return created
+    }
+
+    fun updateAdventureMissionType(
+        id: String,
+        displayName: String,
+        emoji: String,
+        baseType: AdventureMissionType
+    ): AdventureMissionTypeConfig? {
+        val updated = repository.updateAdventureMissionType(id, displayName, emoji, baseType)
+        if (updated != null) {
+            val author = currentUser.value.name.ifBlank { "Faculty Instructor" }
+            syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge(author)), "'${updated.displayName}' mission type")
+        }
+        return updated
+    }
+
+    fun deleteAdventureMissionType(id: String): Boolean {
+        val removed = repository.deleteAdventureMissionType(id)
+        if (removed) {
+            deleteGameChallengesWithCloud(listOf(id))
+        }
+        return removed
+    }
+
+    fun resetAdventureMissionTypesToDefault() = repository.resetAdventureMissionTypesToDefault()
+
+    fun addAdventureMission(
+        worldId: String,
+        levelId: String,
+        title: String,
+        description: String,
+        type: AdventureMissionType,
+        targetSentence: String,
+        options: List<String>,
+        correctAnswer: String,
+        clue: String,
+        xp: Int,
+        coins: Int,
+        missionTypeId: String = type.name,
+        customTypeName: String = "",
+        customTypeEmoji: String = ""
+    ): AdventureMission? {
+        val created = repository.addAdventureMission(
+            worldId = worldId,
+            levelId = levelId,
+            title = title,
+            description = description,
+            type = type,
+            targetSentence = targetSentence,
+            options = options,
+            correctAnswer = correctAnswer,
+            clue = clue,
+            xp = xp,
+            coins = coins,
+            missionTypeId = missionTypeId,
+            customTypeName = customTypeName,
+            customTypeEmoji = customTypeEmoji
+        )
         if (created != null) {
             val author = currentUser.value.name.ifBlank { "Faculty Instructor" }
             val updatedWorld = repository.adventureWorlds.value.find { it.id == worldId }
@@ -3845,8 +3930,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return created
     }
 
-    fun updateAdventureMission(worldId: String, levelId: String, missionId: String, title: String, description: String, type: AdventureMissionType, targetSentence: String, options: List<String>, correctAnswer: String, clue: String, xp: Int, coins: Int) {
-        repository.updateAdventureMission(worldId, levelId, missionId, title, description, type, targetSentence, options, correctAnswer, clue, xp, coins)
+    fun updateAdventureMission(
+        worldId: String,
+        levelId: String,
+        missionId: String,
+        title: String,
+        description: String,
+        type: AdventureMissionType,
+        targetSentence: String,
+        options: List<String>,
+        correctAnswer: String,
+        clue: String,
+        xp: Int,
+        coins: Int,
+        missionTypeId: String = type.name,
+        customTypeName: String = "",
+        customTypeEmoji: String = ""
+    ) {
+        repository.updateAdventureMission(
+            worldId = worldId,
+            levelId = levelId,
+            missionId = missionId,
+            title = title,
+            description = description,
+            type = type,
+            targetSentence = targetSentence,
+            options = options,
+            correctAnswer = correctAnswer,
+            clue = clue,
+            xp = xp,
+            coins = coins,
+            missionTypeId = missionTypeId,
+            customTypeName = customTypeName,
+            customTypeEmoji = customTypeEmoji
+        )
         val updatedMission = repository.adventureWorlds.value
             .find { it.id == worldId }
             ?.levels?.find { it.id == levelId }

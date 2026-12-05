@@ -65,6 +65,7 @@ class AppPreferences(context: Context) {
         private const val KEY_SPEAKING_WEEKS_LIST = "key_speaking_weeks_list"
         private const val KEY_ADVENTURE_PROGRESS = "key_adventure_progress"
         private const val KEY_ADVENTURE_WORLDS = "key_adventure_worlds"
+        private const val KEY_ADVENTURE_MISSION_TYPES = "key_adventure_mission_types"
 
         // Gemini AI Integration Keys
         private const val KEY_GEMINI_API_KEY = "key_gemini_api_key"
@@ -1785,6 +1786,9 @@ class AppPreferences(context: Context) {
                                     put("title", m.title)
                                     put("description", m.description)
                                     put("type", m.type.name)
+                                    put("missionTypeId", m.missionTypeId)
+                                    put("customTypeName", m.customTypeName)
+                                    put("customTypeEmoji", m.customTypeEmoji)
                                     put("targetSentence", m.targetSentence)
                                     put("correctAnswer", m.correctAnswer)
                                     put("clue", m.clue)
@@ -1865,7 +1869,10 @@ class AppPreferences(context: Context) {
                                         coins = mObj.optInt("coins", 10),
                                         scrambledWords = scr,
                                         audioPrompt = mObj.optString("audioPrompt", ""),
-                                        explanation = mObj.optString("explanation", "")
+                                        explanation = mObj.optString("explanation", ""),
+                                        missionTypeId = mObj.optString("missionTypeId", type.name).ifBlank { type.name },
+                                        customTypeName = mObj.optString("customTypeName", ""),
+                                        customTypeEmoji = mObj.optString("customTypeEmoji", "")
                                     )
                                 )
                             }
@@ -1909,6 +1916,55 @@ class AppPreferences(context: Context) {
                 )
             }
             if (worlds.isNotEmpty()) worlds else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveAdventureMissionTypes(types: List<AdventureMissionTypeConfig>) {
+        try {
+            val arr = JSONArray()
+            types.forEach { t ->
+                val obj = JSONObject().apply {
+                    put("id", t.id)
+                    put("displayName", t.displayName)
+                    put("emoji", t.emoji)
+                    put("baseType", t.baseType.name)
+                    put("isDefault", t.isDefault)
+                }
+                arr.put(obj)
+            }
+            prefs.edit().putString(KEY_ADVENTURE_MISSION_TYPES, arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun getAdventureMissionTypes(): List<AdventureMissionTypeConfig>? {
+        val raw = prefs.getString(KEY_ADVENTURE_MISSION_TYPES, null) ?: return null
+        return try {
+            val arr = JSONArray(raw)
+            val result = mutableListOf<AdventureMissionTypeConfig>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = obj.optString("id", "").trim()
+                val name = obj.optString("displayName", "").trim()
+                if (id.isBlank() || name.isBlank()) continue
+                val baseTypeName = obj.optString("baseType", AdventureMissionType.QUIZ.name)
+                val baseType = try {
+                    AdventureMissionType.valueOf(baseTypeName)
+                } catch (_: Exception) {
+                    AdventureMissionType.QUIZ
+                }
+                result.add(
+                    AdventureMissionTypeConfig(
+                        id = id,
+                        displayName = name,
+                        emoji = obj.optString("emoji", baseType.emoji).ifBlank { baseType.emoji },
+                        baseType = baseType,
+                        isDefault = obj.optBoolean("isDefault", false)
+                    )
+                )
+            }
+            if (result.isNotEmpty()) result else null
         } catch (_: Exception) {
             null
         }

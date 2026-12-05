@@ -8,6 +8,14 @@ enum class AdventureMissionType(val displayName: String, val emoji: String) {
     SPEAKING_CHALLENGE("AI Speaking", "🗣️")
 }
 
+data class AdventureMissionTypeConfig(
+    val id: String,
+    val displayName: String,
+    val emoji: String,
+    val baseType: AdventureMissionType,
+    val isDefault: Boolean = false
+)
+
 data class AdventureMission(
     val id: String,
     val levelId: String,
@@ -23,8 +31,21 @@ data class AdventureMission(
     val coins: Int = 20,
     val scrambledWords: List<String> = emptyList(),
     val audioPrompt: String = targetSentence,
-    val explanation: String = ""
-)
+    val explanation: String = "",
+    val missionTypeId: String = type.name,
+    val customTypeName: String = "",
+    val customTypeEmoji: String = ""
+) {
+    fun resolvedTypeDisplayName(configs: List<AdventureMissionTypeConfig> = emptyList()): String =
+        configs.firstOrNull { it.id == missionTypeId }?.displayName?.takeIf { it.isNotBlank() }
+            ?: customTypeName.takeIf { it.isNotBlank() }
+            ?: type.displayName
+
+    fun resolvedTypeEmoji(configs: List<AdventureMissionTypeConfig> = emptyList()): String =
+        configs.firstOrNull { it.id == missionTypeId }?.emoji?.takeIf { it.isNotBlank() }
+            ?: customTypeEmoji.takeIf { it.isNotBlank() }
+            ?: type.emoji
+}
 
 data class AdventureLevel(
     val id: String,

@@ -1695,6 +1695,9 @@ private fun AdventureMissionPlayer(
     val speechState by viewModel.speechManager.speechState.collectAsState()
     val isListening = speechState is com.example.service.SpeechState.Listening
     val lastEval by viewModel.lastEvaluation.collectAsState()
+    val missionTypes by viewModel.adventureMissionTypes.collectAsState()
+    val resolvedTypeName = mission.resolvedTypeDisplayName(missionTypes)
+    val resolvedTypeEmoji = mission.resolvedTypeEmoji(missionTypes)
 
     DisposableEffect(mission.id) {
         onDispose {
@@ -1771,7 +1774,7 @@ private fun AdventureMissionPlayer(
                         Text(world.emoji, fontSize = 20.sp)
                         Column {
                             Text(
-                                "Level ${level.levelNumber} • ${mission.type.displayName}",
+                                "Level ${level.levelNumber} • $resolvedTypeName",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 color = Color.White
@@ -1815,7 +1818,7 @@ private fun AdventureMissionPlayer(
                         border = BorderStroke(1.dp, Color(world.themeColorHex))
                     ) {
                         Text(
-                            text = "${mission.type.emoji} ${mission.type.displayName}",
+                            text = "$resolvedTypeEmoji $resolvedTypeName",
                             color = Color(world.themeColorHex),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
