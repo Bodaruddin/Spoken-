@@ -163,10 +163,11 @@ fun NovaAiChatScreen(
 
     val listState = rememberLazyListState()
 
-    // Auto-scroll chat to latest message
-    LaunchedEffect(chatMessages.size) {
-        if (chatMessages.isNotEmpty()) {
-            listState.animateScrollToItem(chatMessages.size - 1)
+    // Auto-scroll chat to latest message or Nova thinking indicator
+    LaunchedEffect(chatMessages.size, isAiEvaluating) {
+        val lastIndex = if (isAiEvaluating) chatMessages.size else chatMessages.size - 1
+        if (lastIndex >= 0) {
+            listState.animateScrollToItem(lastIndex)
         }
     }
 
@@ -549,22 +550,53 @@ fun NovaAiChatScreen(
 
                 // Analyzing indicator when student speech is being evaluated
                 if (isAiEvaluating) {
-                    item {
+                    item(key = "nova_thinking_indicator") {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(start = 48.dp, top = 4.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp)
+                                .testTag("nova_thinking_bubble"),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.Start
                         ) {
-                            CircularProgressIndicator(
-                                strokeWidth = 2.dp,
-                                color = Color(0xFFC084FC),
-                                modifier = Modifier.size(16.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.img_nova_ai_robot),
+                                contentDescription = "Nova thinking",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.5.dp, Color(0xFF38BDF8), CircleShape)
                             )
-                            Text(
-                                text = "Nova AI is evaluating your speech...",
-                                fontSize = 12.sp,
-                                color = Color(0xFFC4B5FD)
-                            )
+                            Spacer(Modifier.width(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(
+                                    topStart = 4.dp,
+                                    topEnd = 18.dp,
+                                    bottomEnd = 18.dp,
+                                    bottomStart = 18.dp
+                                ),
+                                color = Color(0xFF1C133B),
+                                border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.65f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.2.dp,
+                                        color = Color(0xFF38BDF8),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Nova is replying...",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFFE0F2FE)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -826,9 +858,9 @@ fun NovaAiChatScreen(
 
                 ActionPillButton(
                     icon = "📖",
-                    label = "Examples",
+                    label = "Example",
                     borderColor = Color(0xFF7C3AED),
-                    modifier = Modifier.weight(1.1f),
+                    modifier = Modifier.weight(1.05f),
                     onClick = { showExamplesDialog = true }
                 )
 
@@ -1013,7 +1045,6 @@ fun NovaAiChatScreen(
                     (lastNovaFollowUpClean == null || lastNovaFollowUpClean.equals(cleanQuestion, ignoreCase = true))
             }
             val isGeminiConfigured by viewModel.isGeminiConfigured.collectAsState()
-            var isExamplesAiLoading by remember { mutableStateOf(false) }
 
             val usableCurrent = remember(currentExamples, isGreetingQ) {
                 currentExamples.takeIf {
@@ -1023,6 +1054,16 @@ fun NovaAiChatScreen(
                 }
             }
 
+            val needsInitialAiFetch = remember(isGeminiConfigured, curatedMatch, lastNovaMatchesQuestion, usableCurrent) {
+                isGeminiConfigured &&
+                    curatedMatch == null &&
+                    (!lastNovaMatchesQuestion || usableCurrent == null)
+            }
+
+            // Start in loading state immediately so the user always sees a crisp loading indicator when opening Examples
+            var isExamplesAiLoading by remember(cleanQuestion, currentTopic.id) { mutableStateOf(true) }
+            var refreshCounter by remember(cleanQuestion, currentTopic.id) { mutableIntStateOf(0) }
+            var activeListeningIndex by remember(cleanQuestion) { mutableStateOf<Int?>(null) }
             var modelExamples by remember(cleanQuestion, currentTopic.id, usableCurrent, curatedMatch, lastNovaMatchesQuestion) {
                 val initial = when {
                     curatedMatch != null -> curatedMatch
@@ -1033,24 +1074,48 @@ fun NovaAiChatScreen(
                 mutableStateOf(initial)
             }
 
-            // For open-ended questions without a curated match or matching live eval, fetch Gemini AI examples if configured
-            LaunchedEffect(cleanQuestion, currentTopic.id, isGeminiConfigured, curatedMatch, lastNovaMatchesQuestion, usableCurrent) {
-                val needsAiFetch = isGeminiConfigured &&
-                    curatedMatch == null &&
-                    (!lastNovaMatchesQuestion || usableCurrent == null)
-                if (needsAiFetch) {
-                    isExamplesAiLoading = true
-                    try {
-                        val aiList = viewModel.generateExamplesForCurrentQuestion(cleanQuestion, currentTopic)
+            // Load examples with a clear loading state (real Gemini fetch for dynamic questions or user refresh; brief smooth reveal for instant local matches)
+            LaunchedEffect(cleanQuestion, currentTopic.id, isGeminiConfigured, needsInitialAiFetch, refreshCounter) {
+                val isManualRefresh = refreshCounter > 0
+                isExamplesAiLoading = true
+                try {
+                    if (isManualRefresh && isGeminiConfigured) {
+                        val aiList = viewModel.generateExamplesForCurrentQuestion(
+                            question = cleanQuestion,
+                            topic = currentTopic,
+                            forceRefresh = true
+                        )
                         if (aiList.isNotEmpty() && (isGreetingQ || !com.example.util.ExampleAnswerGenerator.isGreetingExampleSet(aiList))) {
                             modelExamples = aiList
                         }
-                    } catch (_: Throwable) {
-                    } finally {
-                        isExamplesAiLoading = false
+                    } else if (needsInitialAiFetch) {
+                        val aiList = viewModel.generateExamplesForCurrentQuestion(
+                            question = cleanQuestion,
+                            topic = currentTopic,
+                            forceRefresh = false
+                        )
+                        if (aiList.isNotEmpty() && (isGreetingQ || !com.example.util.ExampleAnswerGenerator.isGreetingExampleSet(aiList))) {
+                            modelExamples = aiList
+                        }
+                    } else {
+                        delay(220)
                     }
+                } catch (_: Throwable) {
+                } finally {
+                    isExamplesAiLoading = false
                 }
             }
+
+            val shimmerTransition = rememberInfiniteTransition(label = "examples_loading_shimmer")
+            val shimmerAlpha by shimmerTransition.animateFloat(
+                initialValue = 0.35f,
+                targetValue = 0.85f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(700, easing = EaseInOutCubic),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "examples_shimmer_alpha"
+            )
 
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -1088,10 +1153,26 @@ fun NovaAiChatScreen(
                         }
                         if (isExamplesAiLoading) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .testTag("examples_header_loader"),
                                 color = Color(0xFF38BDF8),
                                 strokeWidth = 2.dp
                             )
+                        } else if (isGeminiConfigured) {
+                            IconButton(
+                                onClick = { refreshCounter++ },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .testTag("refresh_examples_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Load New Examples",
+                                    tint = Color(0xFF38BDF8),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                         IconButton(
                             onClick = { showExamplesDialog = false },
@@ -1136,63 +1217,195 @@ fun NovaAiChatScreen(
                             }
                         }
 
-                        Text(
-                            "Here are native conversational responses you can speak:",
-                            fontSize = 12.5.sp,
-                            color = Color(0xFFCBD5E1)
-                        )
-
-                        modelExamples.forEachIndexed { idx, ex ->
+                        if (isExamplesAiLoading) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 color = Color(0xFF24184E),
-                                border = BorderStroke(1.dp, Color(0xFF4C3080)),
-                                modifier = Modifier.fillMaxWidth()
+                                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("examples_loading_card")
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "Example ${idx + 1}:",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF38BDF8)
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.8.dp,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    Text(
+                                        text = if (refreshCounter > 0) "Loading fresh AI examples..." else "Loading example answers...",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFE0F2FE)
+                                    )
+                                    Text(
+                                        text = "Preparing natural responses for this question",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFFA5B4FC)
+                                    )
+                                }
+                            }
+
+                            repeat(2) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFF24184E).copy(alpha = shimmerAlpha),
+                                    border = BorderStroke(1.dp, Color(0xFF4C3080).copy(alpha = shimmerAlpha)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(80.dp)
+                                                .height(10.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFF38BDF8).copy(alpha = 0.35f * shimmerAlpha))
                                         )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            "“$ex”",
-                                            fontSize = 13.5.sp,
-                                            color = Color.White
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(12.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color.White.copy(alpha = 0.2f * shimmerAlpha))
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.75f)
+                                                .height(12.dp)
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color.White.copy(alpha = 0.16f * shimmerAlpha))
                                         )
                                     }
+                                }
+                            }
+                        } else {
+                            Text(
+                                "Here are native conversational responses you can speak:",
+                                fontSize = 12.5.sp,
+                                color = Color(0xFFCBD5E1)
+                            )
 
-                                    IconButton(
-                                        onClick = { viewModel.speakAudio(ex) },
-                                        modifier = Modifier.size(34.dp)
+                            modelExamples.forEachIndexed { idx, ex ->
+                                val isThisLoadingAudio = activeListeningIndex == idx && isTtsPlaying
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFF24184E),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isThisLoadingAudio) Color(0xFF38BDF8) else Color(0xFF4C3080)
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.VolumeUp,
-                                            contentDescription = "Listen Example",
-                                            tint = Color(0xFF67E8F9),
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                "Example ${idx + 1}:",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFF38BDF8)
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                "“$ex”",
+                                                fontSize = 13.5.sp,
+                                                color = Color.White
+                                            )
+                                        }
+
+                                        IconButton(
+                                            onClick = {
+                                                activeListeningIndex = idx
+                                                viewModel.speakAudio(ex)
+                                            },
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            if (isThisLoadingAudio) {
+                                                CircularProgressIndicator(
+                                                    color = Color(0xFF67E8F9),
+                                                    strokeWidth = 2.dp,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.VolumeUp,
+                                                    contentDescription = "Listen Example",
+                                                    tint = Color(0xFF67E8F9),
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    Button(
-                        onClick = { showExamplesDialog = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("close_examples_dialog_btn")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Practice Speaking This", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (isGeminiConfigured) {
+                            OutlinedButton(
+                                onClick = { if (!isExamplesAiLoading) refreshCounter++ },
+                                enabled = !isExamplesAiLoading,
+                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.testTag("load_more_examples_btn")
+                            ) {
+                                if (isExamplesAiLoading) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Load New",
+                                        tint = Color(0xFF38BDF8),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = if (isExamplesAiLoading) "Loading..." else "New",
+                                    color = Color(0xFF7DD3FC),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { showExamplesDialog = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("close_examples_dialog_btn")
+                        ) {
+                            Text(
+                                "Practice Speaking This",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -2161,10 +2374,12 @@ fun ActionPillButton(
             Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

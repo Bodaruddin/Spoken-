@@ -3095,7 +3095,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun generateExamplesForCurrentQuestion(
         question: String,
-        topic: SpeakingPrompt?
+        topic: SpeakingPrompt?,
+        forceRefresh: Boolean = false
     ): List<String> {
         val apiKey = getEffectiveGeminiApiKey()
         return if (apiKey.isNotBlank()) {
@@ -3103,7 +3104,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 question = question,
                 topic = topic,
                 apiKey = apiKey,
-                model = appPreferences.getSelectedAiModel()
+                model = appPreferences.getSelectedAiModel(),
+                forceRefresh = forceRefresh
             )
         } else {
             com.example.util.ExampleAnswerGenerator.generateForQuestion(question, topic)
@@ -3146,9 +3148,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isPronunciationBattleMode -> _activePronunciationBattleTarget.value
             isSpeak30Mode -> null
             isPronunciationCoachMode -> effectiveDrillTarget
-            isAdventureSpeakingMode -> _activeAdventureMission.value?.targetSentence
+            isAdventureSpeakingMode -> _activeAdventureMission.value?.let { com.example.util.AdventureMissionHelper.effectiveSpeakingTarget(it) }
             isNovaChat -> null
-            _activeAdventureMission.value != null -> _activeAdventureMission.value?.targetSentence
+            _activeAdventureMission.value != null -> _activeAdventureMission.value?.let { com.example.util.AdventureMissionHelper.effectiveSpeakingTarget(it) }
             _activePronunciationDrill.value != null -> _activePronunciationDrill.value?.wordOrSentence
             _activeRoleplay.value != null -> {
                 val idx = roleplayTurnIndex.value
@@ -3223,7 +3225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         "Topic: ${activeTopic.title} (Category: ${activeTopic.category}, Level: ${activeTopic.difficultyLevel})\nTarget Keywords: ${activeTopic.recommendedKeywords.joinToString(", ")}\nFollow-up Coaching Tip: ${activeTopic.followUpTip}"
                     } else null
 
-                    val aiResult = kotlinx.coroutines.withTimeoutOrNull(45000L) {
+                    val aiResult = kotlinx.coroutines.withTimeoutOrNull(16000L) {
                         if (_aiProviderType.value == "CUSTOM_ENDPOINT") {
                             GeminiSpeechEvaluator.evaluateSpeechCustomEndpoint(
                                 endpointUrl = _customEndpointUrl.value,
@@ -3869,7 +3871,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val updated = repository.updateAdventureMissionType(id, displayName, emoji, baseType)
         if (updated != null) {
             val author = currentUser.value.name.ifBlank { "Faculty Instructor" }
-            syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge(author)), "'${updated.displayName}' mission type")
+            val affectedMissions = repository.adventureWorlds.value
+                .flatMap { it.levels }
+                .flatMap { it.missions }
+                .filter { it.missionTypeId == id }
+            val toSync = buildList {
+                add(updated.toSupabaseChallenge(author))
+                affectedMissions.forEach { add(it.toSupabaseChallenge(author)) }
+            }
+            syncGameChallengesWithFallback(toSync, "'${updated.displayName}' mission type")
         }
         return updated
     }
@@ -3964,11 +3974,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             customTypeName = customTypeName,
             customTypeEmoji = customTypeEmoji
         )
-        val updatedMission = repository.adventureWorlds.value
-            .find { it.id == worldId }
-            ?.levels?.find { it.id == levelId }
-            ?.missions?.find { it.id == missionId }
+        val updatedWorld = repository.adventureWorlds.value.find { it.id == worldId }
+        val updatedLevel = updatedWorld?.levels?.find { it.id == levelId }
+        val updatedMission = updatedLevel?.missions?.find { it.id == missionId }
+        if (updatedWorld != null && _selectedAdventureWorld.value?.id == worldId) {
+            _selectedAdventureWorld.value = updatedWorld
+        }
+        if (updatedLevel != null && _activeAdventureLevel.value?.id == levelId) {
+            _activeAdventureLevel.value = updatedLevel
+        }
         if (updatedMission != null) {
+            if (_activeAdventureMission.value?.id == missionId) {
+                _activeAdventureMission.value = updatedMission
+            }
             val author = currentUser.value.name.ifBlank { "Faculty Instructor" }
             syncGameChallengesWithFallback(listOf(updatedMission.toSupabaseChallenge(author)), "'${updatedMission.title}' mission")
         }

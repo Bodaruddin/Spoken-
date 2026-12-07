@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.*
 import com.example.ui.MainViewModel
 import com.example.ui.theme.*
+import com.example.util.AdventureMissionHelper
 
 // -------------------------------------------------------------
 // ADMIN WORLD & MISSION MANAGEMENT LIST
@@ -700,130 +701,35 @@ fun AdventureWorldsManagementList(
     }
 
     levelForNewMission?.let { (worldId, level) ->
-        var selectedTypeId by remember(level.id) {
-            mutableStateOf(missionTypes.firstOrNull()?.id ?: AdventureMissionType.QUIZ.name)
-        }
-        val selectedTypeConfig = missionTypes.firstOrNull { it.id == selectedTypeId }
-            ?: missionTypes.firstOrNull()
-            ?: AdventureMissionTypeConfig(
-                id = AdventureMissionType.QUIZ.name,
-                displayName = AdventureMissionType.QUIZ.displayName,
-                emoji = AdventureMissionType.QUIZ.emoji,
-                baseType = AdventureMissionType.QUIZ,
-                isDefault = true
-            )
-        LaunchedEffect(missionTypes) {
-            if (missionTypes.none { it.id == selectedTypeId } && missionTypes.isNotEmpty()) {
-                selectedTypeId = missionTypes.first().id
-            }
-        }
-        var title by remember { mutableStateOf("") }
-        var description by remember { mutableStateOf("") }
-        var targetSentence by remember { mutableStateOf("") }
-        var optionsText by remember { mutableStateOf("") }
-        var correctAnswer by remember { mutableStateOf("") }
-        var clue by remember { mutableStateOf("") }
-
-        AlertDialog(
-            onDismissRequest = { levelForNewMission = null },
-            title = { Text("Add Mission / Question", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AdventureMissionTypeSelectorSection(
-                        missionTypes = missionTypes,
-                        selectedType = selectedTypeConfig,
-                        onSelectType = { selectedTypeId = it.id },
-                        onAddType = {
-                            onMissionTypeCreated = { created -> selectedTypeId = created.id }
-                            showAddMissionTypeDialog = true
-                        },
-                        onEditSelectedType = { missionTypeToEdit = it },
-                        onDeleteSelectedType = { missionTypeToDelete = it }
-                    )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Mission Title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Question / Instructions") },
-                        maxLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = targetSentence,
-                        onValueChange = { targetSentence = it },
-                        label = { Text("Target Sentence / Audio Text") },
-                        maxLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = optionsText,
-                        onValueChange = { optionsText = it },
-                        label = { Text("Options (comma-separated)") },
-                        placeholder = { Text("Option A, Option B, Option C, Option D") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = correctAnswer,
-                        onValueChange = { correctAnswer = it },
-                        label = { Text("Correct Answer") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = clue,
-                        onValueChange = { clue = it },
-                        label = { Text("Clue / Hint (Optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        AdventureMissionEditorDialog(
+            isEdit = false,
+            initialMission = null,
+            missionTypes = missionTypes,
+            onDismiss = { levelForNewMission = null },
+            onAddMissionType = { onCreated ->
+                onMissionTypeCreated = onCreated
+                showAddMissionTypeDialog = true
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (title.isNotBlank()) {
-                            val opts = optionsText.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                            viewModel.addAdventureMission(
-                                worldId = worldId,
-                                levelId = level.id,
-                                title = title,
-                                description = description,
-                                type = selectedTypeConfig.baseType,
-                                targetSentence = targetSentence,
-                                options = opts,
-                                correctAnswer = correctAnswer,
-                                clue = clue,
-                                xp = 40,
-                                coins = 20,
-                                missionTypeId = selectedTypeConfig.id,
-                                customTypeName = selectedTypeConfig.displayName,
-                                customTypeEmoji = selectedTypeConfig.emoji
-                            )
-                            levelForNewMission = null
-                        }
-                    },
-                    modifier = Modifier.testTag("adventure_confirm_add_mission_btn")
-                ) {
-                    Text("Add Mission")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { levelForNewMission = null }) {
-                    Text("Cancel")
-                }
+            onEditMissionType = { missionTypeToEdit = it },
+            onDeleteMissionType = { missionTypeToDelete = it },
+            onSave = { result ->
+                viewModel.addAdventureMission(
+                    worldId = worldId,
+                    levelId = level.id,
+                    title = result.title,
+                    description = result.description,
+                    type = result.baseType,
+                    targetSentence = result.targetSentence,
+                    options = result.options,
+                    correctAnswer = result.correctAnswer,
+                    clue = result.clue,
+                    xp = 40,
+                    coins = 20,
+                    missionTypeId = result.missionTypeId,
+                    customTypeName = result.customTypeName,
+                    customTypeEmoji = result.customTypeEmoji
+                )
+                levelForNewMission = null
             }
         )
     }
@@ -1014,135 +920,36 @@ fun AdventureWorldsManagementList(
     }
 
     missionToEdit?.let { (worldId, levelId, mission) ->
-        var selectedTypeId by remember(mission.id) {
-            mutableStateOf(
-                missionTypes.firstOrNull { it.id == mission.missionTypeId }?.id
-                    ?: missionTypes.firstOrNull { it.baseType == mission.type }?.id
-                    ?: missionTypes.firstOrNull()?.id
-                    ?: mission.type.name
-            )
-        }
-        val selectedTypeConfig = missionTypes.firstOrNull { it.id == selectedTypeId }
-            ?: missionTypes.firstOrNull()
-            ?: AdventureMissionTypeConfig(
-                id = mission.missionTypeId.ifBlank { mission.type.name },
-                displayName = mission.resolvedTypeDisplayName(missionTypes),
-                emoji = mission.resolvedTypeEmoji(missionTypes),
-                baseType = mission.type,
-                isDefault = false
-            )
-        LaunchedEffect(missionTypes) {
-            if (missionTypes.none { it.id == selectedTypeId } && missionTypes.isNotEmpty()) {
-                selectedTypeId = missionTypes.first().id
-            }
-        }
-        var title by remember(mission.id) { mutableStateOf(mission.title) }
-        var description by remember(mission.id) { mutableStateOf(mission.description) }
-        var targetSentence by remember(mission.id) { mutableStateOf(mission.targetSentence) }
-        var optionsText by remember(mission.id) { mutableStateOf(mission.options.joinToString(", ")) }
-        var correctAnswer by remember(mission.id) { mutableStateOf(mission.correctAnswer) }
-        var clue by remember(mission.id) { mutableStateOf(mission.clue) }
-
-        AlertDialog(
-            onDismissRequest = { missionToEdit = null },
-            title = { Text("Edit Mission / Question", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 460.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AdventureMissionTypeSelectorSection(
-                        missionTypes = missionTypes,
-                        selectedType = selectedTypeConfig,
-                        onSelectType = { selectedTypeId = it.id },
-                        onAddType = {
-                            onMissionTypeCreated = { created -> selectedTypeId = created.id }
-                            showAddMissionTypeDialog = true
-                        },
-                        onEditSelectedType = { missionTypeToEdit = it },
-                        onDeleteSelectedType = { missionTypeToDelete = it }
-                    )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Mission Title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Question / Instructions") },
-                        maxLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = targetSentence,
-                        onValueChange = { targetSentence = it },
-                        label = { Text("Target Sentence / Audio Text") },
-                        maxLines = 2,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = optionsText,
-                        onValueChange = { optionsText = it },
-                        label = { Text("Options (comma-separated)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = correctAnswer,
-                        onValueChange = { correctAnswer = it },
-                        label = { Text("Correct Answer") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = clue,
-                        onValueChange = { clue = it },
-                        label = { Text("Clue / Hint (Optional)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        AdventureMissionEditorDialog(
+            isEdit = true,
+            initialMission = mission,
+            missionTypes = missionTypes,
+            onDismiss = { missionToEdit = null },
+            onAddMissionType = { onCreated ->
+                onMissionTypeCreated = onCreated
+                showAddMissionTypeDialog = true
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (title.isNotBlank()) {
-                            val opts = optionsText.split(",").map { it.trim() }.filter { it.isNotBlank() }
-                            viewModel.updateAdventureMission(
-                                worldId = worldId,
-                                levelId = levelId,
-                                missionId = mission.id,
-                                title = title,
-                                description = description,
-                                type = selectedTypeConfig.baseType,
-                                targetSentence = targetSentence,
-                                options = opts,
-                                correctAnswer = correctAnswer,
-                                clue = clue,
-                                xp = mission.xp,
-                                coins = mission.coins,
-                                missionTypeId = selectedTypeConfig.id,
-                                customTypeName = selectedTypeConfig.displayName,
-                                customTypeEmoji = selectedTypeConfig.emoji
-                            )
-                            missionToEdit = null
-                        }
-                    },
-                    modifier = Modifier.testTag("adventure_confirm_edit_mission_btn")
-                ) {
-                    Text("Save Mission")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { missionToEdit = null }) {
-                    Text("Cancel")
-                }
+            onEditMissionType = { missionTypeToEdit = it },
+            onDeleteMissionType = { missionTypeToDelete = it },
+            onSave = { result ->
+                viewModel.updateAdventureMission(
+                    worldId = worldId,
+                    levelId = levelId,
+                    missionId = mission.id,
+                    title = result.title,
+                    description = result.description,
+                    type = result.baseType,
+                    targetSentence = result.targetSentence,
+                    options = result.options,
+                    correctAnswer = result.correctAnswer,
+                    clue = result.clue,
+                    xp = mission.xp,
+                    coins = mission.coins,
+                    missionTypeId = result.missionTypeId,
+                    customTypeName = result.customTypeName,
+                    customTypeEmoji = result.customTypeEmoji
+                )
+                missionToEdit = null
             }
         )
     }
@@ -1233,6 +1040,615 @@ fun AdventureWorldsManagementList(
             }
         )
     }
+}
+
+private data class AdventureMissionFormSubmission(
+    val title: String,
+    val description: String,
+    val baseType: AdventureMissionType,
+    val targetSentence: String,
+    val options: List<String>,
+    val correctAnswer: String,
+    val clue: String,
+    val missionTypeId: String,
+    val customTypeName: String,
+    val customTypeEmoji: String
+)
+
+@Composable
+private fun AdventureMissionEditorDialog(
+    isEdit: Boolean,
+    initialMission: AdventureMission?,
+    missionTypes: List<AdventureMissionTypeConfig>,
+    onDismiss: () -> Unit,
+    onAddMissionType: ((AdventureMissionTypeConfig) -> Unit) -> Unit,
+    onEditMissionType: (AdventureMissionTypeConfig) -> Unit,
+    onDeleteMissionType: (AdventureMissionTypeConfig) -> Unit,
+    onSave: (AdventureMissionFormSubmission) -> Unit
+) {
+    val formKey = initialMission?.id ?: "new_mission"
+
+    var selectedTypeId by remember(formKey) {
+        val initialId = if (initialMission != null) {
+            missionTypes.firstOrNull { it.id == initialMission.missionTypeId }?.id
+                ?: missionTypes.firstOrNull { it.baseType == initialMission.type }?.id
+                ?: missionTypes.firstOrNull()?.id
+                ?: initialMission.type.name
+        } else {
+            missionTypes.firstOrNull()?.id ?: AdventureMissionType.QUIZ.name
+        }
+        mutableStateOf(initialId)
+    }
+
+    val selectedTypeConfig = missionTypes.firstOrNull { it.id == selectedTypeId }
+        ?: missionTypes.firstOrNull()
+        ?: AdventureMissionTypeConfig(
+            id = initialMission?.missionTypeId?.ifBlank { initialMission.type.name } ?: AdventureMissionType.QUIZ.name,
+            displayName = initialMission?.resolvedTypeDisplayName(missionTypes) ?: AdventureMissionType.QUIZ.displayName,
+            emoji = initialMission?.resolvedTypeEmoji(missionTypes) ?: AdventureMissionType.QUIZ.emoji,
+            baseType = initialMission?.type ?: AdventureMissionType.QUIZ,
+            isDefault = false
+        )
+
+    LaunchedEffect(missionTypes) {
+        if (missionTypes.none { it.id == selectedTypeId } && missionTypes.isNotEmpty()) {
+            selectedTypeId = missionTypes.first().id
+        }
+    }
+
+    val initialCleanOptions = remember(formKey) {
+        val cleaned = if (initialMission != null) {
+            AdventureMissionHelper.sanitizeOptions(initialMission.options, initialMission.correctAnswer)
+        } else {
+            emptyList()
+        }
+        when {
+            cleaned.size >= 4 -> cleaned.take(6)
+            cleaned.isNotEmpty() -> cleaned + List((4 - cleaned.size).coerceAtLeast(0)) { "" }
+            else -> listOf("", "", "", "")
+        }
+    }
+
+    val initialCorrectIndex = remember(formKey) {
+        if (initialMission == null) {
+            0
+        } else {
+            val resolved = AdventureMissionHelper.resolveCorrectAnswer(initialMission.correctAnswer, initialCleanOptions)
+            val idx = initialCleanOptions.indexOfFirst {
+                it.isNotBlank() && it.trim().equals(resolved.trim(), ignoreCase = true)
+            }
+            if (idx >= 0) idx else 0
+        }
+    }
+
+    var title by remember(formKey) { mutableStateOf(initialMission?.title ?: "") }
+    var description by remember(formKey) { mutableStateOf(initialMission?.description ?: "") }
+    var targetSentence by remember(formKey) {
+        mutableStateOf(
+            initialMission?.let { m ->
+                m.targetSentence.ifBlank { m.audioPrompt.ifBlank { m.correctAnswer } }
+            } ?: ""
+        )
+    }
+    var targetWord by remember(formKey) {
+        mutableStateOf(
+            initialMission?.let { m ->
+                m.correctAnswer.ifBlank { m.targetSentence }
+            } ?: ""
+        )
+    }
+    var optionFields by remember(formKey) { mutableStateOf(initialCleanOptions) }
+    var correctOptionIndex by remember(formKey) { mutableIntStateOf(initialCorrectIndex) }
+    var clue by remember(formKey) { mutableStateOf(initialMission?.clue ?: "") }
+    var validationError by remember(formKey) { mutableStateOf<String?>(null) }
+
+    val activeEngine = selectedTypeConfig.baseType
+    val needsOptions = activeEngine == AdventureMissionType.QUIZ ||
+        activeEngine == AdventureMissionType.LISTENING_CHALLENGE
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = if (isEdit) "Edit Mission / Question" else "Add Mission / Question",
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 480.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AdventureMissionTypeSelectorSection(
+                    missionTypes = missionTypes,
+                    selectedType = selectedTypeConfig,
+                    onSelectType = {
+                        selectedTypeId = it.id
+                        validationError = null
+                    },
+                    onAddType = {
+                        onAddMissionType { created ->
+                            selectedTypeId = created.id
+                            validationError = null
+                        }
+                    },
+                    onEditSelectedType = onEditMissionType,
+                    onDeleteSelectedType = onDeleteMissionType
+                )
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        validationError = null
+                    },
+                    label = { Text("Mission Title *") },
+                    placeholder = { Text("e.g. ${selectedTypeConfig.displayName} Challenge") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adventure_mission_title_input")
+                )
+
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        description = it
+                        validationError = null
+                    },
+                    label = { Text("Question / Instructions") },
+                    placeholder = {
+                        Text(
+                            when (activeEngine) {
+                                AdventureMissionType.QUIZ -> "e.g. Choose the correct synonym of Happy"
+                                AdventureMissionType.WORD_PUZZLE -> "e.g. Unscramble the letters to form the word"
+                                AdventureMissionType.SENTENCE_BUILDER -> "e.g. Arrange the words into a correct sentence"
+                                AdventureMissionType.LISTENING_CHALLENGE -> "e.g. Listen to the audio and select the right answer"
+                                AdventureMissionType.SPEAKING_CHALLENGE -> "e.g. Speak the sentence clearly into the microphone"
+                            }
+                        )
+                    },
+                    maxLines = 3,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adventure_mission_description_input")
+                )
+
+                when (activeEngine) {
+                    AdventureMissionType.QUIZ,
+                    AdventureMissionType.LISTENING_CHALLENGE -> {
+                        if (activeEngine == AdventureMissionType.LISTENING_CHALLENGE) {
+                            OutlinedTextField(
+                                value = targetSentence,
+                                onValueChange = {
+                                    targetSentence = it
+                                    validationError = null
+                                },
+                                label = { Text("Audio Text (Spoken to Student) *") },
+                                placeholder = { Text("e.g. The library opens at nine o'clock every morning.") },
+                                maxLines = 3,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("adventure_mission_audio_input")
+                            )
+                        }
+
+                        // Dedicated Individual Option Fields with Tap-to-Mark Correct Answer
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Answer Options *",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp
+                                    )
+                                    Text(
+                                        text = "Tap A/B/C/D circle to mark the correct answer",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (optionFields.size < 6) {
+                                    TextButton(
+                                        onClick = { optionFields = optionFields + "" },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("adventure_add_option_field_btn")
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(3.dp))
+                                        Text("Add Option", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+
+                            optionFields.forEachIndexed { idx, optVal ->
+                                val letter = ('A' + idx).toString()
+                                val isMarkedCorrect = correctOptionIndex == idx
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isMarkedCorrect) Color(0xFF16A34A) else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(
+                                            1.5.dp,
+                                            if (isMarkedCorrect) Color(0xFF4ADE80) else MaterialTheme.colorScheme.outline
+                                        ),
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clickable {
+                                                correctOptionIndex = idx
+                                                validationError = null
+                                            }
+                                            .testTag("adventure_option_correct_$idx")
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (isMarkedCorrect) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Check,
+                                                    contentDescription = "Marked as correct answer",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            } else {
+                                                Text(
+                                                    text = letter,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    OutlinedTextField(
+                                        value = optVal,
+                                        onValueChange = { typed ->
+                                            validationError = null
+                                            // Auto-split if teacher pastes a full A/B/C/D or multiline list into any box
+                                            val looksMultiOption = typed.contains("\n") ||
+                                                typed.contains(";") ||
+                                                typed.contains("|") ||
+                                                Regex("""[A-Fa-f][)\].:]\s+\S.*[B-Fb-f][)\].:]\s+\S""").containsMatchIn(typed)
+                                            if (looksMultiOption) {
+                                                val parsed = AdventureMissionHelper.parseRawOptionsText(typed)
+                                                if (parsed.size >= 2) {
+                                                    val nextList = parsed.take(6).toMutableList()
+                                                    while (nextList.size < 4) nextList.add("")
+                                                    optionFields = nextList
+                                                    if (correctOptionIndex !in nextList.indices || nextList[correctOptionIndex].isBlank()) {
+                                                        correctOptionIndex = 0
+                                                    }
+                                                    return@OutlinedTextField
+                                                }
+                                            }
+                                            optionFields = optionFields.toMutableList().also { list ->
+                                                list[idx] = typed.replace("\n", " ")
+                                            }
+                                        },
+                                        label = {
+                                            Text(if (isMarkedCorrect) "Option $letter (Correct ✓)" else "Option $letter")
+                                        },
+                                        singleLine = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("adventure_option_input_$idx")
+                                    )
+
+                                    if (optionFields.size > 2) {
+                                        IconButton(
+                                            onClick = {
+                                                val updated = optionFields.filterIndexed { i, _ -> i != idx }
+                                                optionFields = updated
+                                                if (correctOptionIndex == idx) {
+                                                    correctOptionIndex = 0
+                                                } else if (correctOptionIndex > idx) {
+                                                    correctOptionIndex -= 1
+                                                }
+                                            },
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .testTag("adventure_option_remove_$idx")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Close,
+                                                contentDescription = "Remove Option $letter",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            val previewCorrect = optionFields.getOrNull(correctOptionIndex)?.trim().orEmpty()
+                            if (previewCorrect.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF14532D).copy(alpha = 0.35f),
+                                    border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "✓ Correct Answer: $previewCorrect",
+                                        color = Color(0xFF86EFAC),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    AdventureMissionType.WORD_PUZZLE -> {
+                        OutlinedTextField(
+                            value = targetWord,
+                            onValueChange = {
+                                targetWord = it
+                                validationError = null
+                            },
+                            label = { Text("Target Word to Unscramble *") },
+                            placeholder = { Text("e.g. COMPASS or HAPPINESS") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("adventure_mission_word_input")
+                        )
+                        val cleanLetters = targetWord.trim().filter { !it.isWhitespace() }
+                        if (cleanLetters.isNotEmpty()) {
+                            Text(
+                                text = "Letter tiles (${cleanLetters.length}): ${cleanLetters.toList().joinToString(" • ")}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    AdventureMissionType.SENTENCE_BUILDER -> {
+                        OutlinedTextField(
+                            value = targetSentence,
+                            onValueChange = {
+                                targetSentence = it
+                                validationError = null
+                            },
+                            label = { Text("Correct Sentence to Build *") },
+                            placeholder = { Text("e.g. I enjoy learning new English words every day.") },
+                            maxLines = 3,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("adventure_mission_sentence_input")
+                        )
+                        val words = targetSentence.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+                        if (words.isNotEmpty()) {
+                            Text(
+                                text = "Word chips (${words.size}): ${words.joinToString(" | ")}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    AdventureMissionType.SPEAKING_CHALLENGE -> {
+                        OutlinedTextField(
+                            value = targetSentence,
+                            onValueChange = {
+                                targetSentence = it
+                                validationError = null
+                            },
+                            label = { Text("Sentence for Student to Speak *") },
+                            placeholder = { Text("e.g. Good morning, how are you feeling today?") },
+                            maxLines = 3,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("adventure_mission_speaking_input")
+                        )
+                        Text(
+                            text = "Students can listen to native pronunciation and get scored word-by-word.",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = clue,
+                    onValueChange = { clue = it },
+                    label = { Text("Clue / Hint (Optional)") },
+                    placeholder = { Text("e.g. Feeling pleased, cheerful, and full of joy.") },
+                    maxLines = 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("adventure_mission_clue_input")
+                )
+
+                validationError?.let { err ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleanTitle = title.trim()
+                    if (cleanTitle.isBlank()) {
+                        validationError = "Please enter a mission title."
+                        return@Button
+                    }
+
+                    when (activeEngine) {
+                        AdventureMissionType.QUIZ -> {
+                            val rawNonBlank = optionFields.map { AdventureMissionHelper.stripLeadingOptionPrefix(it).trim() }
+                            val chosenRaw = rawNonBlank.getOrNull(correctOptionIndex).orEmpty()
+                            val cleanOpts = AdventureMissionHelper.sanitizeOptions(rawNonBlank.filter { it.isNotBlank() })
+                            if (cleanOpts.size < 2) {
+                                validationError = "Please enter at least 2 distinct answer options."
+                                return@Button
+                            }
+                            if (chosenRaw.isBlank()) {
+                                validationError = "Please tap the circle next to a filled option to mark the correct answer."
+                                return@Button
+                            }
+                            val resolvedCorrect = AdventureMissionHelper.resolveCorrectAnswer(chosenRaw, cleanOpts)
+                            onSave(
+                                AdventureMissionFormSubmission(
+                                    title = cleanTitle,
+                                    description = description.trim().ifBlank { cleanTitle },
+                                    baseType = activeEngine,
+                                    targetSentence = targetSentence.trim(),
+                                    options = cleanOpts,
+                                    correctAnswer = resolvedCorrect,
+                                    clue = clue.trim(),
+                                    missionTypeId = selectedTypeConfig.id,
+                                    customTypeName = selectedTypeConfig.displayName,
+                                    customTypeEmoji = selectedTypeConfig.emoji
+                                )
+                            )
+                        }
+
+                        AdventureMissionType.LISTENING_CHALLENGE -> {
+                            val cleanAudio = targetSentence.trim()
+                            if (cleanAudio.isBlank()) {
+                                validationError = "Please enter the audio text that students will listen to."
+                                return@Button
+                            }
+                            val rawNonBlank = optionFields.map { AdventureMissionHelper.stripLeadingOptionPrefix(it).trim() }
+                            val chosenRaw = rawNonBlank.getOrNull(correctOptionIndex).orEmpty()
+                            val cleanOpts = AdventureMissionHelper.sanitizeOptions(rawNonBlank.filter { it.isNotBlank() })
+                            if (cleanOpts.size < 2) {
+                                validationError = "Please enter at least 2 answer options for this listening question."
+                                return@Button
+                            }
+                            if (chosenRaw.isBlank()) {
+                                validationError = "Please mark a filled option as the correct answer."
+                                return@Button
+                            }
+                            val resolvedCorrect = AdventureMissionHelper.resolveCorrectAnswer(chosenRaw, cleanOpts)
+                            onSave(
+                                AdventureMissionFormSubmission(
+                                    title = cleanTitle,
+                                    description = description.trim().ifBlank { "Listen carefully and choose the right answer." },
+                                    baseType = activeEngine,
+                                    targetSentence = cleanAudio,
+                                    options = cleanOpts,
+                                    correctAnswer = resolvedCorrect,
+                                    clue = clue.trim(),
+                                    missionTypeId = selectedTypeConfig.id,
+                                    customTypeName = selectedTypeConfig.displayName,
+                                    customTypeEmoji = selectedTypeConfig.emoji
+                                )
+                            )
+                        }
+
+                        AdventureMissionType.WORD_PUZZLE -> {
+                            val cleanWord = targetWord.trim()
+                            if (cleanWord.filter { !it.isWhitespace() }.length < 2) {
+                                validationError = "Please enter a target word with at least 2 letters."
+                                return@Button
+                            }
+                            onSave(
+                                AdventureMissionFormSubmission(
+                                    title = cleanTitle,
+                                    description = description.trim().ifBlank { "Unscramble the letters to build the correct word." },
+                                    baseType = activeEngine,
+                                    targetSentence = cleanWord,
+                                    options = emptyList(),
+                                    correctAnswer = cleanWord,
+                                    clue = clue.trim(),
+                                    missionTypeId = selectedTypeConfig.id,
+                                    customTypeName = selectedTypeConfig.displayName,
+                                    customTypeEmoji = selectedTypeConfig.emoji
+                                )
+                            )
+                        }
+
+                        AdventureMissionType.SENTENCE_BUILDER -> {
+                            val cleanSentence = targetSentence.trim()
+                            val words = cleanSentence.split(Regex("\\s+")).filter { it.isNotBlank() }
+                            if (words.size < 2) {
+                                validationError = "Please enter a sentence with at least 2 words."
+                                return@Button
+                            }
+                            onSave(
+                                AdventureMissionFormSubmission(
+                                    title = cleanTitle,
+                                    description = description.trim().ifBlank { "Tap the word pieces in order to build the sentence." },
+                                    baseType = activeEngine,
+                                    targetSentence = cleanSentence,
+                                    options = emptyList(),
+                                    correctAnswer = cleanSentence,
+                                    clue = clue.trim(),
+                                    missionTypeId = selectedTypeConfig.id,
+                                    customTypeName = selectedTypeConfig.displayName,
+                                    customTypeEmoji = selectedTypeConfig.emoji
+                                )
+                            )
+                        }
+
+                        AdventureMissionType.SPEAKING_CHALLENGE -> {
+                            val cleanSpeak = targetSentence.trim()
+                            if (cleanSpeak.isBlank()) {
+                                validationError = "Please enter the sentence for students to speak."
+                                return@Button
+                            }
+                            onSave(
+                                AdventureMissionFormSubmission(
+                                    title = cleanTitle,
+                                    description = description.trim().ifBlank { "Speak this sentence loud and clear." },
+                                    baseType = activeEngine,
+                                    targetSentence = cleanSpeak,
+                                    options = emptyList(),
+                                    correctAnswer = cleanSpeak,
+                                    clue = clue.trim(),
+                                    missionTypeId = selectedTypeConfig.id,
+                                    customTypeName = selectedTypeConfig.displayName,
+                                    customTypeEmoji = selectedTypeConfig.emoji
+                                )
+                            )
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag(if (isEdit) "adventure_confirm_edit_mission_btn" else "adventure_confirm_add_mission_btn")
+            ) {
+                Text(if (isEdit) "Save Mission" else "Add Mission", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+            ) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @Composable

@@ -1881,7 +1881,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
             }
         }
 
-        // 3. Action Banner: "+ Add New Challenge" (or "+ Add Items" when inside a Sentence/Grammar pack)
+        // 3. Action Banner: "+ Add New Challenge"
         item {
             val isSentencePackList = selectedCategory == GameCategoryFilter.SENTENCE_BUILDER && activeSentencePack == null
             val isInsideSentencePack = selectedCategory == GameCategoryFilter.SENTENCE_BUILDER && activeSentencePack != null
@@ -1911,119 +1911,117 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 else -> "+ Add New ${selectedCategory.title}"
             }
             val bannerSubtitle = when {
-                selectedCategory == GameCategoryFilter.WORD_MATCH -> "Add Picture Match, Meanings, Synonyms, Opposites or Scramble words"
+                selectedCategory == GameCategoryFilter.WORD_MATCH -> "Add Picture Match, Meanings, Synonyms, Opposites, Antonyms or Scramble words"
                 isSentencePackList -> "Create a challenge level & add many sentences inside"
                 isInsideSentencePack -> "Add one or multiple sentences into this challenge"
-                isGrammarPackList -> "Create a grammar challenge topic & add many questions inside"
-                isInsideGrammarPack -> "Add one or multiple quiz questions inside this challenge"
+                isGrammarPackList -> "Create a grammar topic challenge & add many questions inside"
+                isInsideGrammarPack -> "Add one or multiple grammar questions inside this challenge"
                 isFastVocabPackList -> "Create a blitz challenge card & add many vocabulary questions inside"
                 isInsideFastVocabPack -> "Add one or multiple timed vocabulary questions into this challenge"
                 else -> "Create a question or drill to publish"
             }
 
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF09122C).copy(alpha = 0.92f)),
-                border = BorderStroke(1.5.dp, Color(0xFF0077B6).copy(alpha = 0.7f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { bannerAction() }
-                    .testTag(
-                        when {
-                            isSentencePackList -> "add_sentence_pack_banner"
-                            isGrammarPackList -> "add_grammar_pack_banner"
-                            isInsideGrammarPack -> "add_grammar_question_banner"
-                            isFastVocabPackList -> "add_fast_vocab_pack_banner"
-                            isInsideFastVocabPack -> "add_fast_vocab_question_banner"
-                            else -> "add_game_item_banner"
-                        }
-                    )
-            ) {
-                Row(
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF09122C).copy(alpha = 0.92f)),
+                    border = BorderStroke(1.5.dp, Color(0xFF0077B6).copy(alpha = 0.7f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .clickable { bannerAction() }
+                        .testTag(
+                            when {
+                                isSentencePackList -> "add_sentence_pack_banner"
+                                isGrammarPackList -> "add_grammar_pack_banner"
+                                isInsideGrammarPack -> "add_grammar_question_banner"
+                                isFastVocabPackList -> "add_fast_vocab_pack_banner"
+                                isInsideFastVocabPack -> "add_fast_vocab_question_banner"
+                                else -> "add_game_item_banner"
+                            }
+                        )
                 ) {
                     Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Glowing cyan circle with white plus
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(Color(0xFF00F0FF), Color(0xFF0072FF))
-                                    )
-                                )
-                                .border(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                bannerTitle,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                bannerSubtitle,
-                                fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // Magenta-violet pill button: "Add New ->"
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFFD946EF), Color(0xFF8B5CF6))
-                                )
-                            )
-                            .border(1.dp, Color(0xFFF0ABFC).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                            .clickable { bannerAction() }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                "Add New",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1
-                            )
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(Color(0xFF00F0FF), Color(0xFF0072FF))
+                                        )
+                                    )
+                                    .border(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    bannerTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    bannerSubtitle,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
+
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFFD946EF), Color(0xFF8B5CF6))
+                                    )
+                                )
+                                .border(1.dp, Color(0xFFF0ABFC).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                .clickable { bannerAction() }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Add New",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                     }
                 }
             }

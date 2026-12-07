@@ -39,8 +39,9 @@ object ExampleAnswerGenerator {
     private val aiExamplesCache = ConcurrentHashMap<String, List<String>>()
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(12, TimeUnit.SECONDS)
+        .writeTimeout(8, TimeUnit.SECONDS)
         .build()
 
     fun isLegacyGenericExampleSet(examples: List<String>): Boolean {
@@ -325,83 +326,114 @@ object ExampleAnswerGenerator {
         question: String,
         topic: SpeakingPrompt?,
         apiKey: String,
-        model: String = "gemini-3.5-flash-lite"
+        model: String = "gemini-2.5-flash-lite",
+        forceRefresh: Boolean = false
     ): List<String> = withContext(Dispatchers.IO) {
         val clean = AssameseTranslator.extractCleanQuestion(question)
-        matchCuratedExamples(clean, topic)?.let { return@withContext it }
+        if (!forceRefresh) {
+            matchCuratedExamples(clean, topic)?.let { return@withContext it }
+        }
 
         val cacheKey = "${topic?.id.orEmpty()}::${clean.lowercase().trim()}"
-        aiExamplesCache[cacheKey]?.let { return@withContext it }
+        if (!forceRefresh) {
+            aiExamplesCache[cacheKey]?.let { return@withContext it }
+        }
 
         val trimmedKey = apiKey.trim()
         if (trimmedKey.isBlank() || trimmedKey == "MY_GEMINI_API_KEY" || trimmedKey == "your_api_key_here") {
             return@withContext generateForQuestion(clean, topic)
         }
 
-        try {
-            val cleanModel = model.trim().ifEmpty { "gemini-3.5-flash-lite" }
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$trimmedKey"
-            val topicLine = topic?.let { "Topic: ${it.title} (${it.difficultyLevel})." } ?: ""
-            val prompt = """
-                Provide 2 short, natural, conversational English example answers that a student could speak aloud directly in response to this exact question.
-                Make sure BOTH answers specifically and directly answer the question below.
-                $topicLine
-                Question: "$clean"
+        val knownFastModels = listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest")
+        val cleanModel = model.trim()
+        val modelsToTry = mutableListOf<String>()
+        if (cleanModel in knownFastModels) modelsToTry.add(cleanModel)
+        knownFastModels.forEach { if (!modelsToTry.contains(it)) modelsToTry.add(it) }
 
-                Respond ONLY with valid JSON:
-                {
-                  "examples": ["...", "..."]
-                }
-            """.trimIndent()
+        val topicLine = topic?.let { "Topic: ${it.title} (${it.difficultyLevel})." } ?: ""
+        val varietyInstruction = if (forceRefresh) {
+            "Give 2 fresh, different, everyday conversational example answers."
+        } else {
+            "Give 2 short, natural, conversational English example answers."
+        }
+        val prompt = """
+            $varietyInstruction
+            A student will speak these aloud directly in response to this exact question.
+            $topicLine
+            Question: "$clean"
 
-            val jsonBody = JSONObject().apply {
-                put("contents", JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", prompt) })
+            Return ONLY valid JSON:
+            {"examples": ["...", "..."]}
+        """.trimIndent()
+
+        for (candidateModel in modelsToTry) {
+            try {
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent"
+                val jsonBody = JSONObject().apply {
+                    put("contents", JSONArray().apply {
+                        put(JSONObject().apply {
+                            put("parts", JSONArray().apply {
+                                put(JSONObject().apply { put("text", prompt) })
+                            })
                         })
                     })
-                })
-                put("generationConfig", JSONObject().apply {
-                    put("temperature", 0.3)
-                    put("responseMimeType", "application/json")
-                })
-            }
+                    put("generationConfig", JSONObject().apply {
+                        put("temperature", if (forceRefresh) 0.7 else 0.3)
+                        put("maxOutputTokens", 256)
+                        put("responseMimeType", "application/json")
+                        put("thinkingConfig", JSONObject().apply {
+                            put("thinkingBudget", 0)
+                        })
+                    })
+                }
 
-            val request = Request.Builder()
-                .url(url)
-                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
+                val request = Request.Builder()
+                    .url(url)
+                    .addHeader("x-goog-api-key", trimmedKey)
+                    .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
 
-            val response = httpClient.newCall(request).execute()
-            if (response.isSuccessful) {
-                val respBody = response.body?.string() ?: ""
-                val root = JSONObject(respBody)
-                val rawText = root.getJSONArray("candidates")
-                    .getJSONObject(0)
-                    .getJSONObject("content")
-                    .getJSONArray("parts")
-                    .getJSONObject(0)
-                    .getString("text")
-                    .trim()
-                    .removePrefix("```json")
-                    .removePrefix("```")
-                    .removeSuffix("```")
-                    .trim()
-                val arr = JSONObject(rawText).optJSONArray("examples")
-                val list = mutableListOf<String>()
-                if (arr != null) {
-                    for (i in 0 until arr.length()) {
-                        val s = arr.optString(i).trim()
-                        if (s.isNotBlank()) list.add(s)
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val respBody = response.body?.string() ?: ""
+                        val root = JSONObject(respBody)
+                        val parts = root.optJSONArray("candidates")
+                            ?.optJSONObject(0)
+                            ?.optJSONObject("content")
+                            ?.optJSONArray("parts")
+                        val rawText = buildString {
+                            if (parts != null) {
+                                for (i in 0 until parts.length()) {
+                                    val p = parts.optJSONObject(i) ?: continue
+                                    if (!p.optBoolean("thought", false)) {
+                                        append(p.optString("text", ""))
+                                    }
+                                }
+                            }
+                        }.trim()
+                            .removePrefix("```json")
+                            .removePrefix("```")
+                            .removeSuffix("```")
+                            .trim()
+
+                        val arr = JSONObject(rawText).optJSONArray("examples")
+                        val list = mutableListOf<String>()
+                        if (arr != null) {
+                            for (i in 0 until arr.length()) {
+                                val s = arr.optString(i).trim()
+                                if (s.isNotBlank()) list.add(s)
+                            }
+                        }
+                        if (list.isNotEmpty()) {
+                            aiExamplesCache[cacheKey] = list
+                            return@withContext list
+                        }
                     }
                 }
-                if (list.isNotEmpty()) {
-                    aiExamplesCache[cacheKey] = list
-                    return@withContext list
-                }
+            } catch (_: Throwable) {
+                // Try next fast fallback model
             }
-        } catch (_: Throwable) {}
+        }
 
         val fallback = generateForQuestion(clean, topic)
         aiExamplesCache[cacheKey] = fallback

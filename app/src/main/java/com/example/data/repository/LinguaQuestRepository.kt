@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import com.example.data.local.AppPreferences
 import com.example.data.model.*
+import com.example.util.AdventureMissionHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -6072,25 +6073,27 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
             }
             val targetSentence = extra?.optString("targetSentence", "").orEmpty()
-            val mergedMission = AdventureMission(
-                id = rc.id,
-                levelId = resolvedLevelId,
-                worldId = targetWorld.id,
-                title = rc.titleOrWord.ifBlank { "Adventure Quest" },
-                description = rc.hintOrMeaning,
-                type = missionType,
-                targetSentence = targetSentence,
-                options = rc.options,
-                correctAnswer = extra?.optString("correctAnswer", "").orEmpty(),
-                clue = extra?.optString("clue", "").orEmpty(),
-                xp = extra?.optInt("xp", if (rc.correctIndex > 0) rc.correctIndex else 40) ?: 40,
-                coins = extra?.optInt("coins", 20) ?: 20,
-                scrambledWords = scrambledList,
-                audioPrompt = extra?.optString("audioPrompt", targetSentence).orEmpty().ifBlank { targetSentence },
-                explanation = extra?.optString("explanation", "").orEmpty(),
-                missionTypeId = extra?.optString("missionTypeId", missionType.name).orEmpty().ifBlank { missionType.name },
-                customTypeName = extra?.optString("customTypeName", "").orEmpty(),
-                customTypeEmoji = extra?.optString("customTypeEmoji", "").orEmpty()
+            val mergedMission = AdventureMissionHelper.normalizeMission(
+                AdventureMission(
+                    id = rc.id,
+                    levelId = resolvedLevelId,
+                    worldId = targetWorld.id,
+                    title = rc.titleOrWord.ifBlank { "Adventure Quest" },
+                    description = rc.hintOrMeaning,
+                    type = missionType,
+                    targetSentence = targetSentence,
+                    options = rc.options,
+                    correctAnswer = extra?.optString("correctAnswer", "").orEmpty(),
+                    clue = extra?.optString("clue", "").orEmpty(),
+                    xp = extra?.optInt("xp", if (rc.correctIndex > 0) rc.correctIndex else 40) ?: 40,
+                    coins = extra?.optInt("coins", 20) ?: 20,
+                    scrambledWords = scrambledList,
+                    audioPrompt = extra?.optString("audioPrompt", targetSentence).orEmpty().ifBlank { targetSentence },
+                    explanation = extra?.optString("explanation", "").orEmpty(),
+                    missionTypeId = extra?.optString("missionTypeId", missionType.name).orEmpty().ifBlank { missionType.name },
+                    customTypeName = extra?.optString("customTypeName", "").orEmpty(),
+                    customTypeEmoji = extra?.optString("customTypeEmoji", "").orEmpty()
+                )
             )
             val updatedMissions = targetLevel.missions.toMutableList()
             val existingMissionIdx = updatedMissions.indexOfFirst { it.id == rc.id }
@@ -6803,21 +6806,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                                 missions = level.missions.map { mission ->
                                     if (mission.missionTypeId == id) {
                                         worldsUpdated = true
-                                        mission.copy(
-                                            type = baseType,
-                                            customTypeName = cleanName,
-                                            customTypeEmoji = cleanEmoji,
-                                            scrambledWords = when (baseType) {
-                                                AdventureMissionType.SENTENCE_BUILDER ->
-                                                    mission.scrambledWords.ifEmpty {
-                                                        mission.targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
-                                                    }
-                                                AdventureMissionType.WORD_PUZZLE ->
-                                                    mission.scrambledWords.ifEmpty {
-                                                        mission.correctAnswer.map { it.toString() }.shuffled()
-                                                    }
-                                                else -> mission.scrambledWords
-                                            }
+                                        AdventureMissionHelper.normalizeMission(
+                                            mission.copy(
+                                                type = baseType,
+                                                customTypeName = cleanName,
+                                                customTypeEmoji = cleanEmoji
+                                            )
                                         )
                                     } else {
                                         mission
@@ -6871,27 +6865,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val matchedConfig = _adventureMissionTypes.value.firstOrNull { it.id == missionTypeId }
         val resolvedTypeName = customTypeName.trim().ifBlank { matchedConfig?.displayName ?: type.displayName }
         val resolvedTypeEmoji = customTypeEmoji.trim().ifBlank { matchedConfig?.emoji ?: type.emoji }
-        val newMission = AdventureMission(
-            id = "m_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
-            levelId = levelId,
-            worldId = worldId,
-            title = title.trim(),
-            description = description.trim(),
-            type = type,
-            targetSentence = targetSentence.trim(),
-            options = options.filter { it.isNotBlank() },
-            correctAnswer = correctAnswer.trim(),
-            clue = clue.trim(),
-            xp = xp,
-            coins = coins,
-            scrambledWords = if (type == AdventureMissionType.SENTENCE_BUILDER) {
-                targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
-            } else if (type == AdventureMissionType.WORD_PUZZLE) {
-                correctAnswer.map { it.toString() }.shuffled()
-            } else emptyList(),
-            missionTypeId = missionTypeId.ifBlank { type.name },
-            customTypeName = resolvedTypeName,
-            customTypeEmoji = resolvedTypeEmoji
+        val newMission = AdventureMissionHelper.normalizeMission(
+            AdventureMission(
+                id = "m_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}",
+                levelId = levelId,
+                worldId = worldId,
+                title = title.trim(),
+                description = description.trim(),
+                type = type,
+                targetSentence = targetSentence.trim(),
+                options = options.filter { it.isNotBlank() },
+                correctAnswer = correctAnswer.trim(),
+                clue = clue.trim(),
+                xp = xp,
+                coins = coins,
+                audioPrompt = targetSentence.trim(),
+                missionTypeId = missionTypeId.ifBlank { type.name },
+                customTypeName = resolvedTypeName,
+                customTypeEmoji = resolvedTypeEmoji
+            )
         )
 
         _adventureWorlds.update { list ->
@@ -6988,24 +6980,23 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                                 lvl.copy(
                                     missions = lvl.missions.map { m ->
                                         if (m.id == missionId) {
-                                            m.copy(
-                                                title = title.trim(),
-                                                description = description.trim(),
-                                                type = type,
-                                                targetSentence = targetSentence.trim(),
-                                                options = options.filter { it.isNotBlank() },
-                                                correctAnswer = correctAnswer.trim(),
-                                                clue = clue.trim(),
-                                                xp = xp,
-                                                coins = coins,
-                                                scrambledWords = if (type == AdventureMissionType.SENTENCE_BUILDER) {
-                                                    targetSentence.split(" ").filter { it.isNotBlank() }.shuffled()
-                                                } else if (type == AdventureMissionType.WORD_PUZZLE) {
-                                                    correctAnswer.map { it.toString() }.shuffled()
-                                                } else emptyList(),
-                                                missionTypeId = missionTypeId.ifBlank { type.name },
-                                                customTypeName = resolvedTypeName,
-                                                customTypeEmoji = resolvedTypeEmoji
+                                            AdventureMissionHelper.normalizeMission(
+                                                m.copy(
+                                                    title = title.trim(),
+                                                    description = description.trim(),
+                                                    type = type,
+                                                    targetSentence = targetSentence.trim(),
+                                                    audioPrompt = targetSentence.trim(),
+                                                    options = options.filter { it.isNotBlank() },
+                                                    correctAnswer = correctAnswer.trim(),
+                                                    clue = clue.trim(),
+                                                    xp = xp,
+                                                    coins = coins,
+                                                    scrambledWords = emptyList(),
+                                                    missionTypeId = missionTypeId.ifBlank { type.name },
+                                                    customTypeName = resolvedTypeName,
+                                                    customTypeEmoji = resolvedTypeEmoji
+                                                )
                                             )
                                         } else m
                                     }

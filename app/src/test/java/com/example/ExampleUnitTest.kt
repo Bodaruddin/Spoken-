@@ -2628,7 +2628,142 @@ class ExampleUnitTest {
         assertEquals("Idiom Quest", mergedRemote?.displayName)
         assertEquals("🧠", mergedRemote?.emoji)
     }
+
+    @Test
+    fun testAdventureMissionOptionSanitizationAndAllFiveGameplayModes() {
+        // 1. Corrupted multi-line options (exact bug pattern: "Weak\nB) Joyful\nC) Angry\nD) Weak")
+        val corruptedOptions = listOf(
+            "Sad",
+            "Joyful",
+            "Angry",
+            "Weak\nB) Joyful\nC) Angry\nD) Weak",
+            "B) Joyful\nC) Angry\nD) Weak"
+        )
+        val sanitized = com.example.util.AdventureMissionHelper.sanitizeOptions(corruptedOptions, "B) Joyful")
+        assertEquals(listOf("Sad", "Joyful", "Angry", "Weak"), sanitized)
+
+        // 2. Flexible correct answer resolution (prefix-stripped, case-insensitive, letter reference)
+        assertTrue(com.example.util.AdventureMissionHelper.isOptionCorrect("Joyful", "joyful", sanitized))
+        assertTrue(com.example.util.AdventureMissionHelper.isOptionCorrect("Joyful", "B) Joyful", sanitized))
+        assertTrue(com.example.util.AdventureMissionHelper.isOptionCorrect("Joyful", "B", sanitized))
+        assertFalse(com.example.util.AdventureMissionHelper.isOptionCorrect("Sad", "B) Joyful", sanitized))
+
+        // 3. Inline pasted A/B/C/D string splits into 4 clean choices
+        val pastedInline = com.example.util.AdventureMissionHelper.parseRawOptionsText(
+            "A) Fast B) Slow C) Quick D) Rapid"
+        )
+        assertEquals(listOf("Fast", "Slow", "Quick", "Rapid"), pastedInline)
+
+        // 4. All 5 gameplay modes normalize cleanly on create & edit in repository
+        val repository = com.example.data.repository.LinguaQuestRepository()
+        val world = repository.adventureWorlds.value.first()
+        val level = world.levels.first()
+
+        // 4a. QUIZ with corrupted options
+        val quiz = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Synonyms",
+            description = "Happy",
+            type = com.example.data.model.AdventureMissionType.QUIZ,
+            targetSentence = "",
+            options = corruptedOptions,
+            correctAnswer = "B) Joyful",
+            clue = "Feeling pleased",
+            xp = 40,
+            coins = 20
+        )!!
+        assertEquals(listOf("Sad", "Joyful", "Angry", "Weak"), quiz.options)
+        assertEquals("Joyful", quiz.correctAnswer)
+
+        // 4b. WORD_PUZZLE (no blank space chips, targetWord synced)
+        val wordPuzzle = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Spell It",
+            description = "Unscramble",
+            type = com.example.data.model.AdventureMissionType.WORD_PUZZLE,
+            targetSentence = "",
+            options = emptyList(),
+            correctAnswer = "ICE CREAM",
+            clue = "Cold treat",
+            xp = 40,
+            coins = 20
+        )!!
+        val wordPieces = com.example.util.AdventureMissionHelper.buildPuzzlePieces(wordPuzzle)
+        assertTrue(wordPieces.none { it.isBlank() })
+        assertEquals(8, wordPieces.size)
+        assertTrue(com.example.util.AdventureMissionHelper.isPuzzleAnswerCorrect("ICECREAM", wordPuzzle))
+
+        // 4c. SENTENCE_BUILDER (targetSentence and correctAnswer stay synced even if only one supplied)
+        val sb = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Build Sentence",
+            description = "Arrange words",
+            type = com.example.data.model.AdventureMissionType.SENTENCE_BUILDER,
+            targetSentence = "I love learning English",
+            options = emptyList(),
+            correctAnswer = "",
+            clue = "",
+            xp = 40,
+            coins = 20
+        )!!
+        assertEquals("I love learning English", sb.correctAnswer)
+        assertEquals(4, com.example.util.AdventureMissionHelper.buildPuzzlePieces(sb).size)
+        assertTrue(com.example.util.AdventureMissionHelper.isPuzzleAnswerCorrect("I love learning English", sb))
+
+        // 4d. LISTENING_CHALLENGE updates audioPrompt on edit!
+        val listening = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Listen Up",
+            description = "Choose what you hear",
+            type = com.example.data.model.AdventureMissionType.LISTENING_CHALLENGE,
+            targetSentence = "Old audio sentence",
+            options = listOf("Morning", "Evening"),
+            correctAnswer = "Morning",
+            clue = "",
+            xp = 40,
+            coins = 20
+        )!!
+        repository.updateAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            missionId = listening.id,
+            title = "Listen Up Updated",
+            description = "Choose what you hear",
+            type = com.example.data.model.AdventureMissionType.LISTENING_CHALLENGE,
+            targetSentence = "Updated audio sentence",
+            options = listOf("A) Morning", "B) Night"),
+            correctAnswer = "B",
+            clue = "",
+            xp = 40,
+            coins = 20
+        )
+        val updatedListening = repository.adventureWorlds.value
+            .first { it.id == world.id }
+            .levels.first { it.id == level.id }
+            .missions.first { it.id == listening.id }
+        assertEquals("Updated audio sentence", updatedListening.audioPrompt)
+        assertEquals(listOf("Morning", "Night"), updatedListening.options)
+        assertEquals("Night", updatedListening.correctAnswer)
+
+        // 4e. SPEAKING_CHALLENGE resolves effective speaking target & audio prompt cleanly
+        val speaking = repository.addAdventureMission(
+            worldId = world.id,
+            levelId = level.id,
+            title = "Speak Out",
+            description = "Say clearly",
+            type = com.example.data.model.AdventureMissionType.SPEAKING_CHALLENGE,
+            targetSentence = "Good morning everyone",
+            options = emptyList(),
+            correctAnswer = "",
+            clue = "",
+            xp = 40,
+            coins = 20
+        )!!
+        assertEquals("Good morning everyone", com.example.util.AdventureMissionHelper.effectiveSpeakingTarget(speaking))
+        assertEquals("Good morning everyone", com.example.util.AdventureMissionHelper.effectiveAudioPrompt(speaking))
+    }
 }
-
-
-

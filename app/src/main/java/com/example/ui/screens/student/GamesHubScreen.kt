@@ -93,6 +93,7 @@ fun GamesHubScreen(
     val pronunciationBattles by viewModel.pronunciationBattleChallenges.collectAsState()
     val fastVocabs by viewModel.fastVocabularyChallenges.collectAsState()
     val grammarQuestions by viewModel.grammarChallenges.collectAsState()
+    val pictureVocabs by viewModel.pictureVocabChallenges.collectAsState()
 
     if (activeGame != null) {
         ActiveGameRunner(
@@ -102,7 +103,6 @@ fun GamesHubScreen(
             modifier = modifier
         )
     } else {
-        // Redesigned English Learning Arcade Hub exactly matching screenshot
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -117,7 +117,6 @@ fun GamesHubScreen(
                     )
                 )
         ) {
-            // Ambient neon wave lines in background
             ArcadeBackgroundWaves()
 
             LazyVerticalGrid(
@@ -129,12 +128,10 @@ fun GamesHubScreen(
                     .fillMaxSize()
                     .testTag("arcade_games_grid")
             ) {
-                // 1. Hero Banner Card (Spanning 2 columns)
                 item(span = { GridItemSpan(2) }) {
                     ArcadeHeroCard()
                 }
 
-                // 2. The 8 Arcade Game Cards matching screenshot in exact order
                 items(arcadeGameCatalog) { config ->
                     val count = when (config.gameType) {
                         ActiveGameType.WORD_MATCH -> wordMatches.size
@@ -142,8 +139,9 @@ fun GamesHubScreen(
                         ActiveGameType.SENTENCE_BUILDER -> sentenceBuilders.size
                         ActiveGameType.LISTEN_CHOOSE -> listenChooses.size
                         ActiveGameType.PRONUNCIATION_BATTLE -> pronunciationBattles.size
-                        ActiveGameType.FAST_VOCABULARY -> fastVocabs.size
+                        ActiveGameType.PICTURE_VOCAB -> pictureVocabs.size
                         ActiveGameType.GRAMMAR_CHALLENGE -> grammarQuestions.size
+                        ActiveGameType.FAST_VOCABULARY -> fastVocabs.size
                         else -> null
                     }
                     ArcadeGameCard(

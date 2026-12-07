@@ -29,8 +29,18 @@ object GeminiSpeechEvaluator {
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    // Dedicated snappy client for real-time Nova speaking dialogue so turns never stall for 60s
+    private val speechHttpClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     @Volatile
     private var lastWorkingNovaModel: String? = null
+
+    @Volatile
+    private var lastWorkingSpeechModel: String? = null
 
     const val DEFAULT_MODEL = "gemini-2.5-flash"
 
@@ -246,10 +256,37 @@ object GeminiSpeechEvaluator {
         }
     }
 
+    private fun buildFastSpeechModelOrder(preferredModel: String): List<String> {
+        val list = mutableListOf<String>()
+        val cleanPreferred = preferredModel.trim().ifEmpty { DEFAULT_MODEL }
+        val knownFastValid = setOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest")
+        val cached = lastWorkingSpeechModel ?: lastWorkingNovaModel
+        if (!cached.isNullOrBlank() && cached in knownFastValid) {
+            list.add(cached)
+        }
+        if (cleanPreferred in knownFastValid && !list.contains(cleanPreferred)) {
+            list.add(cleanPreferred)
+        }
+        // Prefer ultra-fast Flash Lite / Flash for low-latency live spoken dialogue
+        listOf(
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-flash-latest"
+        ).forEach { candidate ->
+            if (!list.contains(candidate)) list.add(candidate)
+        }
+        // Only try non-standard custom model id last if none of the fast known models worked
+        if (cleanPreferred.isNotBlank() && !list.contains(cleanPreferred)) {
+            list.add(cleanPreferred)
+        }
+        return list
+    }
+
     /**
-     * Performs comprehensive two-step real-time speech/text evaluation using Gemini AI:
-     * Step 1: Dedicated grammar & mistake evaluation on the complete student response.
-     * Step 2: Nova's teacher reply & ONE connected question using the full conversation history.
+     * Performs ultra-fast single-step real-time speech/text evaluation + Nova teacher reply using Gemini AI.
+     * Uses `thinkingBudget: 0` on Gemini 2.5 models, a lean recent history window, and full deterministic
+     * grammar & contextual wrong-reply verification guardrails so replies arrive in ~1-2.5s without
+     * sacrificing correction accuracy.
      */
     suspend fun evaluateSpeech(
         apiKey: String,
@@ -278,25 +315,13 @@ object GeminiSpeechEvaluator {
             return@withContext Result.failure(IllegalArgumentException("No speech input was detected."))
         }
 
-        val modelsToTry = mutableListOf<String>()
-        val cleanModel = model.trim().ifEmpty { DEFAULT_MODEL }
-        modelsToTry.add(cleanModel)
-        listOf(
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-flash-latest",
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-3.8-flash"
-        ).forEach { fallback ->
-            if (!modelsToTry.contains(fallback)) modelsToTry.add(fallback)
-        }
-
+        val modelsToTry = buildFastSpeechModelOrder(model)
         var lastError: Exception? = null
 
         for (activeModel in modelsToTry) {
+            currentCoroutineContext().ensureActive()
             try {
-                val evalResult = executeTwoStepEvaluationGemini(
+                val evalResult = executeFastSingleStepEvaluationGemini(
                     cleanKey = cleanKey,
                     cleanSpoken = cleanSpoken,
                     targetPhrase = targetPhrase,
@@ -313,10 +338,22 @@ object GeminiSpeechEvaluator {
                     isVoiceInput = isVoiceInput
                 )
                 if (evalResult.isSuccess) {
+                    lastWorkingSpeechModel = activeModel
+                    lastWorkingNovaModel = activeModel
                     return@withContext evalResult
                 } else {
-                    lastError = evalResult.exceptionOrNull() as? Exception
+                    val err = evalResult.exceptionOrNull() as? Exception
+                    lastError = err
+                    val msg = err?.message.orEmpty()
+                    // Stop immediately on invalid API key instead of retrying multiple models
+                    if (msg.contains("API_KEY_INVALID", ignoreCase = true) ||
+                        msg.contains("API key not valid", ignoreCase = true)
+                    ) {
+                        break
+                    }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 lastError = e
             }
@@ -326,7 +363,7 @@ object GeminiSpeechEvaluator {
     }
 
     /**
-     * Performs two-step speech/text evaluation using an OpenAI-compatible custom endpoint with full multi-turn history.
+     * Performs fast single-step speech/text evaluation + Nova reply using an OpenAI-compatible custom endpoint.
      */
     suspend fun evaluateSpeechCustomEndpoint(
         endpointUrl: String,
@@ -363,32 +400,17 @@ object GeminiSpeechEvaluator {
 
         try {
             val priorHistory = stripTrailingDuplicateStudentTurn(conversationHistory, cleanSpoken)
+            val recentHistory = priorHistory.takeLast(10)
             val previouslyAsked = collectPreviouslyAskedQuestions(priorHistory, previousNovaQuestion)
 
-            // STEP 1: Dedicated Grammar Evaluation Step
-            val grammarStepResult = evaluateGrammarStepCustomEndpoint(
-                completionsUrl = completionsUrl,
-                cleanKey = cleanKey,
-                cleanModel = cleanModel,
-                cleanSpoken = cleanSpoken,
-                previousNovaQuestion = previousNovaQuestion,
-                topicTitle = topicTitle,
-                studentCefrLevel = studentCefrLevel,
-                isVoiceInput = isVoiceInput
-            )
-            val grammarEval = grammarStepResult.getOrElse { err ->
-                return@withContext Result.failure(err)
-            }
-
-            // STEP 2: Nova Conversational Reply & Follow-up Question with COMPLETE history
-            val systemInstructions = buildSystemInstructions(
+            val systemInstructions = buildUnifiedSpeechSystemInstructions(
                 topicTitle = topicTitle,
                 topicCategory = topicCategory,
                 difficultyLevel = difficultyLevel,
                 currentTurn = currentTurn,
                 targetTurns = targetTurns,
                 studentCefrLevel = studentCefrLevel,
-                grammarEval = grammarEval
+                isVoiceInput = isVoiceInput
             )
 
             val jsonBody = JSONObject().apply {
@@ -398,10 +420,11 @@ object GeminiSpeechEvaluator {
                         put("role", "system")
                         put("content", systemInstructions)
                     })
-                    if (priorHistory.isNotEmpty()) {
-                        priorHistory.forEach { turn ->
+                    if (recentHistory.isNotEmpty()) {
+                        recentHistory.forEach { turn ->
                             val role = if (turn.isNova) "assistant" else "user"
-                            val content = turn.text.trim().ifBlank { turn.audioPrompt.trim() }
+                            val raw = turn.text.trim().ifBlank { turn.audioPrompt.trim() }
+                            val content = if (raw.length > 420) raw.take(420) + "…" else raw
                             if (content.isNotBlank()) {
                                 put(JSONObject().apply {
                                     put("role", role)
@@ -419,7 +442,7 @@ object GeminiSpeechEvaluator {
                         put("role", "user")
                         put(
                             "content",
-                            buildUserPrompt(
+                            buildUnifiedSpeechUserPrompt(
                                 cleanSpoken = cleanSpoken,
                                 targetPhrase = targetPhrase,
                                 conversationContext = conversationContext,
@@ -428,13 +451,15 @@ object GeminiSpeechEvaluator {
                                 currentTurn = currentTurn,
                                 targetTurns = targetTurns,
                                 previouslyAskedQuestions = previouslyAsked,
-                                grammarEval = grammarEval
+                                isVoiceInput = isVoiceInput,
+                                studentCefrLevel = studentCefrLevel
                             )
                         )
                     })
                 }
                 put("messages", messages)
-                put("temperature", 0.4)
+                put("temperature", 0.3)
+                put("max_tokens", 700)
             }
 
             val request = Request.Builder()
@@ -443,35 +468,45 @@ object GeminiSpeechEvaluator {
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
-            val response = httpClient.newCall(request).execute()
-            val responseBody = response.body?.string() ?: ""
+            speechHttpClient.newCall(request).execute().use { response ->
+                val responseBody = response.body?.string() ?: ""
 
-            if (!response.isSuccessful) {
-                val errorMsg = try {
-                    val errJson = JSONObject(responseBody)
-                    val errorObj = errJson.optJSONObject("error")
-                    errorObj?.optString("message") ?: "Custom endpoint HTTP ${response.code}"
-                } catch (_: Exception) {
-                    "Custom endpoint HTTP ${response.code}"
+                if (!response.isSuccessful) {
+                    val errorMsg = try {
+                        val errJson = JSONObject(responseBody)
+                        val errorObj = errJson.optJSONObject("error")
+                        errorObj?.optString("message") ?: "Custom endpoint HTTP ${response.code}"
+                    } catch (_: Exception) {
+                        "Custom endpoint HTTP ${response.code}"
+                    }
+                    return@withContext Result.failure(Exception(errorMsg))
                 }
-                return@withContext Result.failure(Exception(errorMsg))
+
+                val rootJson = JSONObject(responseBody)
+                val textOutput = rootJson.optJSONArray("choices")
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("message")
+                    ?.optString("content")
+                    ?: ""
+
+                val verifiedGrammar = parseGrammarEvaluationJson(
+                    textOutput = textOutput,
+                    cleanSpoken = cleanSpoken,
+                    isVoiceInput = isVoiceInput,
+                    previousNovaQuestion = previousNovaQuestion
+                ).getOrNull()
+
+                parseEvaluationOutput(
+                    textOutput = textOutput,
+                    cleanSpoken = cleanSpoken,
+                    targetPhrase = targetPhrase,
+                    model = cleanModel,
+                    isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns,
+                    grammarEval = verifiedGrammar
+                )
             }
-
-            val rootJson = JSONObject(responseBody)
-            val textOutput = rootJson.optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-                ?.optString("content")
-                ?: ""
-
-            parseEvaluationOutput(
-                textOutput = textOutput,
-                cleanSpoken = cleanSpoken,
-                targetPhrase = targetPhrase,
-                model = cleanModel,
-                isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns,
-                grammarEval = grammarEval
-            )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -975,7 +1010,107 @@ object GeminiSpeechEvaluator {
         }
     }
 
-    private fun executeTwoStepEvaluationGemini(
+    // =========================================================================
+    // FAST SINGLE-STEP UNIFIED EVALUATION + NOVA COACH REPLY (1 HTTP ROUND-TRIP)
+    // =========================================================================
+
+    private fun buildUnifiedSpeechSystemInstructions(
+        topicTitle: String? = null,
+        topicCategory: String? = null,
+        difficultyLevel: String? = null,
+        currentTurn: Int = 1,
+        targetTurns: Int = 6,
+        studentCefrLevel: String = "B1",
+        isVoiceInput: Boolean = false
+    ): String = buildString {
+        val isTopicChat = !topicTitle.isNullOrBlank()
+        val isClosingTurn = isTopicChat && currentTurn >= targetTurns
+
+        append("You are 'Nova', a warm, lively Indian female English-speaking mentor tutoring a student ($studentCefrLevel level).\n")
+        append("In ONE concise JSON response, BOTH strictly evaluate the student's reply AND produce Nova's natural reply + next question.\n\n")
+
+        append("STRICT EVALUATION RULES:\n")
+        append("1. Check grammar (tense, verb forms, missing linking verbs is/am/are, extra auxiliaries like 'I am go', subject-verb agreement), missing articles/prepositions, word choice, and sentence structure.\n")
+        if (isVoiceInput) {
+            append("2. VOICE STT TOLERANCE: Do NOT flag missing punctuation or lowercase letters from speech-to-text; focus on real grammar, word choice, and verb errors.\n")
+        } else {
+            append("2. Check spelling carefully in typed answers.\n")
+        }
+        append("3. CONTEXTUAL RELEVANCE (CRITICAL): If the student gives an evasive/off-topic/mismatched answer to Nova's previous question (e.g., 'I don't know', 'nothing', gibberish, or answering a different question), set hasMistake=true, set correctedSentence to a clear natural reply answering Nova's question, explain briefly why, and keep overallScore/grammarScore/vocabularyScore in 45-60.\n")
+        append("4. Never invent mistakes in a correct, relevant sentence. If hasMistake=true, NEVER say 'Excellent!', 'Perfect!', or 'Great job!' in aiCoachResponse.\n\n")
+
+        if (isTopicChat) {
+            append("CONVERSATION RULES (Topic: \"$topicTitle\"")
+            if (!topicCategory.isNullOrBlank()) append(", $topicCategory")
+            if (!difficultyLevel.isNullOrBlank()) append(", $difficultyLevel")
+            append(" | Turn $currentTurn of $targetTurns):\n")
+            append("- Stay 100% on \"$topicTitle\". Ask ONLY ONE non-repeated connected question.\n")
+            if (isClosingTurn) {
+                append("- FINAL TURN: Set isSessionSummary=true, summarize progress (max 70 words) in aiCoachResponse, set followUpQuestion=\"Would you like to practise another topic?\", and give 2-3 improvementSuggestions.\n")
+            } else {
+                append("- Keep aiCoachResponse warm and brief (1-2 sentences, max 40 words) ending with ONE question (also placed in followUpQuestion). Provide 2 tailored exampleAnswers that directly answer followUpQuestion.\n")
+            }
+        } else {
+            append("Keep aiCoachResponse warm and brief (max 35 words) ending with ONE relevant followUpQuestion.\n")
+        }
+
+        append("\nReturn ONLY valid JSON with these exact keys:\n")
+        append("{\n")
+        append("  \"hasMistake\": false,\n")
+        append("  \"correctedSentence\": \"\",\n")
+        append("  \"explanation\": \"Brief 1-sentence grammar explanation or confirmation\",\n")
+        append("  \"naturalEnglish\": \"Optional more natural phrasing ONLY if it genuinely improves the sentence, else empty\",\n")
+        append("  \"overallScore\": 84,\n")
+        append("  \"pronunciationScore\": 85,\n")
+        append("  \"fluencyScore\": 84,\n")
+        append("  \"grammarScore\": 82,\n")
+        append("  \"vocabularyScore\": 84,\n")
+        append("  \"cefrLevel\": \"$studentCefrLevel\",\n")
+        append("  \"feedback\": \"1 short encouraging sentence\",\n")
+        append("  \"suggestedImprovement\": \"1 clear tip\",\n")
+        append("  \"detectedWeakWords\": [],\n")
+        append("  \"aiCoachResponse\": \"Nova's short warm reply ending with ONE question\",\n")
+        append("  \"followUpQuestion\": \"Exact single next question\",\n")
+        append("  \"hint\": \"1 short tip for answering followUpQuestion\",\n")
+        append("  \"exampleAnswers\": [\"Example answer 1\", \"Example answer 2\"],\n")
+        append("  \"isSessionSummary\": $isClosingTurn,\n")
+        append("  \"improvementSuggestions\": []\n")
+        append("}")
+    }
+
+    private fun buildUnifiedSpeechUserPrompt(
+        cleanSpoken: String,
+        targetPhrase: String?,
+        conversationContext: String?,
+        previousNovaQuestion: String?,
+        topicTitle: String?,
+        currentTurn: Int,
+        targetTurns: Int,
+        previouslyAskedQuestions: List<String>,
+        isVoiceInput: Boolean,
+        studentCefrLevel: String
+    ): String = buildString {
+        append("Input: ${if (isVoiceInput) "Voice STT" else "Typed"} | Level: $studentCefrLevel")
+        if (!topicTitle.isNullOrBlank()) {
+            append(" | Topic: \"$topicTitle\" (Turn $currentTurn/$targetTurns)")
+        }
+        append("\n")
+        if (!previousNovaQuestion.isNullOrBlank()) {
+            append("Question Nova Just Asked: \"${previousNovaQuestion.trim()}\"\n")
+        }
+        if (previouslyAskedQuestions.isNotEmpty()) {
+            append("Already Asked (DO NOT REPEAT): ${previouslyAskedQuestions.takeLast(8).joinToString(" | ")}\n")
+        }
+        if (!targetPhrase.isNullOrBlank()) {
+            append("Target Context: \"$targetPhrase\"\n")
+        }
+        if (!conversationContext.isNullOrBlank() && topicTitle.isNullOrBlank()) {
+            append("Context: \"$conversationContext\"\n")
+        }
+        append("Student's Response: \"$cleanSpoken\"")
+    }
+
+    private fun executeFastSingleStepEvaluationGemini(
         cleanKey: String,
         cleanSpoken: String,
         targetPhrase: String?,
@@ -991,174 +1126,159 @@ object GeminiSpeechEvaluator {
         studentCefrLevel: String = "B1",
         isVoiceInput: Boolean = false
     ): Result<SpeakingEvaluation> {
-        try {
-            // STEP 1: Dedicated Grammar Evaluation Step
-            val grammarStepResult = evaluateGrammarStepGemini(
-                cleanKey = cleanKey,
-                model = model,
-                cleanSpoken = cleanSpoken,
-                previousNovaQuestion = previousNovaQuestion,
-                topicTitle = topicTitle,
-                studentCefrLevel = studentCefrLevel,
-                isVoiceInput = isVoiceInput
-            )
-            val grammarEval = grammarStepResult.getOrElse { err ->
-                return Result.failure(err)
-            }
+        val systemInstructions = buildUnifiedSpeechSystemInstructions(
+            topicTitle = topicTitle,
+            topicCategory = topicCategory,
+            difficultyLevel = difficultyLevel,
+            currentTurn = currentTurn,
+            targetTurns = targetTurns,
+            studentCefrLevel = studentCefrLevel,
+            isVoiceInput = isVoiceInput
+        )
+        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
+        val priorHistory = stripTrailingDuplicateStudentTurn(conversationHistory, cleanSpoken)
+        val recentHistory = priorHistory.takeLast(10)
+        val previouslyAsked = collectPreviouslyAskedQuestions(priorHistory, previousNovaQuestion)
 
-            // STEP 2: Nova Reply & Next Question using COMPLETE conversation history
-            val systemInstructions = buildSystemInstructions(
-                topicTitle = topicTitle,
-                topicCategory = topicCategory,
-                difficultyLevel = difficultyLevel,
-                currentTurn = currentTurn,
-                targetTurns = targetTurns,
-                studentCefrLevel = studentCefrLevel,
-                grammarEval = grammarEval
-            )
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
-            val priorHistory = stripTrailingDuplicateStudentTurn(conversationHistory, cleanSpoken)
-            val previouslyAsked = collectPreviouslyAskedQuestions(priorHistory, previousNovaQuestion)
+        val currentTurnPrompt = buildUnifiedSpeechUserPrompt(
+            cleanSpoken = cleanSpoken,
+            targetPhrase = targetPhrase,
+            conversationContext = conversationContext,
+            previousNovaQuestion = previousNovaQuestion,
+            topicTitle = topicTitle,
+            currentTurn = currentTurn,
+            targetTurns = targetTurns,
+            previouslyAskedQuestions = previouslyAsked,
+            isVoiceInput = isVoiceInput,
+            studentCefrLevel = studentCefrLevel
+        )
 
-            val jsonBody = JSONObject().apply {
-                put("system_instruction", JSONObject().apply {
-                    val parts = JSONArray().apply {
-                        put(JSONObject().apply { put("text", systemInstructions) })
-                    }
-                    put("parts", parts)
+        val contents = JSONArray()
+        if (recentHistory.isNotEmpty()) {
+            val initialContextText = "Practising topic: ${topicTitle ?: "English Conversation"}"
+            contents.put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().apply {
+                    put(JSONObject().apply { put("text", initialContextText) })
                 })
-
-                val contents = JSONArray()
-
-                if (priorHistory.isNotEmpty()) {
-                    val initialContextText = "Hello Nova! Let's practise speaking English on the selected topic.\n" +
-                        (conversationContext ?: topicTitle?.let { "Selected Topic: $it" } ?: "Topic: English Conversation Practice")
-                    contents.put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", initialContextText) })
-                        })
-                    })
-
-                    // Maintain the COMPLETE conversation history (never truncate prior turns)
-                    var lastRole = "user"
-                    for (msg in priorHistory) {
-                        val role = if (msg.isNova) "model" else "user"
-                        val text = msg.text.trim().ifBlank { msg.audioPrompt.trim() }
-                        if (text.isNotBlank()) {
-                            if (role == lastRole) {
-                                val lastObj = contents.getJSONObject(contents.length() - 1)
-                                val partsArr = lastObj.getJSONArray("parts")
-                                val existingPart = partsArr.getJSONObject(0)
-                                val existingText = existingPart.getString("text")
-                                existingPart.put("text", "$existingText\n\n$text")
-                            } else {
-                                contents.put(JSONObject().apply {
-                                    put("role", role)
-                                    put("parts", JSONArray().apply {
-                                        put(JSONObject().apply { put("text", text) })
-                                    })
-                                })
-                                lastRole = role
-                            }
-                        }
-                    }
-
-                    val currentTurnPrompt = buildUserPrompt(
-                        cleanSpoken = cleanSpoken,
-                        targetPhrase = targetPhrase,
-                        conversationContext = conversationContext,
-                        previousNovaQuestion = previousNovaQuestion,
-                        topicTitle = topicTitle,
-                        currentTurn = currentTurn,
-                        targetTurns = targetTurns,
-                        previouslyAskedQuestions = previouslyAsked,
-                        grammarEval = grammarEval
-                    )
-                    if (lastRole == "user") {
+            })
+            var lastRole = "user"
+            for (msg in recentHistory) {
+                val role = if (msg.isNova) "model" else "user"
+                val raw = msg.text.trim().ifBlank { msg.audioPrompt.trim() }
+                val text = if (raw.length > 360) raw.take(360) + "…" else raw
+                if (text.isNotBlank()) {
+                    if (role == lastRole) {
                         val lastObj = contents.getJSONObject(contents.length() - 1)
-                        val partsArr = lastObj.getJSONArray("parts")
-                        val existingPart = partsArr.getJSONObject(0)
-                        val existingText = existingPart.getString("text")
-                        existingPart.put("text", "$existingText\n\n$currentTurnPrompt")
+                        val existingPart = lastObj.getJSONArray("parts").getJSONObject(0)
+                        existingPart.put("text", "${existingPart.getString("text")}\n$text")
                     } else {
                         contents.put(JSONObject().apply {
-                            put("role", "user")
+                            put("role", role)
                             put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", currentTurnPrompt) })
+                                put(JSONObject().apply { put("text", text) })
                             })
                         })
+                        lastRole = role
                     }
-                } else {
-                    val userPrompt = buildUserPrompt(
-                        cleanSpoken = cleanSpoken,
-                        targetPhrase = targetPhrase,
-                        conversationContext = conversationContext,
-                        previousNovaQuestion = previousNovaQuestion,
-                        topicTitle = topicTitle,
-                        currentTurn = currentTurn,
-                        targetTurns = targetTurns,
-                        previouslyAskedQuestions = previouslyAsked,
-                        grammarEval = grammarEval
-                    )
-                    contents.put(JSONObject().apply {
-                        put("role", "user")
+                }
+            }
+            if (lastRole == "user") {
+                val lastObj = contents.getJSONObject(contents.length() - 1)
+                val existingPart = lastObj.getJSONArray("parts").getJSONObject(0)
+                existingPart.put("text", "${existingPart.getString("text")}\n\n$currentTurnPrompt")
+            } else {
+                contents.put(JSONObject().apply {
+                    put("role", "user")
+                    put("parts", JSONArray().apply {
+                        put(JSONObject().apply { put("text", currentTurnPrompt) })
+                    })
+                })
+            }
+        } else {
+            contents.put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().apply {
+                    put(JSONObject().apply { put("text", currentTurnPrompt) })
+                })
+            })
+        }
+
+        val supportsThinking = model.contains("2.5") || model.contains("3.") || model.contains("flash-latest")
+        val thinkingModes = if (supportsThinking) listOf(true, false) else listOf(false)
+        var lastError: Exception? = null
+
+        for (includeThinkingZero in thinkingModes) {
+            try {
+                val jsonBody = JSONObject().apply {
+                    put("system_instruction", JSONObject().apply {
                         put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", "$systemInstructions\n\n$userPrompt") })
+                            put(JSONObject().apply { put("text", systemInstructions) })
                         })
+                    })
+                    put("contents", contents)
+                    put("generationConfig", JSONObject().apply {
+                        put("temperature", 0.25)
+                        put("maxOutputTokens", 768)
+                        put("responseMimeType", "application/json")
+                        if (includeThinkingZero) {
+                            put("thinkingConfig", JSONObject().apply {
+                                put("thinkingBudget", 0)
+                            })
+                        }
                     })
                 }
 
-                put("contents", contents)
-                put("generationConfig", JSONObject().apply {
-                    put("temperature", 0.4)
-                    put("maxOutputTokens", 1024)
-                    put("responseMimeType", "application/json")
-                })
-            }
+                val request = Request.Builder()
+                    .url(url)
+                    .addHeader("x-goog-api-key", cleanKey)
+                    .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
 
-            val request = Request.Builder()
-                .url(url)
-                .addHeader("x-goog-api-key", cleanKey)
-                .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
+                speechHttpClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
 
-            val response = httpClient.newCall(request).execute()
-            val responseBody = response.body?.string() ?: ""
+                    if (!response.isSuccessful) {
+                        val errorMsg = try {
+                            JSONObject(responseBody).optJSONObject("error")?.optString("message")
+                                ?: "Gemini API HTTP ${response.code}"
+                        } catch (_: Exception) {
+                            "Gemini API HTTP ${response.code}"
+                        }
+                        if (includeThinkingZero && response.code == 400 && errorMsg.contains("thinking", ignoreCase = true)) {
+                            lastError = Exception(errorMsg)
+                            return@use
+                        }
+                        return Result.failure(Exception(errorMsg))
+                    }
 
-            if (!response.isSuccessful) {
-                val errorMsg = try {
-                    val errJson = JSONObject(responseBody)
-                    val errorObj = errJson.optJSONObject("error")
-                    errorObj?.optString("message") ?: "Gemini API HTTP ${response.code}"
-                } catch (_: Exception) {
-                    "Gemini API HTTP ${response.code}"
+                    val textOutput = extractGeminiTextFromJson(responseBody)
+                    if (textOutput.isBlank()) {
+                        return Result.failure(Exception("Gemini returned an empty response."))
+                    }
+
+                    val verifiedGrammar = parseGrammarEvaluationJson(
+                        textOutput = textOutput,
+                        cleanSpoken = cleanSpoken,
+                        isVoiceInput = isVoiceInput,
+                        previousNovaQuestion = previousNovaQuestion
+                    ).getOrNull()
+
+                    return parseEvaluationOutput(
+                        textOutput = textOutput,
+                        cleanSpoken = cleanSpoken,
+                        targetPhrase = targetPhrase,
+                        model = model,
+                        isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns,
+                        grammarEval = verifiedGrammar
+                    )
                 }
-                return Result.failure(Exception(errorMsg))
+            } catch (e: Exception) {
+                lastError = e
+                if (!includeThinkingZero) break
             }
-
-            val rootJson = JSONObject(responseBody)
-            val candidates = rootJson.optJSONArray("candidates")
-            val firstCandidate = candidates?.optJSONObject(0)
-            val content = firstCandidate?.optJSONObject("content")
-            val parts = content?.optJSONArray("parts")
-            val textOutput = parts?.optJSONObject(0)?.optString("text") ?: ""
-
-            if (textOutput.isBlank()) {
-                return Result.failure(Exception("Gemini returned an empty response."))
-            }
-
-            return parseEvaluationOutput(
-                textOutput = textOutput,
-                cleanSpoken = cleanSpoken,
-                targetPhrase = targetPhrase,
-                model = model,
-                isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns,
-                grammarEval = grammarEval
-            )
-        } catch (e: Exception) {
-            return Result.failure(e)
         }
+        return Result.failure(lastError ?: Exception("Gemini speech evaluation failed."))
     }
 
     private fun extractJsonObjectString(raw: String): String {

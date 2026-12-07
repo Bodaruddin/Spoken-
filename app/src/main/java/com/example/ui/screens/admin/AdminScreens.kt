@@ -1134,19 +1134,19 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
         // Prominent "+ Add New Challenge / Game" banner card
         item {
             Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = CyberCardBg, contentColor = Color.White),
-                    border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            if (selectedCategory == GameCategoryFilter.WORD_MATCH) {
-                                showCreateVocabChallengeDialog = true
-                            } else {
-                                showCreateDialog = true
-                            }
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = CyberCardBg, contentColor = Color.White),
+                border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (selectedCategory == GameCategoryFilter.WORD_MATCH) {
+                            showCreateVocabChallengeDialog = true
+                        } else {
+                            showCreateDialog = true
                         }
-                ) {
+                    }
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

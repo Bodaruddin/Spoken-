@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.data.model.*
+import com.example.util.AdventureMissionHelper
 import com.example.util.SecurityUtils
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1854,25 +1855,27 @@ class AppPreferences(context: Context) {
                                 val type = try { AdventureMissionType.valueOf(typeName) } catch (_: Exception) { AdventureMissionType.QUIZ }
 
                                 missions.add(
-                                    AdventureMission(
-                                        id = mObj.optString("id", ""),
-                                        levelId = mObj.optString("levelId", ""),
-                                        worldId = mObj.optString("worldId", ""),
-                                        title = mObj.optString("title", ""),
-                                        description = mObj.optString("description", ""),
-                                        type = type,
-                                        targetSentence = mObj.optString("targetSentence", ""),
-                                        options = opts,
-                                        correctAnswer = mObj.optString("correctAnswer", ""),
-                                        clue = mObj.optString("clue", ""),
-                                        xp = mObj.optInt("xp", 20),
-                                        coins = mObj.optInt("coins", 10),
-                                        scrambledWords = scr,
-                                        audioPrompt = mObj.optString("audioPrompt", ""),
-                                        explanation = mObj.optString("explanation", ""),
-                                        missionTypeId = mObj.optString("missionTypeId", type.name).ifBlank { type.name },
-                                        customTypeName = mObj.optString("customTypeName", ""),
-                                        customTypeEmoji = mObj.optString("customTypeEmoji", "")
+                                    AdventureMissionHelper.normalizeMission(
+                                        AdventureMission(
+                                            id = mObj.optString("id", ""),
+                                            levelId = mObj.optString("levelId", ""),
+                                            worldId = mObj.optString("worldId", ""),
+                                            title = mObj.optString("title", ""),
+                                            description = mObj.optString("description", ""),
+                                            type = type,
+                                            targetSentence = mObj.optString("targetSentence", ""),
+                                            options = opts,
+                                            correctAnswer = mObj.optString("correctAnswer", ""),
+                                            clue = mObj.optString("clue", ""),
+                                            xp = mObj.optInt("xp", 20),
+                                            coins = mObj.optInt("coins", 10),
+                                            scrambledWords = scr,
+                                            audioPrompt = mObj.optString("audioPrompt", ""),
+                                            explanation = mObj.optString("explanation", ""),
+                                            missionTypeId = mObj.optString("missionTypeId", type.name).ifBlank { type.name },
+                                            customTypeName = mObj.optString("customTypeName", ""),
+                                            customTypeEmoji = mObj.optString("customTypeEmoji", "")
+                                        )
                                     )
                                 )
                             }

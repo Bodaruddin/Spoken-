@@ -55,6 +55,7 @@ import com.example.data.repository.AdventureDataDefaults
 import com.example.ui.MainViewModel
 import com.example.ui.SpeakingSubTab
 import com.example.ui.theme.*
+import com.example.util.AdventureMissionHelper
 
 @Composable
 fun EnglishAdventureScreen(
@@ -108,18 +109,26 @@ fun EnglishAdventureScreen(
             .fillMaxSize()
             .testTag("english_adventure_screen")
     ) {
-        // If an active quest is running, show the Interactive Mission Player
-        val resolvedWorld = selectedWorld ?: currentWorld
-        if (activeMission != null && activeLevel != null) {
+        // If an active quest is running, show the Interactive Mission Player with live-resolved state
+        val resolvedWorld = worlds.firstOrNull { it.id == selectedWorld?.id }
+            ?: selectedWorld
+            ?: currentWorld
+        val resolvedLevel = activeLevel?.let { lvl ->
+            resolvedWorld.levels.firstOrNull { it.id == lvl.id } ?: lvl
+        }
+        val resolvedMission = activeMission?.let { m ->
+            resolvedLevel?.missions?.firstOrNull { it.id == m.id } ?: m
+        }
+        if (resolvedMission != null && resolvedLevel != null) {
             AdventureMissionPlayer(
                 world = resolvedWorld,
-                level = activeLevel!!,
-                mission = activeMission!!,
+                level = resolvedLevel,
+                mission = resolvedMission,
                 viewModel = viewModel,
                 onClose = { viewModel.exitAdventureMission() },
                 onNextMission = {
-                    val missions = activeLevel!!.missions
-                    val currentIndex = missions.indexOfFirst { it.id == activeMission!!.id }
+                    val missions = resolvedLevel.missions
+                    val currentIndex = missions.indexOfFirst { it.id == resolvedMission.id }
                     val nextM = if (currentIndex >= 0) missions.getOrNull(currentIndex + 1) else null
                     if (nextM != null) {
                         viewModel.startAdventureMission(nextM)
@@ -1715,19 +1724,37 @@ private fun AdventureMissionPlayer(
         }
     }
 
-    var selectedQuizOption by remember(mission.id) { mutableStateOf<String?>(null) }
-    var quizSubmitted by remember(mission.id) { mutableStateOf(false) }
-    var quizFeedback by remember(mission.id) { mutableStateOf<String?>(null) }
+    val missionStateKey = remember(
+        mission.id,
+        mission.type,
+        mission.options,
+        mission.correctAnswer,
+        mission.targetSentence,
+        mission.scrambledWords
+    ) {
+        "${mission.id}_${mission.type.name}_${mission.options.hashCode()}_${mission.correctAnswer}_${mission.targetSentence}_${mission.scrambledWords.hashCode()}"
+    }
 
-    // Word puzzle & sentence builder states with dynamic fallback and unique chips
-    val initialChips = remember(mission.id) {
-        val rawPieces = if (mission.scrambledWords.isNotEmpty()) {
-            mission.scrambledWords
-        } else if (mission.type == AdventureMissionType.WORD_PUZZLE) {
-            mission.correctAnswer.map { it.toString() }
-        } else {
-            mission.correctAnswer.split(" ").filter { it.isNotBlank() }
-        }
+    val cleanQuizOptions = remember(missionStateKey) {
+        AdventureMissionHelper.sanitizeOptions(mission.options, mission.correctAnswer)
+    }
+    val effectivePrompt = remember(mission.id, mission.description, mission.targetSentence, mission.title) {
+        AdventureMissionHelper.effectivePrompt(mission)
+    }
+    val effectiveAudioPrompt = remember(mission.id, mission.audioPrompt, mission.targetSentence, mission.correctAnswer, mission.description) {
+        AdventureMissionHelper.effectiveAudioPrompt(mission)
+    }
+    val effectiveSpeakingTarget = remember(mission.id, mission.targetSentence, mission.correctAnswer, mission.description) {
+        AdventureMissionHelper.effectiveSpeakingTarget(mission)
+    }
+
+    var selectedQuizOption by remember(missionStateKey) { mutableStateOf<String?>(null) }
+    var quizSubmitted by remember(missionStateKey) { mutableStateOf(false) }
+    var quizFeedback by remember(missionStateKey) { mutableStateOf<String?>(null) }
+
+    // Word puzzle & sentence builder states with clean chip generation and unique IDs
+    val initialChips = remember(missionStateKey) {
+        val rawPieces = AdventureMissionHelper.buildPuzzlePieces(mission)
         val indexed = rawPieces.mapIndexed { index, text -> AdventurePuzzleChip(id = index, text = text) }
         var shuffled = indexed.shuffled()
         if (shuffled.size > 1 && shuffled.map { it.text } == rawPieces) {
@@ -1735,20 +1762,19 @@ private fun AdventureMissionPlayer(
         }
         shuffled
     }
-    var selectedChips by remember(mission.id) { mutableStateOf<List<AdventurePuzzleChip>>(emptyList()) }
-    var availableChips by remember(mission.id) { mutableStateOf(initialChips) }
-    var puzzleFeedback by remember(mission.id) { mutableStateOf<String?>(null) }
+    var selectedChips by remember(missionStateKey) { mutableStateOf<List<AdventurePuzzleChip>>(emptyList()) }
+    var availableChips by remember(missionStateKey) { mutableStateOf(initialChips) }
+    var puzzleFeedback by remember(missionStateKey) { mutableStateOf<String?>(null) }
 
-    var missionCompletedSuccess by remember(mission.id) { mutableStateOf(false) }
-    var earnedStars by remember(mission.id) { mutableIntStateOf(0) }
+    var missionCompletedSuccess by remember(missionStateKey) { mutableStateOf(false) }
+    var earnedStars by remember(missionStateKey) { mutableIntStateOf(0) }
     val isLastMissionInLevel = remember(level.missions, mission.id) {
         level.missions.lastOrNull()?.id == mission.id
     }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(14.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 124.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -1768,6 +1794,7 @@ private fun AdventureMissionPlayer(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -1777,12 +1804,16 @@ private fun AdventureMissionPlayer(
                                 "Level ${level.levelNumber} • $resolvedTypeName",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 mission.title,
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -1790,8 +1821,9 @@ private fun AdventureMissionPlayer(
                     IconButton(
                         onClick = onClose,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(36.dp)
                             .background(Color(0xFF212850), CircleShape)
+                            .testTag("adventure_mission_close_btn")
                     ) {
                         Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(16.dp))
                     }
@@ -1827,7 +1859,7 @@ private fun AdventureMissionPlayer(
                     }
 
                     Text(
-                        text = mission.description,
+                        text = effectivePrompt,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
                         color = Color.White,
@@ -1856,7 +1888,7 @@ private fun AdventureMissionPlayer(
         // INTERACTIVE ENGINE PER TYPE
         when (mission.type) {
             // -------------------------------------------------------------
-            // TYPE 1: QUIZ
+            // TYPE 1: QUIZ (also powers custom quiz types like Synonyms, Antonyms, Opposite Words)
             // -------------------------------------------------------------
             AdventureMissionType.QUIZ -> {
                 item {
@@ -1864,106 +1896,183 @@ private fun AdventureMissionPlayer(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        mission.options.forEach { option ->
-                            val isSelected = selectedQuizOption == option
-                            val isCorrect = option == mission.correctAnswer
-
-                            val containerColor = when {
-                                quizSubmitted && isCorrect -> Color(0xFF166534)
-                                quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
-                                isSelected -> Color(0xFF7C3AED)
-                                else -> Color(0xFF13173D)
-                            }
-
+                        if (cleanQuizOptions.isEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = containerColor,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected || (quizSubmitted && isCorrect)) Color.White else Color(0xFF2C3565)
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !quizSubmitted) {
-                                        selectedQuizOption = option
-                                    }
+                                color = Color(0xFF1E2652),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = option,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (quizSubmitted && isCorrect) {
-                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = Color(0xFF4ADE80))
-                                    } else if (quizSubmitted && isSelected && !isCorrect) {
-                                        Icon(Icons.Filled.Cancel, contentDescription = null, tint = Color(0xFFF87171))
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(8.dp))
-
-                        if (!quizSubmitted) {
-                            Button(
-                                onClick = {
-                                    quizSubmitted = true
-                                    val isRight = selectedQuizOption == mission.correctAnswer
-                                    if (isRight) {
-                                        val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
-                                        earnedStars = result.first
-                                        quizFeedback = null
-                                        missionCompletedSuccess = true
-                                    } else {
-                                        quizFeedback = "Incorrect! Give it another try."
-                                    }
-                                },
-                                enabled = selectedQuizOption != null,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED))
-                            ) {
-                                Text("Submit Answer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(
+                                    text = "No answer options have been added for this mission yet. Please ask your teacher to edit this question.",
+                                    color = Color(0xFFFDE68A),
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(16.dp)
+                                )
                             }
                         } else {
-                            if (mission.explanation.isNotBlank()) {
+                            cleanQuizOptions.forEachIndexed { idx, option ->
+                                val letter = ('A' + idx).toString()
+                                val isSelected = selectedQuizOption == option
+                                val isCorrect = AdventureMissionHelper.isOptionCorrect(
+                                    selectedOption = option,
+                                    rawCorrectAnswer = mission.correctAnswer,
+                                    cleanOptions = cleanQuizOptions
+                                )
+
+                                val containerColor = when {
+                                    quizSubmitted && isCorrect -> Color(0xFF166534)
+                                    quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
+                                    isSelected -> Color(0xFF7C3AED)
+                                    else -> Color(0xFF13173D)
+                                }
+
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF141A40),
-                                    modifier = Modifier.fillMaxWidth()
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = containerColor,
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        when {
+                                            quizSubmitted && isCorrect -> Color(0xFF4ADE80)
+                                            quizSubmitted && isSelected && !isCorrect -> Color(0xFFF87171)
+                                            isSelected -> Color.White
+                                            else -> Color(0xFF2C3565)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .clickable(enabled = !quizSubmitted) {
+                                            selectedQuizOption = option
+                                        }
+                                        .testTag("adventure_quiz_option_$idx")
                                 ) {
-                                    Text(
-                                        text = "📖 Explanation: ${mission.explanation}",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = when {
+                                                quizSubmitted && isCorrect -> Color(0xFF22C55E)
+                                                quizSubmitted && isSelected && !isCorrect -> Color(0xFFEF4444)
+                                                isSelected -> Color.White.copy(alpha = 0.25f)
+                                                else -> Color(0xFF222A5A)
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = letter,
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = option,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 14.5.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (quizSubmitted && isCorrect) {
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF4ADE80))
+                                        } else if (quizSubmitted && isSelected && !isCorrect) {
+                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFF87171))
+                                        }
+                                    }
                                 }
                             }
 
-                            if (!missionCompletedSuccess) {
-                                Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(6.dp))
+
+                            if (!quizSubmitted) {
                                 Button(
                                     onClick = {
-                                        quizSubmitted = false
-                                        selectedQuizOption = null
-                                        quizFeedback = null
+                                        quizSubmitted = true
+                                        val isRight = AdventureMissionHelper.isOptionCorrect(
+                                            selectedOption = selectedQuizOption,
+                                            rawCorrectAnswer = mission.correctAnswer,
+                                            cleanOptions = cleanQuizOptions
+                                        )
+                                        if (isRight) {
+                                            val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
+                                            earnedStars = result.first
+                                            quizFeedback = null
+                                            missionCompletedSuccess = true
+                                        } else {
+                                            quizFeedback = "Not quite right! Review the highlighted correct answer and try again."
+                                        }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(14.dp)
+                                    enabled = selectedQuizOption != null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("adventure_quiz_submit_btn"),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED))
                                 ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Try Again 🔄", fontWeight = FontWeight.Bold)
+                                    Text("Submit Answer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            } else {
+                                quizFeedback?.let { errMsg ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF3B1515),
+                                        border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "❌ $errMsg",
+                                            color = Color(0xFFFECACA),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
+
+                                if (mission.explanation.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF141A40),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = "📖 Explanation: ${mission.explanation}",
+                                            color = Color(0xFFCBD5E1),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(12.dp)
+                                        )
+                                    }
+                                }
+
+                                if (!missionCompletedSuccess) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Button(
+                                        onClick = {
+                                            quizSubmitted = false
+                                            selectedQuizOption = null
+                                            quizFeedback = null
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("adventure_quiz_retry_btn"),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Try Again 🔄", fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -1977,162 +2086,194 @@ private fun AdventureMissionPlayer(
             AdventureMissionType.WORD_PUZZLE,
             AdventureMissionType.SENTENCE_BUILDER -> {
                 item {
+                    val isWordPuzzle = mission.type == AdventureMissionType.WORD_PUZZLE
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Word Target Tray
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF0B0E2A),
-                            border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                        if (initialChips.isEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFF1E2652),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    "Tap chips below to assemble in order:",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8)
+                                    text = "No puzzle pieces configured yet. Please edit this mission and add a target ${if (isWordPuzzle) "word" else "sentence"}.",
+                                    color = Color(0xFFFDE68A),
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(16.dp)
                                 )
-
-                                if (selectedChips.isEmpty()) {
+                            }
+                        } else {
+                            // Word / Sentence Target Tray
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFF0B0E2A),
+                                border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Text(
-                                        "--- [ Tap items below to place here ] ---",
-                                        color = Color(0xFF64748B),
-                                        fontSize = 13.sp,
-                                        modifier = Modifier.padding(vertical = 12.dp)
+                                        if (isWordPuzzle) "Tap letter tiles below to spell the word:"
+                                        else "Tap word chips below to build the sentence:",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFF94A3B8)
                                     )
-                                } else {
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        selectedChips.forEachIndexed { idx, chip ->
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = Color(0xFF7C3AED),
-                                                modifier = Modifier
-                                                    .padding(4.dp)
-                                                    .clickable {
-                                                        // Return to available chips
-                                                        selectedChips = selectedChips.filterIndexed { i, _ -> i != idx }
-                                                        availableChips = availableChips + chip
-                                                    }
-                                            ) {
-                                                Text(
-                                                    text = chip.text,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                )
+
+                                    if (selectedChips.isEmpty()) {
+                                        Text(
+                                            "--- [ Tap items below to place here ] ---",
+                                            color = Color(0xFF64748B),
+                                            fontSize = 13.sp,
+                                            modifier = Modifier.padding(vertical = 12.dp)
+                                        )
+                                    } else {
+                                        FlowRow(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            selectedChips.forEachIndexed { idx, chip ->
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = Color(0xFF7C3AED),
+                                                    modifier = Modifier
+                                                        .padding(4.dp)
+                                                        .clickable(enabled = !missionCompletedSuccess) {
+                                                            selectedChips = selectedChips.filterIndexed { i, _ -> i != idx }
+                                                            availableChips = availableChips + chip
+                                                            puzzleFeedback = null
+                                                        }
+                                                ) {
+                                                    Text(
+                                                        text = chip.text,
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 14.sp,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        // Available Word Chips
-                        Text("Available Word Pieces:", fontSize = 12.sp, color = Color(0xFFCBD5E1), fontWeight = FontWeight.Bold)
+                            // Available Pieces
+                            Text(
+                                text = if (isWordPuzzle) "Available Letters:" else "Available Word Pieces:",
+                                fontSize = 12.sp,
+                                color = Color(0xFFCBD5E1),
+                                fontWeight = FontWeight.Bold
+                            )
 
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            availableChips.forEachIndexed { idx, chip ->
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF1E2652),
-                                    border = BorderStroke(1.dp, Color(0xFF3B487A)),
-                                    modifier = Modifier
-                                        .padding(4.dp)
-                                        .clickable {
-                                            selectedChips = selectedChips + chip
-                                            availableChips = availableChips.filterIndexed { i, _ -> i != idx }
-                                        }
-                                ) {
-                                    Text(
-                                        text = chip.text,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                availableChips.forEachIndexed { idx, chip ->
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF1E2652),
+                                        border = BorderStroke(1.dp, Color(0xFF3B487A)),
+                                        modifier = Modifier
+                                            .padding(4.dp)
+                                            .clickable(enabled = !missionCompletedSuccess) {
+                                                selectedChips = selectedChips + chip
+                                                availableChips = availableChips.filterIndexed { i, _ -> i != idx }
+                                                puzzleFeedback = null
+                                            }
+                                    ) {
+                                        Text(
+                                            text = chip.text,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        // Actions: Reset & Verify
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    selectedChips = emptyList()
-                                    availableChips = initialChips
-                                    puzzleFeedback = null
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
+                            // Actions: Reset & Verify
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Reset")
-                            }
-
-                            Button(
-                                onClick = {
-                                    val constructed = if (mission.type == AdventureMissionType.WORD_PUZZLE) {
-                                        selectedChips.joinToString("") { it.text }
-                                    } else {
-                                        selectedChips.joinToString(" ") { it.text }
-                                    }
-
-                                    val isMatch = constructed.trim().equals(mission.correctAnswer.trim(), ignoreCase = true)
-                                    if (isMatch) {
-                                        val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
-                                        earnedStars = result.first
+                                OutlinedButton(
+                                    onClick = {
+                                        selectedChips = emptyList()
+                                        availableChips = initialChips
                                         puzzleFeedback = null
-                                        missionCompletedSuccess = true
-                                    } else {
-                                        puzzleFeedback = "Not quite! You formed: \"$constructed\". Rearrange or tap reset to try again!"
-                                    }
-                                },
-                                enabled = selectedChips.isNotEmpty() && !missionCompletedSuccess,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                                modifier = Modifier.weight(1.5f)
-                            ) {
-                                Text("Verify & Claim", fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        // Puzzle Feedback Warning Card
-                        puzzleFeedback?.let { feedback ->
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF3B1515),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    },
+                                    enabled = !missionCompletedSuccess,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("adventure_puzzle_reset_btn")
                                 ) {
-                                    Text("💡", fontSize = 16.sp)
-                                    Text(
-                                        text = feedback,
-                                        color = Color(0xFFFECACA),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Text("Reset")
+                                }
+
+                                Button(
+                                    onClick = {
+                                        val constructed = if (isWordPuzzle) {
+                                            selectedChips.joinToString("") { it.text }
+                                        } else {
+                                            selectedChips.joinToString(" ") { it.text }
+                                        }
+
+                                        val isMatch = AdventureMissionHelper.isPuzzleAnswerCorrect(constructed, mission)
+                                        if (isMatch) {
+                                            val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
+                                            earnedStars = result.first
+                                            puzzleFeedback = null
+                                            missionCompletedSuccess = true
+                                        } else {
+                                            puzzleFeedback = "Not quite! You formed: \"$constructed\". Rearrange or tap Reset to try again!"
+                                        }
+                                    },
+                                    enabled = selectedChips.isNotEmpty() && !missionCompletedSuccess,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                    modifier = Modifier
+                                        .weight(1.5f)
+                                        .height(48.dp)
+                                        .testTag("adventure_puzzle_verify_btn")
+                                ) {
+                                    Text("Verify & Claim", fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            // Puzzle Feedback Warning Card
+                            puzzleFeedback?.let { feedback ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF3B1515),
+                                    border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("💡", fontSize = 16.sp)
+                                        Text(
+                                            text = feedback,
+                                            color = Color(0xFFFECACA),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -2147,7 +2288,7 @@ private fun AdventureMissionPlayer(
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         // Native Audio Speaker Trigger
@@ -2164,104 +2305,188 @@ private fun AdventureMissionPlayer(
                             ) {
                                 Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(36.dp))
                                 Text("Listen to Native Speaker Audio", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 15.sp)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.speakAudio(effectiveAudioPrompt, slow = false) },
+                                        enabled = effectiveAudioPrompt.isNotBlank(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("adventure_listening_play_btn")
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Play Audio", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.speakAudio(effectiveAudioPrompt, slow = true) },
+                                        enabled = effectiveAudioPrompt.isNotBlank(),
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                        modifier = Modifier
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .testTag("adventure_listening_slow_btn")
+                                    ) {
+                                        Text("🐢 Slow", color = Color(0xFF7DD3FC), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (cleanQuizOptions.isEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFF1E2652),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "No answer options have been added for this listening challenge yet.",
+                                    color = Color(0xFFFDE68A),
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(16.dp)
+                                )
+                            }
+                        } else {
+                            // Answer Options
+                            cleanQuizOptions.forEachIndexed { idx, option ->
+                                val letter = ('A' + idx).toString()
+                                val isSelected = selectedQuizOption == option
+                                val isCorrect = AdventureMissionHelper.isOptionCorrect(
+                                    selectedOption = option,
+                                    rawCorrectAnswer = mission.correctAnswer,
+                                    cleanOptions = cleanQuizOptions
+                                )
+
+                                val bg = when {
+                                    quizSubmitted && isCorrect -> Color(0xFF166534)
+                                    quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
+                                    isSelected -> Color(0xFF0284C7)
+                                    else -> Color(0xFF13173D)
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = bg,
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        when {
+                                            quizSubmitted && isCorrect -> Color(0xFF4ADE80)
+                                            quizSubmitted && isSelected && !isCorrect -> Color(0xFFF87171)
+                                            isSelected -> Color.White
+                                            else -> Color(0xFF2A3462)
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .clickable(enabled = !quizSubmitted) {
+                                            selectedQuizOption = option
+                                        }
+                                        .testTag("adventure_listening_option_$idx")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = when {
+                                                quizSubmitted && isCorrect -> Color(0xFF22C55E)
+                                                quizSubmitted && isSelected && !isCorrect -> Color(0xFFEF4444)
+                                                isSelected -> Color.White.copy(alpha = 0.25f)
+                                                else -> Color(0xFF222A5A)
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    text = letter,
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.sp
+                                                )
+                                            }
+                                        }
+                                        Text(option, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        if (quizSubmitted && isCorrect) {
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF4ADE80))
+                                        } else if (quizSubmitted && isSelected && !isCorrect) {
+                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFF87171))
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!quizSubmitted) {
                                 Button(
-                                    onClick = { viewModel.speakAudio(mission.audioPrompt) },
+                                    onClick = {
+                                        quizSubmitted = true
+                                        val isRight = AdventureMissionHelper.isOptionCorrect(
+                                            selectedOption = selectedQuizOption,
+                                            rawCorrectAnswer = mission.correctAnswer,
+                                            cleanOptions = cleanQuizOptions
+                                        )
+                                        if (isRight) {
+                                            val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
+                                            earnedStars = result.first
+                                            quizFeedback = null
+                                            missionCompletedSuccess = true
+                                        } else {
+                                            quizFeedback = "Incorrect option! Listen carefully to the audio and try again."
+                                        }
+                                    },
+                                    enabled = selectedQuizOption != null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(50.dp)
+                                        .testTag("adventure_listening_confirm_btn"),
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
                                 ) {
-                                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Play Audio Stream")
+                                    Text("Confirm Answer", fontWeight = FontWeight.Bold)
                                 }
-                            }
-                        }
-
-                        // Answer Options
-                        mission.options.forEach { option ->
-                            val isSelected = selectedQuizOption == option
-                            val isCorrect = option == mission.correctAnswer
-
-                            val bg = when {
-                                quizSubmitted && isCorrect -> Color(0xFF166534)
-                                quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
-                                isSelected -> Color(0xFF0284C7)
-                                else -> Color(0xFF13173D)
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = bg,
-                                border = BorderStroke(1.dp, if (isSelected) Color.White else Color(0xFF2A3462)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !quizSubmitted) {
-                                        selectedQuizOption = option
+                            } else {
+                                if (!missionCompletedSuccess) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFF3B1515),
+                                        border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = quizFeedback ?: "Try listening again!",
+                                            color = Color(0xFFFECACA),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(12.dp),
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(option, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    if (quizSubmitted && isCorrect) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = Color(0xFF4ADE80))
-                                    }
-                                }
-                            }
-                        }
 
-                        if (!quizSubmitted) {
-                            Button(
-                                onClick = {
-                                    quizSubmitted = true
-                                    val isRight = selectedQuizOption == mission.correctAnswer
-                                    if (isRight) {
-                                        val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, 100)
-                                        earnedStars = result.first
-                                        quizFeedback = null
-                                        missionCompletedSuccess = true
-                                    } else {
-                                        quizFeedback = "Incorrect option! Listen carefully to the audio and try again."
+                                    Spacer(Modifier.height(4.dp))
+                                    Button(
+                                        onClick = {
+                                            quizSubmitted = false
+                                            selectedQuizOption = null
+                                            quizFeedback = null
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                            .testTag("adventure_listening_retry_btn"),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Listen & Try Again 🔄", fontWeight = FontWeight.Bold)
                                     }
-                                },
-                                enabled = selectedQuizOption != null,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
-                            ) {
-                                Text("Confirm Answer", fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            if (!missionCompletedSuccess) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF3B1515),
-                                    border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = quizFeedback ?: "Try listening again!",
-                                        color = Color(0xFFFECACA),
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(12.dp),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-
-                                Spacer(Modifier.height(6.dp))
-                                Button(
-                                    onClick = {
-                                        quizSubmitted = false
-                                        selectedQuizOption = null
-                                        quizFeedback = null
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                                    shape = RoundedCornerShape(14.dp)
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Listen & Try Again 🔄", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -2293,7 +2518,7 @@ private fun AdventureMissionPlayer(
                             ) {
                                 Text("Speak This Sentence Loud & Clear:", fontSize = 12.sp, color = Color(0xFF94A3B8))
                                 Text(
-                                    text = "\"${mission.targetSentence}\"",
+                                    text = "\"$effectiveSpeakingTarget\"",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -2303,8 +2528,10 @@ private fun AdventureMissionPlayer(
                                 Spacer(Modifier.height(4.dp))
 
                                 OutlinedButton(
-                                    onClick = { viewModel.speakAudio(mission.audioPrompt) },
-                                    shape = RoundedCornerShape(12.dp)
+                                    onClick = { viewModel.speakAudio(effectiveAudioPrompt) },
+                                    enabled = effectiveAudioPrompt.isNotBlank(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
                                 ) {
                                     Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
@@ -2339,6 +2566,7 @@ private fun AdventureMissionPlayer(
                                         }
                                     }
                                 }
+                                .testTag("adventure_speaking_mic_btn")
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -2362,15 +2590,17 @@ private fun AdventureMissionPlayer(
                             shape = RoundedCornerShape(16.dp),
                             color = Color(0xFF1A1F45),
                             border = BorderStroke(1.dp, Color(0xFF3B487A)),
-                            modifier = Modifier.clickable {
-                                viewModel.simulateVoiceInput(mission.targetSentence)
-                            }
+                            modifier = Modifier
+                                .clickable(enabled = effectiveSpeakingTarget.isNotBlank()) {
+                                    viewModel.simulateVoiceInput(effectiveSpeakingTarget)
+                                }
+                                .testTag("adventure_speaking_sample_btn")
                         ) {
                             Text(
                                 "🔊 Test with Sample Voice",
                                 color = Color.White,
                                 fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
 
