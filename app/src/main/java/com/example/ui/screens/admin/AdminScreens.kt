@@ -978,7 +978,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
                         Switch(
                             checked = s.isActive,
-                            onCheckedChange = { viewModel.repository.toggleStudentActive(s.id) }
+                            onCheckedChange = { viewModel.toggleStudentActive(s.id) }
                         )
                     }
 
@@ -1069,7 +1069,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
             confirmButton = {
                 Button(onClick = {
                     if (newStudentName.isNotBlank() && newStudentEmail.isNotBlank()) {
-                        viewModel.repository.addStudent(newStudentName, newStudentEmail, newStudentClass, newStudentLevel)
+                        viewModel.addStudent(newStudentName, newStudentEmail, newStudentClass, newStudentLevel)
                         statusMsg = "Created student account for $newStudentName in $newStudentClass!"
                         showAddDialog = false
                     }

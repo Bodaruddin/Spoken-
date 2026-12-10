@@ -13,6 +13,7 @@ import com.example.service.PhoneticsAiEngine
 import com.example.service.PhoneticSearchResult
 import com.example.service.GeminiSpeechEvaluator
 import com.example.service.HumanConversationEngine
+import com.example.util.DeletedEntityKeys
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -144,8 +145,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun flushPendingDeletedTombstones() {
+        if (!supabaseService.isConfigured()) return
+        val pending = appPreferences.getPendingDeletedTombstones()
+        if (pending.isEmpty()) return
+        val ok = supabaseService.saveDeletedEntityTombstones(pending)
+        if (ok) {
+            appPreferences.removePendingDeletedTombstones(pending)
+        }
+    }
+
+    private fun persistDeletedTombstonesToCloud(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (clean.isEmpty()) return
+        repository.recordDeletedTombstones(clean)
+        appPreferences.enqueuePendingDeletedTombstones(clean)
+        if (!supabaseService.isConfigured()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = supabaseService.saveDeletedEntityTombstones(clean)
+            if (ok) {
+                appPreferences.removePendingDeletedTombstones(clean)
+            }
+        }
+    }
+
+    private fun clearDeletedTombstonesInCloud(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (clean.isEmpty()) return
+        repository.clearDeletedTombstones(clean)
+        appPreferences.removePendingDeletedTombstones(clean)
+        if (!supabaseService.isConfigured()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseService.removeDeletedEntityTombstones(clean)
+        }
+    }
+
     suspend fun syncWithSupabase() {
         if (!supabaseService.isConfigured()) return
+        try {
+            flushPendingDeletedTombstones()
+        } catch (_: Exception) { }
+        try {
+            val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+            if (remoteDeleted.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    repository.applyDeletedTombstones(remoteDeleted)
+                }
+            }
+        } catch (_: Exception) { }
         try {
             flushPendingGameChallengeSyncs()
         } catch (_: Exception) { }
@@ -274,6 +321,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!supabaseService.isConfigured()) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                flushPendingDeletedTombstones()
+                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                if (remoteDeleted.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.applyDeletedTombstones(remoteDeleted)
+                    }
+                }
                 flushPendingGameChallengeSyncs()
                 val remoteChallenges = supabaseService.fetchGameChallenges()
                 if (remoteChallenges.isNotEmpty()) {
@@ -288,6 +342,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshExamsFromCloud() {
         if (!supabaseService.isConfigured()) return
         viewModelScope.launch(Dispatchers.IO) {
+            try {
+                flushPendingDeletedTombstones()
+                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                if (remoteDeleted.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.applyDeletedTombstones(remoteDeleted)
+                    }
+                }
+            } catch (_: Exception) {}
             try {
                 val remoteExams = supabaseService.fetchExams()
                 if (remoteExams.isNotEmpty()) {
@@ -382,12 +445,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Academic Class Management
     fun addClass(className: String): Boolean {
         if (!hasAdminAuthority()) return false
-        return repository.addClass(className)
+        val added = repository.addClass(className)
+        if (added) {
+            clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.academicClass(className)))
+        }
+        return added
     }
 
     fun deleteClass(className: String): Boolean {
         if (!hasAdminAuthority()) return false
-        return repository.deleteClass(className)
+        val removed = repository.deleteClass(className)
+        if (removed) {
+            persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.academicClass(className)))
+        }
+        return removed
     }
 
     // Dynamic Game Content Flows
@@ -416,7 +487,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         notes: String = ""
     ) {
         if (!hasStaffAuthority()) return
-        repository.addStudent(name, email, batch, level, notes)
+        val created = repository.addStudent(name, email, batch, level, notes)
+        if (created.email.isNotBlank()) {
+            clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.studentEmail(created.email)))
+        }
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                supabaseService.saveStudentAccount(
+                    id = created.id,
+                    name = created.name,
+                    email = created.email,
+                    batch = created.batch,
+                    securityPin = created.securityPin
+                )
+            }
+        }
+    }
+
+    fun toggleStudentActive(studentId: String) {
+        if (!hasStaffAuthority()) return
+        repository.toggleStudentActive(studentId)
+        val updated = repository.adminStudents.value.firstOrNull { it.id == studentId } ?: return
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                supabaseService.updateStudentAccount(updated, resetProgress = false)
+            }
+        }
     }
 
     fun updateStudent(student: StudentManagementInfo): Boolean {
@@ -497,7 +593,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteStudent(studentId: String) {
         if (!hasStaffAuthority()) return
+        val target = repository.adminStudents.value.firstOrNull { it.id == studentId }
+        val targetEmail = target?.email.orEmpty()
+        val tombstoneKeys = buildList {
+            add(DeletedEntityKeys.student(studentId))
+            if (targetEmail.isNotBlank()) add(DeletedEntityKeys.studentEmail(targetEmail))
+        }
         repository.deleteStudent(studentId)
+        persistDeletedTombstonesToCloud(tombstoneKeys)
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                supabaseService.deleteStudentAccount(studentId, targetEmail)
+            }
+        }
     }
 
     fun createAssignment(
@@ -597,6 +705,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteExam(examId: String) {
         repository.deleteExam(examId)
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.exam(examId)))
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
@@ -910,6 +1019,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cleanIds = ids.filter { it.isNotBlank() }.distinct()
         if (cleanIds.isEmpty()) return
         appPreferences.removePendingGameChallengeSyncIds(cleanIds.toSet())
+        persistDeletedTombstonesToCloud(cleanIds.map { DeletedEntityKeys.challenge(it) })
         if (!supabaseService.isConfigured()) return
         viewModelScope.launch(Dispatchers.IO) {
             if (cleanIds.size == 1) {
@@ -1068,10 +1178,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deleteGameChallengesWithCloud(listOf(id))
     }
     fun addMissingLettersCategory(category: String): Boolean {
-        return repository.addMissingLettersCategory(category)
+        val added = repository.addMissingLettersCategory(category)
+        if (added) {
+            clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.missingLettersCategory(category)))
+        }
+        return added
     }
     fun deleteMissingLettersCategory(category: String): Boolean {
-        return repository.deleteMissingLettersCategory(category)
+        val removed = repository.deleteMissingLettersCategory(category)
+        if (removed) {
+            persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.missingLettersCategory(category)))
+        }
+        return removed
     }
     fun bulkImportMissingLetters(
         rows: List<Triple<String, String, String>>,
@@ -1991,6 +2109,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val user = repository.registerStudent(name, email, batch, pin)
+        clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.studentEmail(cleanEmail)))
         appPreferences.saveSession(user)
         appPreferences.saveStudentProfile(repository.studentProfile.value)
         _isLoggedIn.value = true
@@ -2024,6 +2143,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val user = repository.registerTeacher(name, email, department, pin)
+        clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.teacherEmail(cleanEmail)))
         appPreferences.saveSession(user)
         _isLoggedIn.value = true
         _showRoleSwitcher.value = false
@@ -2045,6 +2165,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun addTeacher(name: String, email: String, department: String, securityPin: String): User? {
         if (!hasAdminAuthority()) return null
         val teacher = repository.addTeacher(name, email, department, securityPin)
+        if (teacher.email.isNotBlank()) {
+            clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.teacherEmail(teacher.email)))
+        }
         viewModelScope.launch {
             supabaseService.saveTeacherAccount(
                 id = teacher.id,
@@ -2075,9 +2198,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTeacher(teacherId: String) {
         if (!hasAdminAuthority()) return
+        val target = repository.adminTeachers.value.firstOrNull { it.id == teacherId }
+        val targetEmail = target?.email.orEmpty()
+        val tombstoneKeys = buildList {
+            add(DeletedEntityKeys.teacher(teacherId))
+            if (targetEmail.isNotBlank()) add(DeletedEntityKeys.teacherEmail(targetEmail))
+        }
         repository.deleteTeacher(teacherId)
-        viewModelScope.launch {
-            supabaseService.deleteTeacherAccount(teacherId)
+        persistDeletedTombstonesToCloud(tombstoneKeys)
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseService.deleteTeacherAccount(teacherId, targetEmail)
         }
     }
 
@@ -3902,7 +4032,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return removed
     }
 
-    fun resetAdventureMissionTypesToDefault() = repository.resetAdventureMissionTypesToDefault()
+    fun resetAdventureMissionTypesToDefault() {
+        repository.resetAdventureMissionTypesToDefault()
+        val restoredKeys = repository.adventureMissionTypes.value.map { DeletedEntityKeys.challenge(it.id) }
+        if (restoredKeys.isNotEmpty()) {
+            clearDeletedTombstonesInCloud(restoredKeys)
+        }
+    }
 
     fun addAdventureMission(
         worldId: String,
@@ -4007,7 +4143,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deleteGameChallengesWithCloud(listOf(missionId))
     }
 
-    fun resetAdventureWorldsToDefault() = repository.resetAdventureWorldsToDefault()
+    fun resetAdventureWorldsToDefault() {
+        repository.resetAdventureWorldsToDefault()
+        val restoredKeys = buildList {
+            repository.adventureWorlds.value.forEach { w ->
+                add(DeletedEntityKeys.challenge(w.id))
+                w.levels.forEach { l ->
+                    add(DeletedEntityKeys.challenge(l.id))
+                    l.missions.forEach { m -> add(DeletedEntityKeys.challenge(m.id)) }
+                }
+            }
+        }
+        if (restoredKeys.isNotEmpty()) {
+            clearDeletedTombstonesInCloud(restoredKeys)
+        }
+    }
 
     // Games Management
     fun launchGame(game: ActiveGameType) {
@@ -4202,6 +4352,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             sectionLabel = sectionLabel,
             createdBy = creator
         )
+        clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.speakingWeek(week.weekNumber)))
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val ok = supabaseService.saveSpeakingWeek(week)
@@ -4213,6 +4364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSpeakingWeek(weekNumber: Int) {
         val reassigned = repository.deleteSpeakingWeek(weekNumber)
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.speakingWeek(weekNumber)))
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 supabaseService.deleteSpeakingWeek(weekNumber)
@@ -4247,6 +4399,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteSpeakingPrompt(promptId: String) {
         repository.deleteSpeakingPrompt(promptId)
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.speakingPrompt(promptId)))
         if (_activeConversationTopic.value?.id == promptId) {
             val fallback = repository.speakingPrompts.value.firstOrNull()
             _activeConversationTopic.value = fallback
@@ -4289,6 +4442,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePronunciationDrill(drillId: String) {
         repository.deletePronunciationDrill(drillId)
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.pronunciationDrill(drillId)))
         if (_activePronunciationDrill.value?.id == drillId) {
             _activePronunciationDrill.value = null
         }
@@ -4314,6 +4468,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteRoleplayScenario(id: String) {
         repository.deleteRoleplayScenario(id)
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.roleplay(id)))
     }
 
     // Cloud sync feedback for Teacher & Student panels
@@ -4448,6 +4603,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.deleteVocabularyWord(wordId)
         appPreferences.removePendingVocabularySyncIds(setOf(wordId))
         _pendingVocabularySyncCount.value = appPreferences.getPendingVocabularySyncs().size
+        persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.vocabulary(wordId)))
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 supabaseService.deleteVocabularyWord(wordId)

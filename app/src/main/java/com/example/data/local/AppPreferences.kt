@@ -86,6 +86,8 @@ class AppPreferences(context: Context) {
         private const val KEY_NOVA_VOICE_SPEED = "key_nova_voice_speed"
         private const val KEY_PENDING_GAME_CHALLENGE_SYNCS = "key_pending_game_challenge_syncs"
         private const val KEY_PENDING_VOCAB_SYNCS = "key_pending_vocab_syncs"
+        private const val KEY_DELETED_ENTITY_TOMBSTONES = "key_deleted_entity_tombstones"
+        private const val KEY_PENDING_DELETED_TOMBSTONES = "key_pending_deleted_tombstones"
     }
 
 
@@ -2616,6 +2618,60 @@ class AppPreferences(context: Context) {
             array.put(obj)
         }
         prefs.edit().putString(KEY_PENDING_VOCAB_SYNCS, array.toString()).apply()
+    }
+
+    // =========================================================================
+    // CLOUD-SYNCED DELETION TOMBSTONES & OFFLINE RETRY QUEUE
+    // =========================================================================
+
+    fun getDeletedEntityTombstones(): Set<String> {
+        return prefs.getStringSet(KEY_DELETED_ENTITY_TOMBSTONES, emptySet())
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun addDeletedEntityTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }
+        if (clean.isEmpty()) return
+        val updated = getDeletedEntityTombstones().toMutableSet()
+        updated.addAll(clean)
+        prefs.edit().putStringSet(KEY_DELETED_ENTITY_TOMBSTONES, updated).apply()
+    }
+
+    fun removeDeletedEntityTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        if (clean.isEmpty()) return
+        val updated = getDeletedEntityTombstones().toMutableSet()
+        if (updated.removeAll(clean)) {
+            prefs.edit().putStringSet(KEY_DELETED_ENTITY_TOMBSTONES, updated).apply()
+        }
+    }
+
+    fun getPendingDeletedTombstones(): Set<String> {
+        return prefs.getStringSet(KEY_PENDING_DELETED_TOMBSTONES, emptySet())
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun enqueuePendingDeletedTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }
+        if (clean.isEmpty()) return
+        val updated = getPendingDeletedTombstones().toMutableSet()
+        updated.addAll(clean)
+        prefs.edit().putStringSet(KEY_PENDING_DELETED_TOMBSTONES, updated).apply()
+    }
+
+    fun removePendingDeletedTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        if (clean.isEmpty()) return
+        val updated = getPendingDeletedTombstones().toMutableSet()
+        if (updated.removeAll(clean)) {
+            prefs.edit().putStringSet(KEY_PENDING_DELETED_TOMBSTONES, updated).apply()
+        }
     }
 }
 

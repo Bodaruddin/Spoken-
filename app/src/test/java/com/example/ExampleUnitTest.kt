@@ -2963,4 +2963,132 @@ class ExampleUnitTest {
         assertEquals("81.0%", class10Snapshot.avgFluencyScoreFormatted)
         assertEquals(1, class10Snapshot.pendingVoiceSubmissions)
     }
+
+    @Test
+    fun testPermanentDeletionTombstonesSurviveReinstallAndRemoteSync() {
+        val repo1 = LinguaQuestRepository(null)
+
+        // Pick one built-in item from each major entity type to delete
+        val deletedStudent = repo1.adminStudents.value.first()
+        val deletedTeacher = repo1.adminTeachers.value.first()
+        val deletedWordMatch = repo1.wordMatchChallenges.value.first()
+        val deletedWorld = repo1.adventureWorlds.value.last()
+        val deletedExam = repo1.exams.value.first()
+        val deletedVocab = repo1.vocabularyWords.value.first()
+        val deletedPrompt = repo1.speakingPrompts.value.first()
+        val deletedWeek = repo1.addOrUpdateSpeakingWeek(weekNumber = 2, title = "Week 2 Temp")
+        val deletedDrill = repo1.pronunciationDrills.value.first()
+        val deletedClass = repo1.academicClasses.value.last()
+
+        // Delete them locally and build the exact cloud tombstone set persisted to Supabase
+        repo1.deleteStudent(deletedStudent.id)
+        repo1.deleteTeacher(deletedTeacher.id)
+        repo1.deleteWordMatchChallenge(deletedWordMatch.id)
+        val removedWorldIds = repo1.deleteAdventureWorld(deletedWorld.id)
+        repo1.deleteExam(deletedExam.id)
+        repo1.deleteVocabularyWord(deletedVocab.id)
+        repo1.deleteSpeakingPrompt(deletedPrompt.id)
+        repo1.deleteSpeakingWeek(deletedWeek.weekNumber)
+        repo1.deletePronunciationDrill(deletedDrill.id)
+        repo1.deleteClass(deletedClass)
+
+        val cloudTombstones = buildSet {
+            addAll(repo1.getDeletedTombstones())
+            add(com.example.util.DeletedEntityKeys.student(deletedStudent.id))
+            add(com.example.util.DeletedEntityKeys.studentEmail(deletedStudent.email))
+            add(com.example.util.DeletedEntityKeys.teacher(deletedTeacher.id))
+            add(com.example.util.DeletedEntityKeys.teacherEmail(deletedTeacher.email))
+            add(com.example.util.DeletedEntityKeys.challenge(deletedWordMatch.id))
+            removedWorldIds.forEach { add(com.example.util.DeletedEntityKeys.challenge(it)) }
+            add(com.example.util.DeletedEntityKeys.exam(deletedExam.id))
+            add(com.example.util.DeletedEntityKeys.vocabulary(deletedVocab.id))
+            add(com.example.util.DeletedEntityKeys.speakingPrompt(deletedPrompt.id))
+            add(com.example.util.DeletedEntityKeys.speakingWeek(deletedWeek.weekNumber))
+            add(com.example.util.DeletedEntityKeys.pronunciationDrill(deletedDrill.id))
+            add(com.example.util.DeletedEntityKeys.academicClass(deletedClass))
+        }
+
+        // Simulate a completely fresh app reinstall (brand-new repository with empty preferences)
+        val reinstalledRepo = LinguaQuestRepository(null)
+        assertTrue(reinstalledRepo.adminStudents.value.any { it.id == deletedStudent.id })
+        assertTrue(reinstalledRepo.adminTeachers.value.any { it.id == deletedTeacher.id })
+        assertTrue(reinstalledRepo.wordMatchChallenges.value.any { it.id == deletedWordMatch.id })
+        assertTrue(reinstalledRepo.adventureWorlds.value.any { it.id == deletedWorld.id })
+        assertTrue(reinstalledRepo.exams.value.any { it.id == deletedExam.id })
+        assertTrue(reinstalledRepo.vocabularyWords.value.any { it.id == deletedVocab.id })
+        assertTrue(reinstalledRepo.speakingPrompts.value.any { it.id == deletedPrompt.id })
+        assertTrue(reinstalledRepo.pronunciationDrills.value.any { it.id == deletedDrill.id })
+        assertTrue(reinstalledRepo.academicClasses.value.contains(deletedClass))
+
+        // Step 1: Sync fetches cloud tombstones and applies them
+        reinstalledRepo.applyDeletedTombstones(cloudTombstones)
+
+        assertFalse(reinstalledRepo.adminStudents.value.any { it.id == deletedStudent.id || it.email.equals(deletedStudent.email, true) })
+        assertFalse(reinstalledRepo.adminTeachers.value.any { it.id == deletedTeacher.id || it.email.equals(deletedTeacher.email, true) })
+        assertFalse(reinstalledRepo.wordMatchChallenges.value.any { it.id == deletedWordMatch.id })
+        assertFalse(reinstalledRepo.adventureWorlds.value.any { it.id == deletedWorld.id })
+        assertFalse(reinstalledRepo.exams.value.any { it.id == deletedExam.id })
+        assertFalse(reinstalledRepo.vocabularyWords.value.any { it.id == deletedVocab.id })
+        assertFalse(reinstalledRepo.speakingPrompts.value.any { it.id == deletedPrompt.id })
+        assertFalse(reinstalledRepo.speakingWeeks.value.any { it.weekNumber == deletedWeek.weekNumber })
+        assertFalse(reinstalledRepo.pronunciationDrills.value.any { it.id == deletedDrill.id })
+        assertFalse(reinstalledRepo.academicClasses.value.contains(deletedClass))
+
+        // Step 2: Even if stale rows still exist in Supabase tables (e.g. RLS blocked hard DELETE),
+        // remote merges must NOT resurrect deleted entities while still merging valid non-deleted ones!
+        val brandNewStudent = deletedStudent.copy(id = "stu_brand_new_999", name = "Fresh Student", email = "fresh999@school.edu")
+        reinstalledRepo.mergeRemoteStudents(listOf(deletedStudent, brandNewStudent))
+        assertFalse(reinstalledRepo.adminStudents.value.any { it.id == deletedStudent.id })
+        assertTrue(reinstalledRepo.adminStudents.value.any { it.id == brandNewStudent.id })
+
+        val brandNewTeacher = deletedTeacher.copy(id = "tch_brand_new_999", name = "Fresh Teacher", email = "freshtch@school.edu")
+        reinstalledRepo.mergeRemoteTeachers(listOf(deletedTeacher, brandNewTeacher))
+        assertFalse(reinstalledRepo.adminTeachers.value.any { it.id == deletedTeacher.id })
+        assertTrue(reinstalledRepo.adminTeachers.value.any { it.id == brandNewTeacher.id })
+
+        val brandNewExam = deletedExam.copy(id = "exam_brand_new_999", title = "Fresh Exam")
+        reinstalledRepo.mergeRemoteExams(listOf(deletedExam, brandNewExam))
+        assertFalse(reinstalledRepo.exams.value.any { it.id == deletedExam.id })
+        assertTrue(reinstalledRepo.exams.value.any { it.id == brandNewExam.id })
+
+        val brandNewVocab = deletedVocab.copy(id = "vocab_brand_new_999", word = "FreshWord999")
+        reinstalledRepo.mergeRemoteVocabulary(listOf(deletedVocab, brandNewVocab))
+        assertFalse(reinstalledRepo.vocabularyWords.value.any { it.id == deletedVocab.id })
+        assertTrue(reinstalledRepo.vocabularyWords.value.any { it.id == brandNewVocab.id })
+
+        // Even a remote prompt referencing deleted Week 2 must be reassigned to Week 1 instead of resurrecting Week 2
+        val brandNewPrompt = deletedPrompt.copy(id = "prompt_brand_new_999", title = "Fresh Topic", weekNumber = deletedWeek.weekNumber)
+        reinstalledRepo.mergeRemoteSpeakingPrompts(listOf(deletedPrompt, brandNewPrompt))
+        assertFalse(reinstalledRepo.speakingPrompts.value.any { it.id == deletedPrompt.id })
+        assertTrue(reinstalledRepo.speakingPrompts.value.any { it.id == brandNewPrompt.id && it.weekNumber == 1 })
+
+        val brandNewWeek = deletedWeek.copy(weekNumber = 99, title = "Week 99")
+        reinstalledRepo.mergeRemoteSpeakingWeeks(listOf(deletedWeek, brandNewWeek))
+        assertFalse(reinstalledRepo.speakingWeeks.value.any { it.weekNumber == deletedWeek.weekNumber })
+        assertTrue(reinstalledRepo.speakingWeeks.value.any { it.weekNumber == 99 })
+
+        val brandNewDrill = deletedDrill.copy(id = "drill_brand_new_999", wordOrSentence = "Fresh Drill")
+        reinstalledRepo.mergeRemotePronunciationDrills(listOf(deletedDrill, brandNewDrill))
+        assertFalse(reinstalledRepo.pronunciationDrills.value.any { it.id == deletedDrill.id })
+        assertTrue(reinstalledRepo.pronunciationDrills.value.any { it.id == brandNewDrill.id })
+
+        reinstalledRepo.mergeRemoteGameChallenges(
+            listOf(
+                com.example.data.model.SupabaseGameChallenge(
+                    id = deletedWordMatch.id,
+                    type = "WORD_MATCH",
+                    titleOrWord = deletedWordMatch.word,
+                    hintOrMeaning = deletedWordMatch.synonym
+                ),
+                com.example.data.model.SupabaseGameChallenge(
+                    id = "wm_brand_new_999",
+                    type = "WORD_MATCH",
+                    titleOrWord = "Bright",
+                    hintOrMeaning = "Radiant"
+                )
+            )
+        )
+        assertFalse(reinstalledRepo.wordMatchChallenges.value.any { it.id == deletedWordMatch.id })
+        assertTrue(reinstalledRepo.wordMatchChallenges.value.any { it.id == "wm_brand_new_999" })
+    }
 }

@@ -590,21 +590,188 @@ class SupabaseService {
         }
     }
 
-    suspend fun deleteTeacherAccount(id: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deleteStudentAccount(id: String, email: String = ""): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
+        var deletedAny = false
+        val cleanId = id.trim()
+        val cleanEmail = email.trim().lowercase()
+
+        if (cleanId.isNotBlank()) {
+            try {
+                val encodedId = encodeQueryParam(cleanId)
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?id=eq.$encodedId")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(req).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+
+            try {
+                val encodedId = encodeQueryParam(cleanId)
+                val progReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/student_progress?student_id=eq.$encodedId")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(progReq).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+        }
+
+        if (cleanEmail.isNotBlank()) {
+            try {
+                val encodedEmail = encodeQueryParam(cleanEmail)
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?email=eq.$encodedEmail")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(req).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+
+            try {
+                val encodedEmail = encodeQueryParam(cleanEmail)
+                val progReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/student_progress?student_id=eq.$encodedEmail")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(progReq).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+        }
+
+        if (cleanId.isNotBlank()) {
+            try {
+                deleteStudentExamSubmissions(studentId = cleanId, studentName = "")
+            } catch (_: Exception) {}
+        }
+
+        deletedAny
+    }
+
+    suspend fun deleteTeacherAccount(id: String, email: String = ""): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        var deletedAny = false
+        val cleanId = id.trim()
+        val cleanEmail = email.trim().lowercase()
+
+        if (cleanId.isNotBlank()) {
+            try {
+                val encodedId = encodeQueryParam(cleanId)
+                val request = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers?id=eq.$encodedId")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(request).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+        }
+
+        if (cleanEmail.isNotBlank()) {
+            try {
+                val encodedEmail = encodeQueryParam(cleanEmail)
+                val request = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers?email=eq.$encodedEmail")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .delete()
+                    .build()
+                client.newCall(request).execute().use { if (it.isSuccessful) deletedAny = true }
+            } catch (_: Exception) {}
+        }
+
+        deletedAny
+    }
+
+    // =========================================================================
+    // CLOUD-PERSISTED DELETION TOMBSTONES (Survives App Reinstall & RLS Limits)
+    // =========================================================================
+
+    suspend fun saveDeletedEntityTombstones(keys: Collection<String>): Boolean = withContext(Dispatchers.IO) {
+        val cleanKeys = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (!isConfigured() || cleanKeys.isEmpty()) return@withContext false
+
+        var allOk = true
+        cleanKeys.chunked(40).forEach { chunk ->
+            try {
+                cleanSyncRowsBatch("DELETED_ENTITY_SYNC", chunk)
+                val payload = JSONArray()
+                chunk.forEach { key ->
+                    payload.put(
+                        JSONObject().apply {
+                            put("student_id", "DELETED_ENTITY_SYNC")
+                            put("target_phrase", key)
+                            put("spoken_text", "DELETED")
+                            put("feedback", "{\"deleted\":true}")
+                            put("pronunciation_score", 0)
+                            put("fluency_score", 0)
+                            put("grammar_score", 0)
+                            put("vocabulary_score", 0)
+                            put("overall_score", 0)
+                        }
+                    )
+                }
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        allOk = false
+                        Log.w("SupabaseService", "saveDeletedEntityTombstones HTTP ${resp.code}")
+                    }
+                }
+            } catch (e: Exception) {
+                allOk = false
+                Log.w("SupabaseService", "saveDeletedEntityTombstones failed: ${e.message}")
+            }
+        }
+        allOk
+    }
+
+    suspend fun fetchDeletedEntityTombstones(): Set<String> = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext emptySet()
+        val result = mutableSetOf<String>()
         try {
-            val encodedId = encodeQueryParam(id)
-            val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/teachers?id=eq.$encodedId")
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&select=target_phrase&limit=2000")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .delete()
+                .get()
                 .build()
-
-            client.newCall(request).execute().use { it.isSuccessful }
-        } catch (_: Exception) {
-            false
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    val arr = JSONArray(body)
+                    for (i in 0 until arr.length()) {
+                        val key = arr.getJSONObject(i).optString("target_phrase", "").trim()
+                        if (key.isNotBlank()) result.add(key)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "fetchDeletedEntityTombstones failed: ${e.message}")
         }
+        result
+    }
+
+    suspend fun removeDeletedEntityTombstones(keys: Collection<String>): Boolean = withContext(Dispatchers.IO) {
+        val cleanKeys = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (!isConfigured() || cleanKeys.isEmpty()) return@withContext false
+        var ok = true
+        cleanKeys.chunked(40).forEach { chunk ->
+            if (!cleanSyncRowsBatch("DELETED_ENTITY_SYNC", chunk)) {
+                ok = false
+            }
+        }
+        ok
     }
 
     suspend fun syncStudentProgress(

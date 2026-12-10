@@ -3,6 +3,7 @@ package com.example.data.repository
 import com.example.data.local.AppPreferences
 import com.example.data.model.*
 import com.example.util.AdventureMissionHelper
+import com.example.util.DeletedEntityKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,6 +17,47 @@ data class StudentClassChangeResult(
 )
 
 class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) {
+
+    private val deletedTombstones: MutableSet<String> =
+        appPreferences?.getDeletedEntityTombstones()?.toMutableSet() ?: mutableSetOf()
+
+    fun getDeletedTombstones(): Set<String> = synchronized(deletedTombstones) { deletedTombstones.toSet() }
+
+    private fun isTombstoned(key: String): Boolean = synchronized(deletedTombstones) { key in deletedTombstones }
+
+    private fun isStudentTombstoned(id: String, email: String): Boolean {
+        val idKey = DeletedEntityKeys.student(id)
+        val emailKey = if (email.isNotBlank()) DeletedEntityKeys.studentEmail(email) else ""
+        return synchronized(deletedTombstones) {
+            idKey in deletedTombstones || (emailKey.isNotBlank() && emailKey in deletedTombstones)
+        }
+    }
+
+    private fun isTeacherTombstoned(id: String, email: String): Boolean {
+        val idKey = DeletedEntityKeys.teacher(id)
+        val emailKey = if (email.isNotBlank()) DeletedEntityKeys.teacherEmail(email) else ""
+        return synchronized(deletedTombstones) {
+            idKey in deletedTombstones || (emailKey.isNotBlank() && emailKey in deletedTombstones)
+        }
+    }
+
+    fun recordDeletedTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }
+        if (clean.isEmpty()) return
+        synchronized(deletedTombstones) {
+            deletedTombstones.addAll(clean)
+        }
+        appPreferences?.addDeletedEntityTombstones(clean)
+    }
+
+    fun clearDeletedTombstones(keys: Collection<String>) {
+        val clean = keys.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        if (clean.isEmpty()) return
+        synchronized(deletedTombstones) {
+            deletedTombstones.removeAll(clean)
+        }
+        appPreferences?.removeDeletedEntityTombstones(clean)
+    }
 
     // Current logged-in user & role (restores from local preferences if present)
     private val _currentUser = MutableStateFlow(
@@ -1843,26 +1885,22 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     private fun loadInitialStudents(): List<StudentManagementInfo> {
         val saved = appPreferences?.getStudents()
-        if (!saved.isNullOrEmpty()) {
-            val existingIds = saved.map { it.id }.toSet()
-            val missingDefaults = defaultStudents.filter { it.id !in existingIds }
-            val merged = saved + missingDefaults
-            return merged
+        if (saved != null) {
+            return saved.filterNot { isStudentTombstoned(it.id, it.email) }
         }
-        appPreferences?.saveStudents(defaultStudents)
-        return defaultStudents
+        val initial = defaultStudents.filterNot { isStudentTombstoned(it.id, it.email) }
+        appPreferences?.saveStudents(initial)
+        return initial
     }
 
     private fun loadInitialTeachers(): List<User> {
         val saved = appPreferences?.getTeachers()
-        if (!saved.isNullOrEmpty()) {
-            val existingIds = saved.map { it.id }.toSet()
-            val missingDefaults = defaultTeachers.filter { it.id !in existingIds }
-            val merged = saved + missingDefaults
-            return merged
+        if (saved != null) {
+            return saved.filterNot { isTeacherTombstoned(it.id, it.email) }
         }
-        appPreferences?.saveTeachers(defaultTeachers)
-        return defaultTeachers
+        val initial = defaultTeachers.filterNot { isTeacherTombstoned(it.id, it.email) }
+        appPreferences?.saveTeachers(initial)
+        return initial
     }
 
     // Admin & Teacher Managed Students
@@ -4048,10 +4086,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     fun mergeRemoteVocabulary(remoteWords: List<VocabularyWord>) {
         if (remoteWords.isEmpty()) return
+        val activeRemote = remoteWords.filterNot { isTombstoned(DeletedEntityKeys.vocabulary(it.id)) }
+        if (activeRemote.isEmpty()) return
         _vocabularyWords.update { currentList ->
             val idMap = currentList.associateBy { it.id }.toMutableMap()
             val textMap = currentList.associateBy { it.word.lowercase().trim() }.toMutableMap()
-            remoteWords.forEach { rw ->
+            activeRemote.forEach { rw ->
                 val existing = idMap[rw.id] ?: textMap[rw.word.lowercase().trim()]
                 if (existing != null) {
                     idMap[existing.id] = rw
@@ -4085,8 +4125,11 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     // --- STUDENT MANAGEMENT METHODS ---
-    fun addStudent(name: String, email: String, batch: String, level: LearningLevel = LearningLevel.BEGINNER, notes: String = "") {
+    fun addStudent(name: String, email: String, batch: String, level: LearningLevel = LearningLevel.BEGINNER, notes: String = ""): StudentManagementInfo {
         val newId = "std_${System.currentTimeMillis() % 10000}"
+        if (email.isNotBlank()) {
+            clearDeletedTombstones(listOf(DeletedEntityKeys.studentEmail(email)))
+        }
         val newStudent = StudentManagementInfo(
             id = newId,
             name = name,
@@ -4109,6 +4152,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         _adminStudents.update { it + newStudent }
         appPreferences?.saveStudents(_adminStudents.value)
         refreshLeaderboard()
+        return newStudent
     }
 
     fun updateStudent(updated: StudentManagementInfo) {
@@ -4362,6 +4406,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun deleteStudent(studentId: String) {
+        val target = _adminStudents.value.firstOrNull { it.id == studentId }
+        val keys = buildList {
+            add(DeletedEntityKeys.student(studentId))
+            target?.email?.takeIf { it.isNotBlank() }?.let { add(DeletedEntityKeys.studentEmail(it)) }
+        }
+        recordDeletedTombstones(keys)
         _adminStudents.update { list ->
             list.filterNot { it.id == studentId }
         }
@@ -5178,6 +5228,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // Admin: Delete Teacher
     fun deleteTeacher(teacherId: String) {
+        val target = _adminTeachers.value.firstOrNull { it.id == teacherId }
+        val keys = buildList {
+            add(DeletedEntityKeys.teacher(teacherId))
+            target?.email?.takeIf { it.isNotBlank() }?.let { add(DeletedEntityKeys.teacherEmail(it)) }
+        }
+        recordDeletedTombstones(keys)
         _adminTeachers.update { list ->
             list.filterNot { it.id == teacherId }
         }
@@ -5377,12 +5433,14 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             .sortedBy { it.weekNumber }
         _speakingWeeks.value = updated
         appPreferences?.saveSpeakingWeeks(updated)
+        clearDeletedTombstones(listOf(DeletedEntityKeys.speakingWeek(cleanNum)))
         return item
     }
 
     fun deleteSpeakingWeek(weekNumber: Int): List<SpeakingPrompt> {
         val cleanNum = weekNumber.coerceAtLeast(1)
         if (cleanNum <= 1) return emptyList()
+        recordDeletedTombstones(listOf(DeletedEntityKeys.speakingWeek(cleanNum)))
         val updatedWeeks = _speakingWeeks.value.filterNot { it.weekNumber == cleanNum }
         _speakingWeeks.value = updatedWeeks
         appPreferences?.saveSpeakingWeeks(updatedWeeks)
@@ -5469,8 +5527,202 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     // =========================================================================
-    // REMOTE SUPABASE CLOUD SYNC MERGERS
+    // REMOTE SUPABASE CLOUD SYNC MERGERS & TOMBSTONE ENFORCEMENT
     // =========================================================================
+
+    fun applyDeletedTombstones(remoteKeys: Set<String>) {
+        if (remoteKeys.isNotEmpty()) {
+            recordDeletedTombstones(remoteKeys)
+        }
+        val allDeleted = getDeletedTombstones()
+        if (allDeleted.isEmpty()) return
+
+        // 1. Students
+        val filteredStudents = _adminStudents.value.filterNot { isStudentTombstoned(it.id, it.email) }
+        if (filteredStudents.size != _adminStudents.value.size) {
+            _adminStudents.value = filteredStudents
+            appPreferences?.saveStudents(filteredStudents)
+            refreshLeaderboard()
+        }
+
+        // 2. Teachers
+        val filteredTeachers = _adminTeachers.value.filterNot { isTeacherTombstoned(it.id, it.email) }
+        if (filteredTeachers.size != _adminTeachers.value.size) {
+            _adminTeachers.value = filteredTeachers
+            appPreferences?.saveTeachers(filteredTeachers)
+        }
+
+        // 3. Academic Classes
+        val filteredClasses = _academicClasses.value.filterNot {
+            DeletedEntityKeys.academicClass(it) in allDeleted
+        }
+        if (filteredClasses.size != _academicClasses.value.size) {
+            _academicClasses.value = filteredClasses
+            appPreferences?.saveClasses(filteredClasses)
+        }
+
+        // 4. Game Challenges & Packs
+        val filteredWm = _wordMatchChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredWm.size != _wordMatchChallenges.value.size) {
+            _wordMatchChallenges.value = filteredWm
+            appPreferences?.saveWordMatchChallenges(filteredWm)
+        }
+
+        val filteredMl = _missingLettersChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredMl.size != _missingLettersChallenges.value.size) {
+            _missingLettersChallenges.value = filteredMl
+            appPreferences?.saveMissingLettersChallenges(filteredMl)
+        }
+
+        val filteredMlCats = _missingLettersCustomCategories.value.filterNot {
+            DeletedEntityKeys.missingLettersCategory(it) in allDeleted
+        }
+        if (filteredMlCats.size != _missingLettersCustomCategories.value.size) {
+            _missingLettersCustomCategories.value = filteredMlCats
+            appPreferences?.saveMissingLettersCategories(filteredMlCats)
+        }
+
+        val filteredSbPacks = _sentenceBuilderPacks.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredSbPacks.size != _sentenceBuilderPacks.value.size) {
+            _sentenceBuilderPacks.value = filteredSbPacks
+            appPreferences?.saveSentenceBuilderPacks(filteredSbPacks)
+        }
+
+        val filteredSb = _sentenceBuilderChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredSb.size != _sentenceBuilderChallenges.value.size) {
+            _sentenceBuilderChallenges.value = filteredSb
+            appPreferences?.saveSentenceBuilderChallenges(filteredSb)
+        }
+
+        val filteredLc = _listenChooseChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredLc.size != _listenChooseChallenges.value.size) {
+            _listenChooseChallenges.value = filteredLc
+            appPreferences?.saveListenChooseChallenges(filteredLc)
+        }
+
+        val filteredPb = _pronunciationBattleChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredPb.size != _pronunciationBattleChallenges.value.size) {
+            _pronunciationBattleChallenges.value = filteredPb
+            appPreferences?.savePronunciationBattleChallenges(filteredPb)
+        }
+
+        val filteredFvPacks = _fastVocabularyPacks.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredFvPacks.size != _fastVocabularyPacks.value.size) {
+            _fastVocabularyPacks.value = filteredFvPacks
+            appPreferences?.saveFastVocabularyPacks(filteredFvPacks)
+        }
+
+        val filteredFv = _fastVocabularyChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredFv.size != _fastVocabularyChallenges.value.size) {
+            _fastVocabularyChallenges.value = filteredFv
+            appPreferences?.saveFastVocabularyChallenges(filteredFv)
+        }
+
+        val filteredGcPacks = _grammarChallengePacks.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredGcPacks.size != _grammarChallengePacks.value.size) {
+            _grammarChallengePacks.value = filteredGcPacks
+            appPreferences?.saveGrammarChallengePacks(filteredGcPacks)
+        }
+
+        val filteredGc = _grammarChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredGc.size != _grammarChallenges.value.size) {
+            _grammarChallenges.value = filteredGc
+            appPreferences?.saveGrammarChallenges(filteredGc)
+        }
+
+        val filteredPv = _pictureVocabChallenges.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredPv.size != _pictureVocabChallenges.value.size) {
+            _pictureVocabChallenges.value = filteredPv
+            appPreferences?.savePictureVocabChallenges(filteredPv)
+        }
+
+        // 5. Adventure Worlds, Levels, Missions & Mission Types
+        var adventureChanged = false
+        val filteredWorlds = _adventureWorlds.value
+            .filterNot { w ->
+                val drop = DeletedEntityKeys.challenge(w.id) in allDeleted
+                if (drop) adventureChanged = true
+                drop
+            }
+            .map { world ->
+                val filteredLevels = world.levels
+                    .filterNot { lvl ->
+                        val drop = DeletedEntityKeys.challenge(lvl.id) in allDeleted
+                        if (drop) adventureChanged = true
+                        drop
+                    }
+                    .map { lvl ->
+                        val filteredMissions = lvl.missions.filterNot { m ->
+                            val drop = DeletedEntityKeys.challenge(m.id) in allDeleted
+                            if (drop) adventureChanged = true
+                            drop
+                        }
+                        if (filteredMissions.size != lvl.missions.size) lvl.copy(missions = filteredMissions) else lvl
+                    }
+                if (filteredLevels != world.levels) world.copy(levels = filteredLevels) else world
+            }
+        if (adventureChanged) {
+            _adventureWorlds.value = filteredWorlds
+            appPreferences?.saveAdventureWorlds(filteredWorlds)
+        }
+
+        val filteredMissionTypes = _adventureMissionTypes.value.filterNot { DeletedEntityKeys.challenge(it.id) in allDeleted }
+        if (filteredMissionTypes.size != _adventureMissionTypes.value.size) {
+            _adventureMissionTypes.value = filteredMissionTypes
+            appPreferences?.saveAdventureMissionTypes(filteredMissionTypes)
+        }
+
+        // 6. Vocabulary, Pronunciation Drills, Speaking Prompts & Weeks
+        val filteredVocab = _vocabularyWords.value.filterNot { DeletedEntityKeys.vocabulary(it.id) in allDeleted }
+        if (filteredVocab.size != _vocabularyWords.value.size) {
+            _vocabularyWords.value = filteredVocab
+            appPreferences?.saveVocabularyWords(filteredVocab)
+        }
+
+        val filteredDrills = _pronunciationDrills.value.filterNot { DeletedEntityKeys.pronunciationDrill(it.id) in allDeleted }
+        if (filteredDrills.size != _pronunciationDrills.value.size) {
+            _pronunciationDrills.value = filteredDrills
+            appPreferences?.savePronunciationDrills(filteredDrills)
+        }
+
+        val filteredPrompts = _speakingPrompts.value.filterNot { DeletedEntityKeys.speakingPrompt(it.id) in allDeleted }
+        if (filteredPrompts.size != _speakingPrompts.value.size) {
+            _speakingPrompts.value = filteredPrompts
+            appPreferences?.saveSpeakingPrompts(filteredPrompts)
+        }
+
+        val filteredWeeks = _speakingWeeks.value.filterNot { DeletedEntityKeys.speakingWeek(it.weekNumber) in allDeleted }
+        if (filteredWeeks.size != _speakingWeeks.value.size) {
+            _speakingWeeks.value = filteredWeeks
+            appPreferences?.saveSpeakingWeeks(filteredWeeks)
+        }
+
+        // 7. Exams, Exam Submissions, Assignments & Roleplays
+        val filteredExams = _exams.value.filterNot { DeletedEntityKeys.exam(it.id) in allDeleted }
+        if (filteredExams.size != _exams.value.size) {
+            _exams.value = filteredExams
+            appPreferences?.saveExams(filteredExams)
+        }
+
+        val filteredExamSubs = _examSubmissions.value.filterNot {
+            DeletedEntityKeys.exam(it.examId) in allDeleted || DeletedEntityKeys.student(it.studentId) in allDeleted
+        }
+        if (filteredExamSubs.size != _examSubmissions.value.size) {
+            _examSubmissions.value = filteredExamSubs
+            appPreferences?.saveExamSubmissions(filteredExamSubs)
+        }
+
+        val filteredAssignments = _assignments.value.filterNot { DeletedEntityKeys.assignment(it.id) in allDeleted }
+        if (filteredAssignments.size != _assignments.value.size) {
+            _assignments.value = filteredAssignments
+            appPreferences?.saveAssignments(filteredAssignments)
+        }
+
+        val filteredRoleplays = _roleplays.value.filterNot { DeletedEntityKeys.roleplay(it.id) in allDeleted }
+        if (filteredRoleplays.size != _roleplays.value.size) {
+            _roleplays.value = filteredRoleplays
+        }
+    }
 
     private var hasSyncedRemoteStudents = false
 
@@ -5481,6 +5733,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         var changed = false
         val classChangedPairs = mutableListOf<Pair<StudentManagementInfo, StudentManagementInfo>>()
         for (remote in remoteStudents) {
+            if (isStudentTombstoned(remote.id, remote.email)) continue
             val existingIndex = current.indexOfFirst {
                 it.id == remote.id || (it.email.isNotBlank() && it.email.equals(remote.email, ignoreCase = true))
             }
@@ -5547,6 +5800,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val current = _adminTeachers.value.toMutableList()
         var changed = false
         for (remote in remoteTeachers) {
+            if (isTeacherTombstoned(remote.id, remote.email)) continue
             val existingIndex = current.indexOfFirst {
                 it.id == remote.id || (it.email.isNotBlank() && it.email.equals(remote.email, ignoreCase = true))
             }
@@ -5572,6 +5826,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val current = _assignments.value.toMutableList()
         var changed = false
         for (remote in remoteAssignments) {
+            if (isTombstoned(DeletedEntityKeys.assignment(remote.id))) continue
             val existingIndex = current.indexOfFirst { it.id == remote.id }
             if (existingIndex >= 0) {
                 current[existingIndex] = remote
@@ -5625,6 +5880,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val adventureMissionTypeRecords = mutableListOf<SupabaseGameChallenge>()
 
         for (rc in remoteChallenges) {
+            if (isTombstoned(DeletedEntityKeys.challenge(rc.id))) continue
             when (rc.type.uppercase()) {
                 "SENTENCE_BUILDER_PACK" -> {
                     val idx = currentSbPacks.indexOfFirst { it.id == rc.id }
@@ -6172,6 +6428,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val current = _pronunciationDrills.value.toMutableList()
         var changed = false
         for (item in remoteDrills) {
+            if (isTombstoned(DeletedEntityKeys.pronunciationDrill(item.id))) continue
             val idx = current.indexOfFirst { it.id == item.id || it.wordOrSentence.equals(item.wordOrSentence, ignoreCase = true) }
             if (idx >= 0) {
                 current[idx] = item
@@ -6192,13 +6449,21 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val current = _speakingPrompts.value.toMutableList()
         var changed = false
         for (item in remotePrompts) {
-            ensureSpeakingWeekExists(item.weekNumber, item.createdBy)
-            val idx = current.indexOfFirst { it.id == item.id || it.title.equals(item.title, ignoreCase = true) }
+            if (isTombstoned(DeletedEntityKeys.speakingPrompt(item.id))) continue
+            val normalizedItem = if (item.weekNumber > 1 && isTombstoned(DeletedEntityKeys.speakingWeek(item.weekNumber))) {
+                item.copy(weekNumber = 1)
+            } else {
+                item
+            }
+            if (!isTombstoned(DeletedEntityKeys.speakingWeek(normalizedItem.weekNumber))) {
+                ensureSpeakingWeekExists(normalizedItem.weekNumber, normalizedItem.createdBy)
+            }
+            val idx = current.indexOfFirst { it.id == normalizedItem.id || it.title.equals(normalizedItem.title, ignoreCase = true) }
             if (idx >= 0) {
-                current[idx] = item
+                current[idx] = normalizedItem
                 changed = true
             } else {
-                current.add(item)
+                current.add(normalizedItem)
                 changed = true
             }
         }
@@ -6214,6 +6479,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         var changed = false
         for (item in remoteWeeks) {
             val cleanNum = item.weekNumber.coerceAtLeast(1)
+            if (isTombstoned(DeletedEntityKeys.speakingWeek(cleanNum))) continue
             val normalized = item.copy(weekNumber = cleanNum)
             val idx = current.indexOfFirst { it.weekNumber == cleanNum }
             if (idx >= 0) {
@@ -6238,6 +6504,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val current = _exams.value.toMutableList()
         var changed = false
         for (item in remoteExams) {
+            if (isTombstoned(DeletedEntityKeys.exam(item.id))) continue
             val idx = current.indexOfFirst { it.id == item.id || it.title.equals(item.title, ignoreCase = true) }
             if (idx >= 0) {
                 current[idx] = item
@@ -6260,6 +6527,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         var changed = false
         for (item in remoteSubmissions) {
             if (item.id in suppressedIds) continue
+            if (isTombstoned(DeletedEntityKeys.exam(item.examId)) || isTombstoned(DeletedEntityKeys.student(item.studentId))) continue
             val idx = current.indexOfFirst { it.id == item.id }
             if (idx >= 0) {
                 current[idx] = item
