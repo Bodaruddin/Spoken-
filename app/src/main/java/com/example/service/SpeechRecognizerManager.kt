@@ -17,7 +17,10 @@ sealed class SpeechState {
     object Idle : SpeechState()
     object Listening : SpeechState()
     object Processing : SpeechState()
-    data class Success(val spokenText: String) : SpeechState()
+    data class Success(
+        val spokenText: String,
+        val alternatives: List<String> = listOf(spokenText)
+    ) : SpeechState()
     data class Error(val message: String) : SpeechState()
 }
 
@@ -127,12 +130,22 @@ class SpeechRecognizerManager(private val context: Context) {
                     cancelStopTimeout()
                     _rmsVolume.value = 0f
                     val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val text = matches?.firstOrNull { !it.isNullOrBlank() }?.trim()
-                        ?: lastPartialText.trim()
+                    val cleanedMatches = matches
+                        ?.mapNotNull { it?.trim()?.takeIf { s -> s.isNotBlank() } }
+                        ?.distinct()
+                        .orEmpty()
+                    val fallbackPartial = lastPartialText.trim()
+                    val alternatives = buildList {
+                        addAll(cleanedMatches)
+                        if (fallbackPartial.isNotBlank() && none { it.equals(fallbackPartial, ignoreCase = true) }) {
+                            add(fallbackPartial)
+                        }
+                    }
+                    val text = alternatives.firstOrNull().orEmpty()
                     lastPartialText = ""
                     _partialText.value = ""
                     if (text.isNotBlank()) {
-                        _speechState.value = SpeechState.Success(text)
+                        _speechState.value = SpeechState.Success(text, alternatives)
                     } else {
                         _speechState.value = SpeechState.Error("No words detected. Please try speaking again.")
                     }
@@ -174,12 +187,20 @@ class SpeechRecognizerManager(private val context: Context) {
                 return@post
             }
 
+            val deviceLocale = Locale.getDefault()
+            val recognitionLangTag = when {
+                deviceLocale.language.equals("en", ignoreCase = true) -> deviceLocale.toLanguageTag()
+                deviceLocale.country.equals("IN", ignoreCase = true) -> "en-IN"
+                else -> Locale.US.toLanguageTag()
+            }
+
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.US.toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionLangTag)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, recognitionLangTag)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             }
 
             try {

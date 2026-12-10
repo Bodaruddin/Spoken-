@@ -1514,12 +1514,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             speechManager.speechState.collect { state ->
                 if (state is SpeechState.Success) {
                     val capturedSpeech = state.spokenText.trim()
+                    val capturedAlternatives = state.alternatives
                     speechManager.reset()
                     if (capturedSpeech.isNotBlank()) {
                         if (_currentStudentTab.value == StudentTab.NOVA_AI) {
                             sendNovaGeminiMessage(capturedSpeech)
                         } else {
-                            evaluateInputSpeech(capturedSpeech, isVoiceInput = true)
+                            evaluateInputSpeech(
+                                spoken = capturedSpeech,
+                                isVoiceInput = true,
+                                spokenAlternatives = capturedAlternatives
+                            )
                         }
                     }
                 }
@@ -3112,7 +3117,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun evaluateInputSpeech(spoken: String, isVoiceInput: Boolean = false) {
+    fun evaluateInputSpeech(
+        spoken: String,
+        isVoiceInput: Boolean = false,
+        spokenAlternatives: List<String> = emptyList()
+    ) {
         val cleanSpoken = spoken.trim()
         if (cleanSpoken.isBlank()) return
 
@@ -3169,7 +3178,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isAiEvaluating.value = false
             val eval = EvaluationEngine.evaluateSpeech(
                 spokenText = cleanSpoken,
-                targetPhrase = target
+                targetPhrase = target,
+                spokenAlternatives = spokenAlternatives
             )
             _lastEvaluation.value = eval
             if (eval.overallScore > 0) {

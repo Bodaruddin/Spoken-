@@ -2766,4 +2766,55 @@ class ExampleUnitTest {
         assertEquals("Good morning everyone", com.example.util.AdventureMissionHelper.effectiveSpeakingTarget(speaking))
         assertEquals("Good morning everyone", com.example.util.AdventureMissionHelper.effectiveAudioPrompt(speaking))
     }
+
+    @Test
+    fun testPronunciationPhoneticSttToleranceAndNBestHypotheses() {
+        val target = "Vivid violet waves washed over the quiet valley"
+
+        // 1. Exact real-world Android STT mishearing ("vast", "quite", "belly" for "washed", "quiet", "valley")
+        val sttEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "vivid violet waves vast over the quite belly",
+            targetPhrase = target
+        )
+        assertTrue("Expected passing pronunciation score >= 90, got ${sttEval.pronunciationScore}", sttEval.pronunciationScore >= 90)
+        assertTrue("All 8 words should match phonetically: ${sttEval.phonemeAccuracy}", sttEval.phonemeAccuracy.all { it.second })
+        assertTrue(sttEval.detectedWeakWords.isEmpty())
+        assertEquals("vivid violet waves washed over the quiet valley", sttEval.spokenText)
+
+        // 2. N-best hypothesis fusion picks up words heard in alternative STT hypotheses
+        val nBestEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "vivid violet waves washed over the",
+            targetPhrase = target,
+            spokenAlternatives = listOf(
+                "vivid violet waves washed over the",
+                "vivid violet waves washed over the quiet valley"
+            )
+        )
+        assertTrue(nBestEval.phonemeAccuracy.all { it.second })
+        assertTrue(nBestEval.pronunciationScore >= 95)
+
+        // 3. Broad phonetic tolerance works even for non-hardcoded v/w/s/sh STT confusions
+        val broadEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "varm vinds sifted softly",
+            targetPhrase = "Warm winds shifted softly"
+        )
+        assertTrue("Broad phonetic match should credit all 4 words: ${broadEval.phonemeAccuracy}", broadEval.phonemeAccuracy.all { it.second })
+        assertTrue(broadEval.pronunciationScore >= 90)
+
+        // 4. False-positive protection: genuinely wrong words must STILL be flagged as missed
+        val wrongWordsEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "vivid violet waves jumped over the loud mountain",
+            targetPhrase = target
+        )
+        assertEquals(listOf("washed", "quiet", "valley"), wrongWordsEval.detectedWeakWords)
+        assertTrue("Wrong words should not earn >= 80%: ${wrongWordsEval.pronunciationScore}", wrongWordsEval.pronunciationScore < 80)
+
+        // 5. Completely unrelated speech must still score very low
+        val unrelatedEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "hello my name is rahul",
+            targetPhrase = target
+        )
+        assertTrue(unrelatedEval.pronunciationScore <= 35)
+        assertEquals(8, unrelatedEval.detectedWeakWords.size)
+    }
 }
