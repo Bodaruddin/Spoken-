@@ -179,6 +179,7 @@ object EvaluationEngine {
         val phonemeMatches = mutableListOf<Pair<String, Boolean>>()
         var matchRatio = 0f
         var matchedCount = 0
+        var outOfOrderWords: List<String> = emptyList()
         var displaySpokenText = cleanSpoken
 
         if (hasTarget) {
@@ -193,38 +194,43 @@ object EvaluationEngine {
                 }
             }
 
-            // Evaluate every N-best hypothesis and choose the strongest alignment,
-            // while also crediting any word clearly recognized in another hypothesis of the same utterance.
+            // Evaluate every N-best hypothesis with strict left-to-right monotonic alignment
+            // and choose the strongest order-preserving alignment.
             data class HypothesisScore(
                 val rawText: String,
                 val spokenTokens: List<String>,
-                val matches: List<Boolean>,
-                val matchedTokenIndices: List<Int?>,
-                val exactCount: Int,
+                val alignment: MonotonicAlignmentResult,
                 val totalMatched: Int
             )
 
             val scoredHypotheses = hypotheses.map { hyp ->
                 val sTokens = tokenize(hyp)
-                val (matches, matchedIndices, exactCount) = matchTargetWordsAgainstSpoken(targetWords, sTokens)
+                val alignment = matchTargetWordsAgainstSpoken(targetWords, sTokens)
                 HypothesisScore(
                     rawText = hyp,
                     spokenTokens = sTokens,
-                    matches = matches,
-                    matchedTokenIndices = matchedIndices,
-                    exactCount = exactCount,
-                    totalMatched = matches.count { it }
+                    alignment = alignment,
+                    totalMatched = alignment.matched.count { it }
                 )
             }
 
             val bestHyp = scoredHypotheses.maxWithOrNull(
-                compareBy<HypothesisScore> { it.totalMatched }
-                    .thenBy { it.exactCount }
+                compareBy<HypothesisScore> { it.totalMatched - it.alignment.outOfOrderTargetIndices.size }
+                    .thenBy { it.totalMatched }
+                    .thenBy { -it.alignment.outOfOrderTargetIndices.size }
+                    .thenBy { it.alignment.exactCount }
                     .thenBy { -abs(it.spokenTokens.size - targetWords.size) }
             ) ?: scoredHypotheses.first()
 
-            val combinedMatches = targetWords.indices.map { idx ->
-                scoredHypotheses.any { it.matches.getOrNull(idx) == true }
+            // Only fuse extra word matches from alternative STT hypotheses when the speech is in
+            // proper order (never mask out-of-order words by combining hypotheses).
+            val combinedMatches = if (bestHyp.alignment.outOfOrderTargetIndices.isEmpty()) {
+                val orderedHypotheses = scoredHypotheses.filter { it.alignment.outOfOrderTargetIndices.isEmpty() }
+                targetWords.indices.map { idx ->
+                    orderedHypotheses.any { it.alignment.matched.getOrNull(idx) == true }
+                }
+            } else {
+                bestHyp.alignment.matched
             }
 
             for (i in targetWords.indices) {
@@ -233,24 +239,45 @@ object EvaluationEngine {
                 if (matched) matchedCount++
             }
 
+            outOfOrderWords = bestHyp.alignment.outOfOrderTargetIndices
+                .filter { idx -> idx in targetWords.indices && !combinedMatches[idx] }
+                .map { idx -> targetWords[idx] }
+
             matchRatio = if (targetWords.isNotEmpty()) {
                 matchedCount.toFloat() / targetWords.size
             } else 0f
 
-            // Reconcile pure STT homophone/phonetic mishearings in displayed transcript
-            // when the student genuinely spoke the phrase (keeps genuinely wrong words visible).
-            displaySpokenText = buildCleanDisplayTranscript(
-                primaryRaw = bestHyp.rawText,
-                primaryTokens = bestHyp.spokenTokens,
-                targetWords = targetWords,
-                matchedTokenIndices = bestHyp.matchedTokenIndices,
-                matchRatio = matchRatio
-            )
+            // Reconcile pure STT homophone/phonetic mishearings in displayed transcript only when
+            // the student spoke in proper order (keep wrong-order transcripts visible as spoken).
+            displaySpokenText = if (outOfOrderWords.isEmpty()) {
+                buildCleanDisplayTranscript(
+                    primaryRaw = bestHyp.rawText,
+                    primaryTokens = bestHyp.spokenTokens,
+                    targetWords = targetWords,
+                    matchedTokenIndices = bestHyp.alignment.matchedTokenIndices,
+                    matchRatio = matchRatio
+                )
+            } else {
+                bestHyp.rawText
+            }
 
-            pronunciationScore = if (matchedCount == 0) {
+            val basePronunciationScore = if (matchedCount == 0) {
                 (25 + (bestHyp.spokenTokens.size * 2).coerceAtMost(10)).coerceIn(25, 35)
             } else {
                 (matchRatio * 75 + 23).toInt().coerceIn(35, 98)
+            }
+
+            val outOfOrderCount = outOfOrderWords.size
+            pronunciationScore = if (outOfOrderCount > 0) {
+                val orderPenalty = outOfOrderCount * 14
+                val maxOrderScore = when {
+                    outOfOrderCount >= 3 -> 55
+                    outOfOrderCount == 2 -> 65
+                    else -> 74
+                }
+                (basePronunciationScore - orderPenalty).coerceIn(25, maxOrderScore)
+            } else {
+                basePronunciationScore
             }
         } else {
             // Open speech pronunciation based on word length & phoneme clarity
@@ -260,7 +287,12 @@ object EvaluationEngine {
         // 2. Fluency Score
         val wordCount = words.size
         val fluencyScore = if (hasTarget) {
-            ((matchRatio * 36) + 60).toInt().coerceIn(55, 96)
+            val baseFluency = ((matchRatio * 36) + 60).toInt().coerceIn(55, 96)
+            if (outOfOrderWords.isNotEmpty()) {
+                (baseFluency - (outOfOrderWords.size * 8)).coerceIn(45, 74)
+            } else {
+                baseFluency
+            }
         } else {
             when {
                 wordCount >= 15 -> 92
@@ -294,7 +326,8 @@ object EvaluationEngine {
 
         // Overall Weighted Score
         val overallScore = if (hasTarget) {
-            ((pronunciationScore * 0.45) + (fluencyScore * 0.25) + (grammarScore * 0.15) + (vocabularyScore * 0.15)).toInt()
+            val weighted = ((pronunciationScore * 0.45) + (fluencyScore * 0.25) + (grammarScore * 0.15) + (vocabularyScore * 0.15)).toInt()
+            if (outOfOrderWords.isNotEmpty()) weighted.coerceAtMost(74) else weighted
         } else {
             ((pronunciationScore * 0.35) + (fluencyScore * 0.25) + (grammarScore * 0.20) + (vocabularyScore * 0.20)).toInt()
         }
@@ -309,6 +342,10 @@ object EvaluationEngine {
                     feedbackBuilder.append("Spot-on pronunciation! All ${phonemeMatches.size} target word(s) matched clearly.")
                 matchedCount == 0 ->
                     feedbackBuilder.append("Your speech did not match the target phrase yet. Listen to the guide and try again.")
+                outOfOrderWords.isNotEmpty() && outOfOrderWords.size == missedWords.size ->
+                    feedbackBuilder.append("Wrong word order! Matched $matchedCount of ${phonemeMatches.size} words in order. Say in the exact order shown: ${outOfOrderWords.take(4).joinToString(", ")}.")
+                outOfOrderWords.isNotEmpty() ->
+                    feedbackBuilder.append("Wrong word order & missed words ($matchedCount of ${phonemeMatches.size} in order). Fix: ${missedWords.take(4).joinToString(", ")}.")
                 else ->
                     feedbackBuilder.append("Matched $matchedCount of ${phonemeMatches.size} words. Practice saying: ${missedWords.take(4).joinToString(", ")}.")
             }
@@ -322,6 +359,8 @@ object EvaluationEngine {
         }
 
         val suggestedImprovement = when {
+            hasTarget && outOfOrderWords.isNotEmpty() ->
+                "Say the words in the exact order shown. Fix: ${missedWords.take(4).joinToString(", ")}"
             hasTarget && missedWords.isNotEmpty() ->
                 "Practice these word(s) slowly: ${missedWords.take(4).joinToString(", ")}"
             hasTarget -> "Great clarity on \"$targetPhrase\"!"
@@ -369,97 +408,170 @@ object EvaluationEngine {
             .split("\\s+".toRegex())
             .filter { it.isNotBlank() }
 
+    private data class MonotonicAlignmentResult(
+        val matched: List<Boolean>,
+        val matchedTokenIndices: List<Int?>,
+        val exactCount: Int,
+        val outOfOrderTargetIndices: List<Int>
+    )
+
     /**
-     * Matches each target word against spoken tokens using two passes:
-     * Pass 1: Strict exact/high-similarity/homophone anchors.
-     * Pass 2: Positional & broad STT phonetic matching for remaining words (catches Android STT
-     *         confusions like "washed"->"vast", "quiet"->"quite", "valley"->"belly" without false positives).
+     * Aligns target words against spoken tokens in strict left-to-right (monotonic) order:
+     * Pass 1: Dynamic programming optimal monotonic alignment for exact/strong/homophone/contraction matches
+     *         (with positional closeness tie-breaking so in-place words win over displaced duplicates).
+     * Pass 2: Broad accent/STT-tolerant phonetic matching strictly inside monotonic gaps between anchors.
+     * Pass 3: Out-of-order detection for any unmatched target word that was actually spoken elsewhere.
      */
     private fun matchTargetWordsAgainstSpoken(
         targetWords: List<String>,
         spokenWords: List<String>
-    ): Triple<List<Boolean>, List<Int?>, Int> {
-        if (targetWords.isEmpty()) return Triple(emptyList(), emptyList(), 0)
-        if (spokenWords.isEmpty()) return Triple(List(targetWords.size) { false }, List(targetWords.size) { null }, 0)
+    ): MonotonicAlignmentResult {
+        val m = targetWords.size
+        val n = spokenWords.size
+        if (m == 0) return MonotonicAlignmentResult(emptyList(), emptyList(), 0, emptyList())
+        if (n == 0) return MonotonicAlignmentResult(List(m) { false }, List(m) { null }, 0, emptyList())
 
-        val matched = MutableList(targetWords.size) { false }
-        val matchedTokenIndex = MutableList<Int?>(targetWords.size) { null }
+        // DP table: dp[i][j] = best monotonic alignment score for target[i..m-1] vs spoken[j..n-1]
+        // choice codes: 0 = skip target[i], 1 = skip spoken[j], 2 = 1-to-1 match, 3 = 1-to-2 match, 4 = 2-to-1 match
+        val dp = Array(m + 1) { IntArray(n + 1) }
+        val choice = Array(m + 1) { IntArray(n + 1) }
+
+        for (i in m - 1 downTo 0) {
+            for (j in n - 1 downTo 0) {
+                var bestScore = dp[i + 1][j]
+                var bestChoice = 0
+
+                if (dp[i][j + 1] > bestScore) {
+                    bestScore = dp[i][j + 1]
+                    bestChoice = 1
+                }
+
+                val tWord = targetWords[i]
+                val sWord = spokenWords[j]
+                val expectedIdx = estimateSpokenIndex(i, m, n)
+                val closenessBonus = (30 - abs(j - expectedIdx) * 6).coerceAtLeast(0)
+
+                // 1-to-1 exact or strong match
+                if (tWord == sWord) {
+                    val candidate = 10_500 + closenessBonus + dp[i + 1][j + 1]
+                    if (candidate > bestScore) {
+                        bestScore = candidate
+                        bestChoice = 2
+                    }
+                } else if (isStrongWordMatch(tWord, sWord)) {
+                    val candidate = 10_000 + closenessBonus + dp[i + 1][j + 1]
+                    if (candidate > bestScore) {
+                        bestScore = candidate
+                        bestChoice = 2
+                    }
+                }
+
+                // 1-to-2 match: target single word split into two adjacent spoken tokens (e.g. "sunlight" <-> "sun light", "dont" <-> "do not")
+                if (j + 1 < n && isMergedPairMatch(tWord, spokenWords[j], spokenWords[j + 1])) {
+                    val candidate = 9_800 + closenessBonus + dp[i + 1][j + 2]
+                    if (candidate > bestScore) {
+                        bestScore = candidate
+                        bestChoice = 3
+                    }
+                }
+
+                // 2-to-1 match: two adjacent target words spoken as one token (e.g. "do not" <-> "dont", "sun light" <-> "sunlight")
+                if (i + 1 < m && isMergedPairMatch(sWord, targetWords[i], targetWords[i + 1])) {
+                    val candidate = 19_600 + closenessBonus + dp[i + 2][j + 1]
+                    if (candidate > bestScore) {
+                        bestScore = candidate
+                        bestChoice = 4
+                    }
+                }
+
+                dp[i][j] = bestScore
+                choice[i][j] = bestChoice
+            }
+        }
+
+        val matched = MutableList(m) { false }
+        val matchedTokenIndex = MutableList<Int?>(m) { null }
         val usedSpokenIndices = mutableSetOf<Int>()
         var exactCount = 0
 
-        val joinedSpoken = spokenWords.joinToString("")
-        val expandedSpokenWords = spokenWords.flatMap { token ->
-            commonContractionExpansions[token]?.split(" ") ?: listOf(token)
-        }
-
-        // Pass 1: Strong matches (exact, Damerau-Levenshtein >= 0.72, homophones, strict phonetic)
-        for (i in targetWords.indices) {
-            val tWord = targetWords[i]
-            val expectedIdx = estimateSpokenIndex(i, targetWords.size, spokenWords.size)
-
-            // Prefer closest unused token first
-            val candidateOrder = spokenWords.indices.sortedBy { idx ->
-                abs(idx - expectedIdx) + if (idx in usedSpokenIndices) 100 else 0
-            }
-
-            var bestIdx: Int? = null
-            var isExact = false
-
-            for (j in candidateOrder) {
-                val sWord = spokenWords[j]
-                if (sWord == tWord) {
-                    bestIdx = j
-                    isExact = true
-                    break
+        // Backtrack optimal monotonic path
+        var ci = 0
+        var cj = 0
+        while (ci < m && cj < n) {
+            when (choice[ci][cj]) {
+                0 -> ci++
+                1 -> cj++
+                2 -> {
+                    matched[ci] = true
+                    matchedTokenIndex[ci] = cj
+                    usedSpokenIndices.add(cj)
+                    if (targetWords[ci] == spokenWords[cj]) exactCount++
+                    ci++
+                    cj++
                 }
-                if (isStrongWordMatch(tWord, sWord)) {
-                    bestIdx = j
-                    break
+                3 -> {
+                    matched[ci] = true
+                    matchedTokenIndex[ci] = cj
+                    usedSpokenIndices.add(cj)
+                    usedSpokenIndices.add(cj + 1)
+                    ci++
+                    cj += 2
                 }
-            }
-
-            if (bestIdx != null) {
-                matched[i] = true
-                matchedTokenIndex[i] = bestIdx
-                usedSpokenIndices.add(bestIdx)
-                if (isExact) exactCount++
-            } else if (expandedSpokenWords.any { it == tWord }) {
-                matched[i] = true
-                exactCount++
-            } else if (
-                (targetWords.size == 1 && joinedSpoken.isNotBlank() && damerauLevenshteinSimilarity(tWord, joinedSpoken) >= 0.72) ||
-                (tWord.length >= 4 && joinedSpoken.contains(tWord))
-            ) {
-                matched[i] = true
-            } else {
-                // Check adjacent bigram split by STT (e.g., "sun light" for "sunlight")
-                for (j in 0 until spokenWords.size - 1) {
-                    val merged = spokenWords[j] + spokenWords[j + 1]
-                    if (damerauLevenshteinSimilarity(tWord, merged) >= 0.80) {
-                        matched[i] = true
-                        matchedTokenIndex[i] = j
-                        usedSpokenIndices.add(j)
-                        usedSpokenIndices.add(j + 1)
-                        break
-                    }
+                4 -> {
+                    matched[ci] = true
+                    matched[ci + 1] = true
+                    matchedTokenIndex[ci] = cj
+                    matchedTokenIndex[ci + 1] = cj
+                    usedSpokenIndices.add(cj)
+                    ci += 2
+                    cj++
                 }
+                else -> ci++
             }
         }
 
-        // Pass 2: Broad accent/STT-tolerant phonetic matching for remaining words
-        // Enabled when word is positionally aligned or phrase already has strong anchor context
-        val anchorRatio = matched.count { it }.toFloat() / max(1, targetWords.size)
-        for (i in targetWords.indices) {
+        // Single-word target fallback when Android STT splits a long word into 3+ fragments
+        if (m == 1 && !matched[0]) {
+            val joinedSpoken = spokenWords.joinToString("")
+            if (joinedSpoken.isNotBlank() && damerauLevenshteinSimilarity(targetWords[0], joinedSpoken) >= 0.72) {
+                matched[0] = true
+                matchedTokenIndex[0] = 0
+                usedSpokenIndices.addAll(spokenWords.indices)
+            }
+        }
+
+        // Pass 2: Broad accent/STT-tolerant phonetic matching strictly within monotonic gaps
+        val anchorRatio = matched.count { it }.toFloat() / max(1, m)
+        for (i in 0 until m) {
             if (matched[i]) continue
             val tWord = targetWords[i]
-            val expectedIdx = estimateSpokenIndex(i, targetWords.size, spokenWords.size)
-            val candidateOrder = spokenWords.indices.sortedBy { idx ->
-                abs(idx - expectedIdx) + if (idx in usedSpokenIndices) 100 else 0
-            }
+            val expectedIdx = estimateSpokenIndex(i, m, n)
 
-            for (j in candidateOrder) {
+            var minSpokenIdx = 0
+            for (k in i - 1 downTo 0) {
+                val prevIdx = matchedTokenIndex[k]
+                if (prevIdx != null) {
+                    minSpokenIdx = prevIdx + 1
+                    break
+                }
+            }
+            var maxSpokenIdx = n - 1
+            for (k in i + 1 until m) {
+                val nextIdx = matchedTokenIndex[k]
+                if (nextIdx != null) {
+                    maxSpokenIdx = nextIdx - 1
+                    break
+                }
+            }
+            if (minSpokenIdx > maxSpokenIdx) continue
+
+            val gapCandidates = (minSpokenIdx..maxSpokenIdx)
+                .filter { it !in usedSpokenIndices }
+                .sortedBy { abs(it - expectedIdx) }
+
+            for (j in gapCandidates) {
                 val sWord = spokenWords[j]
-                val aligned = abs(j - expectedIdx) <= 2 || targetWords.size <= 3
+                val aligned = abs(j - expectedIdx) <= 2 || m <= 3
                 if (isBroadSttMatch(tWord, sWord, isPositionallyAligned = aligned, hasPhraseContext = anchorRatio >= 0.35f)) {
                     matched[i] = true
                     matchedTokenIndex[i] = j
@@ -469,7 +581,42 @@ object EvaluationEngine {
             }
         }
 
-        return Triple(matched, matchedTokenIndex, exactCount)
+        // Pass 3: Detect unmatched target words that were spoken in the wrong position/order
+        val outOfOrderTargetIndices = mutableListOf<Int>()
+        val consumedOutOfOrderSpoken = mutableSetOf<Int>()
+        for (i in 0 until m) {
+            if (matched[i]) continue
+            val tWord = targetWords[i]
+            val displacedIdx = spokenWords.indices.firstOrNull { j ->
+                j !in usedSpokenIndices &&
+                    j !in consumedOutOfOrderSpoken &&
+                    (spokenWords[j] == tWord || isStrongWordMatch(tWord, spokenWords[j]))
+            }
+            if (displacedIdx != null) {
+                outOfOrderTargetIndices.add(i)
+                consumedOutOfOrderSpoken.add(displacedIdx)
+            }
+        }
+
+        return MonotonicAlignmentResult(
+            matched = matched,
+            matchedTokenIndices = matchedTokenIndex,
+            exactCount = exactCount,
+            outOfOrderTargetIndices = outOfOrderTargetIndices
+        )
+    }
+
+    private fun isMergedPairMatch(singleWord: String, firstPart: String, secondPart: String): Boolean {
+        if (commonContractionExpansions[singleWord] == "$firstPart $secondPart") return true
+        val merged = firstPart + secondPart
+        if (singleWord == merged) return true
+        if (singleWord.length < 4 || firstPart.length < 2 || secondPart.length < 2) return false
+        if (abs(singleWord.length - merged.length) > 1) return false
+        val mergedDist = damerauLevenshteinDistance(singleWord, merged)
+        val firstDist = damerauLevenshteinDistance(singleWord, firstPart)
+        val secondDist = damerauLevenshteinDistance(singleWord, secondPart)
+        return mergedDist < min(firstDist, secondDist) &&
+            damerauLevenshteinSimilarity(singleWord, merged) >= 0.85
     }
 
     private fun estimateSpokenIndex(targetIdx: Int, targetSize: Int, spokenSize: Int): Int {

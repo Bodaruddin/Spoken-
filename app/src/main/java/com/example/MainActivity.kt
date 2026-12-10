@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.model.Role
@@ -26,6 +28,7 @@ import com.example.ui.screens.teacher.TeacherMainScreen
 import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.*
 import com.example.util.CertificatePdfGenerator
+import com.example.util.ExamFocusGuard
 import com.example.util.ExamScreenshotProtectionEffect
 
 class MainActivity : ComponentActivity() {
@@ -38,6 +41,19 @@ class MainActivity : ComponentActivity() {
                 SpeaklyApp()
             }
         }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        ExamFocusGuard.onUserLeaveHint(isChangingConfigurations = isChangingConfigurations)
+    }
+
+    override fun onMultiWindowModeChanged(
+        isInMultiWindowMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        ExamFocusGuard.onMultiWindowChanged(isInMultiWindowMode)
     }
 }
 
@@ -59,6 +75,7 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     val activeStudentExam by viewModel.activeStudentExam.collectAsState()
     val activeExamReview by viewModel.activeExamReview.collectAsState()
     val activeExamCertificate by viewModel.activeExamCertificate.collectAsState()
+    val examAutoSubmitNotice by viewModel.examAutoSubmitNotice.collectAsState()
 
     // Prevent screenshots, screen recording, and Recents thumbnails while taking or reviewing an exam
     ExamScreenshotProtectionEffect(enabled = activeStudentExam != null || activeExamReview != null)
@@ -202,6 +219,83 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                             viewModel.openExamReview(exam, newSub)
                         } else {
                             viewModel.openExamCertificate(newSub)
+                        }
+                    },
+                    onAutoSubmittedForLeaving = { reason, answersMap, writtenMap, timeTakenSeconds ->
+                        val newSub = viewModel.submitStudentExam(
+                            examId = exam.id,
+                            selectedAnswers = answersMap,
+                            timeTakenSeconds = timeTakenSeconds,
+                            writtenAnswers = writtenMap
+                        )
+                        val answeredCount = exam.questions.count { q ->
+                            if (q.questionType == com.example.data.model.ExamQuestionType.LONG_ANSWER) {
+                                !writtenMap[q.id].isNullOrBlank()
+                            } else {
+                                answersMap.containsKey(q.id)
+                            }
+                        }
+                        viewModel.closeStudentExam()
+                        viewModel.showExamAutoSubmitNotice(
+                            exam = exam,
+                            submission = newSub,
+                            answeredCount = answeredCount,
+                            totalQuestions = exam.questionsCount,
+                            reason = reason
+                        )
+                    }
+                )
+            }
+
+            examAutoSubmitNotice?.let { notice ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.dismissExamAutoSubmitNotice() },
+                    title = {
+                        Text(
+                            text = "⚠️ Exam Auto-Submitted",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = notice.reason.detail,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Your exam \"${notice.exam.title}\" was automatically submitted with ${notice.answeredCount} of ${notice.totalQuestions} completed question(s)."
+                            )
+                            Text(
+                                text = if (notice.submission.gradingStatus == "PENDING_REVIEW") {
+                                    "Your completed answers have been sent to your teacher for review."
+                                } else {
+                                    "Recorded Score: ${notice.submission.scoreObtained}/${notice.submission.totalMarks} (${notice.submission.percentage}%)."
+                                },
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.dismissExamAutoSubmitNotice()
+                                if (notice.submission.gradingStatus == "PENDING_REVIEW") {
+                                    viewModel.openExamReview(notice.exam, notice.submission)
+                                } else {
+                                    viewModel.openExamReview(notice.exam, notice.submission)
+                                }
+                            },
+                            modifier = Modifier.testTag("exam_auto_submitted_view_result_btn")
+                        ) {
+                            Text("View Result")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { viewModel.dismissExamAutoSubmitNotice() },
+                            modifier = Modifier.testTag("exam_auto_submitted_ok_btn")
+                        ) {
+                            Text("OK")
                         }
                     }
                 )

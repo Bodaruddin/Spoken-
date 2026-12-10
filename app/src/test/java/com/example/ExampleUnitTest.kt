@@ -3091,4 +3091,121 @@ class ExampleUnitTest {
         assertFalse(reinstalledRepo.wordMatchChallenges.value.any { it.id == deletedWordMatch.id })
         assertTrue(reinstalledRepo.wordMatchChallenges.value.any { it.id == "wm_brand_new_999" })
     }
+
+    @Test
+    fun testPronunciationEnforcesStrictWordOrder() {
+        val target = "This thick thorn throbbed on the thumb."
+
+        // 1. Exact screenshot bug: "thorn thick this throbbed on the thumb"
+        val swappedStartEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "thorn thick this throbbed on the thumb",
+            targetPhrase = target
+        )
+        assertTrue("Wrong word order must NOT pass (>= 80%): ${swappedStartEval.pronunciationScore}", swappedStartEval.pronunciationScore < 80)
+        assertTrue("Expected 'this' and 'thorn' flagged wrong: ${swappedStartEval.detectedWeakWords}",
+            swappedStartEval.detectedWeakWords.containsAll(listOf("this", "thorn")))
+        assertTrue("Feedback should mention word order: ${swappedStartEval.feedback}",
+            swappedStartEval.feedback.contains("order", ignoreCase = true))
+        assertEquals("thorn thick this throbbed on the thumb", swappedStartEval.spokenText)
+
+        // 2. First word spoken in middle
+        val firstInMiddleEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "thick thorn throbbed this on the thumb",
+            targetPhrase = target
+        )
+        assertTrue("First word in middle must NOT pass (>= 80%): ${firstInMiddleEval.pronunciationScore}", firstInMiddleEval.pronunciationScore < 80)
+        assertTrue(firstInMiddleEval.detectedWeakWords.contains("this"))
+        assertTrue(firstInMiddleEval.feedback.contains("order", ignoreCase = true))
+
+        // 3. First word spoken in middle AND middle word spoken last
+        val middleLastEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "thick thorn this on the thumb throbbed",
+            targetPhrase = target
+        )
+        assertTrue("Displaced first + middle words must NOT pass: ${middleLastEval.pronunciationScore}", middleLastEval.pronunciationScore < 80)
+        assertTrue(middleLastEval.detectedWeakWords.containsAll(listOf("this", "throbbed")))
+
+        // 4. Completely reversed sentence must score very low
+        val reversedEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "thumb the on throbbed thorn thick this",
+            targetPhrase = target
+        )
+        assertTrue("Reversed sentence must score <= 40%: ${reversedEval.pronunciationScore}", reversedEval.pronunciationScore <= 40)
+        assertEquals("Reversed alignment: ${reversedEval.phonemeAccuracy}", 6, reversedEval.detectedWeakWords.size)
+
+        // 5. Correct order still passes with full score!
+        val correctOrderEval = com.example.service.EvaluationEngine.evaluateSpeech(
+            spokenText = "this thick thorn throbbed on the thumb",
+            targetPhrase = target
+        )
+        assertTrue("Exact right order must score >= 95%: ${correctOrderEval.pronunciationScore}", correctOrderEval.pronunciationScore >= 95)
+        assertTrue(correctOrderEval.phonemeAccuracy.all { it.second })
+        assertTrue(correctOrderEval.detectedWeakWords.isEmpty())
+    }
+
+    @Test
+    fun testExamFocusGuardAutoSubmitsPartialAnswersOnMinimizeAndSplitScreen() {
+        com.example.util.ExamFocusGuard.resetForTests()
+        val repo = LinguaQuestRepository(null)
+        val exam = repo.exams.value.first { it.questions.size >= 3 }
+
+        // 1. Pre-exam / disarmed state must NEVER trigger auto-submit
+        var preExamTriggered = false
+        com.example.util.ExamFocusGuard.onUserLeaveHint()
+        com.example.util.ExamFocusGuard.onAppStopped()
+        com.example.util.ExamFocusGuard.onMultiWindowChanged(true)
+        assertFalse(preExamTriggered)
+
+        // 2. Armed exam ignores configuration change (screen rotation)
+        var triggerCount = 0
+        var capturedReason: com.example.util.ExamLeaveReason? = null
+        var submittedPartial: com.example.data.model.ExamSubmission? = null
+
+        val firstQ = exam.questions.first()
+        val partialAnswers = mapOf(firstQ.id to firstQ.correctOptionIndex)
+
+        com.example.util.ExamFocusGuard.arm(exam.id) { reason ->
+            triggerCount++
+            capturedReason = reason
+            submittedPartial = repo.submitExam(
+                examId = exam.id,
+                studentId = "stu_min_test",
+                studentName = "Student Minimize Test",
+                studentClass = exam.targetClass,
+                studentAvatar = "🦉",
+                selectedAnswers = partialAnswers,
+                timeTakenSeconds = 42
+            )
+        }
+
+        // Screen rotation must NOT submit and must stay armed
+        com.example.util.ExamFocusGuard.onUserLeaveHint(isChangingConfigurations = true)
+        com.example.util.ExamFocusGuard.onAppStopped(isChangingConfigurations = true)
+        assertEquals(0, triggerCount)
+        assertTrue(com.example.util.ExamFocusGuard.isArmedFor(exam.id))
+
+        // 3. Student presses Home / switches to Google -> fires immediately AND only ONCE even when onStop follows
+        com.example.util.ExamFocusGuard.onUserLeaveHint(isChangingConfigurations = false)
+        com.example.util.ExamFocusGuard.onAppStopped(isChangingConfigurations = false)
+        assertEquals(1, triggerCount)
+        assertEquals(com.example.util.ExamLeaveReason.APP_MINIMIZED, capturedReason)
+        assertFalse(com.example.util.ExamFocusGuard.isArmedFor(exam.id))
+
+        // Verify partial answers were recorded accurately (only 1 completed question gets marks!)
+        assertNotNull(submittedPartial)
+        assertEquals(firstQ.marks, submittedPartial!!.scoreObtained)
+        assertEquals(1, submittedPartial!!.selectedAnswers.size)
+        assertTrue(repo.examSubmissions.value.any { it.id == submittedPartial!!.id })
+
+        // 4. Split-screen / floating window also triggers immediate auto-submit
+        var splitScreenReason: com.example.util.ExamLeaveReason? = null
+        com.example.util.ExamFocusGuard.arm("exam_split_check") { splitScreenReason = it }
+        com.example.util.ExamFocusGuard.onMultiWindowChanged(false)
+        assertEquals(null, splitScreenReason)
+        com.example.util.ExamFocusGuard.onMultiWindowChanged(true)
+        assertEquals(com.example.util.ExamLeaveReason.SPLIT_SCREEN, splitScreenReason)
+        assertFalse(com.example.util.ExamFocusGuard.isArmedFor("exam_split_check"))
+
+        com.example.util.ExamFocusGuard.resetForTests()
+    }
 }

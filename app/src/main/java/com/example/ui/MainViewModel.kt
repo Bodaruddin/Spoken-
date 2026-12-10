@@ -1562,12 +1562,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _activeExamCertificate = MutableStateFlow<ExamSubmission?>(null)
     val activeExamCertificate: StateFlow<ExamSubmission?> = _activeExamCertificate.asStateFlow()
 
+    data class ExamAutoSubmitNotice(
+        val exam: Exam,
+        val submission: ExamSubmission,
+        val answeredCount: Int,
+        val totalQuestions: Int,
+        val reason: com.example.util.ExamLeaveReason
+    )
+
+    private val _examAutoSubmitNotice = MutableStateFlow<ExamAutoSubmitNotice?>(null)
+    val examAutoSubmitNotice: StateFlow<ExamAutoSubmitNotice?> = _examAutoSubmitNotice.asStateFlow()
+
     fun openStudentExam(exam: Exam) {
+        _examAutoSubmitNotice.value = null
         _activeStudentExam.value = exam
     }
 
     fun closeStudentExam() {
         _activeStudentExam.value = null
+    }
+
+    fun showExamAutoSubmitNotice(
+        exam: Exam,
+        submission: ExamSubmission,
+        answeredCount: Int,
+        totalQuestions: Int,
+        reason: com.example.util.ExamLeaveReason
+    ) {
+        _examAutoSubmitNotice.value = ExamAutoSubmitNotice(
+            exam = exam,
+            submission = submission,
+            answeredCount = answeredCount,
+            totalQuestions = totalQuestions,
+            reason = reason
+        )
+    }
+
+    fun dismissExamAutoSubmitNotice() {
+        _examAutoSubmitNotice.value = null
     }
 
     fun openExamReview(exam: Exam, submission: ExamSubmission) {
@@ -2316,6 +2348,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeStudentExam.value = null
         _activeExamReview.value = null
         _activeExamCertificate.value = null
+        _examAutoSubmitNotice.value = null
     }
 
     fun switchRole(role: Role) {
@@ -2332,6 +2365,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeStudentExam.value = null
         _activeExamReview.value = null
         _activeExamCertificate.value = null
+        _examAutoSubmitNotice.value = null
         if (role == Role.STUDENT) {
             applyVoicePersonaForStudent(repository.currentUser.value.id)
             _selectedAdventureWorld.value = null

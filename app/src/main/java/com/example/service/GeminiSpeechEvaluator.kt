@@ -1432,14 +1432,14 @@ object GeminiSpeechEvaluator {
                 }
             }
 
-            // Target word accuracy analysis
-            val phonemeMatches = mutableListOf<Pair<String, Boolean>>()
-            if (!targetPhrase.isNullOrBlank()) {
-                val targetWords = targetPhrase.lowercase().replace("[^a-z0-9 ]".toRegex(), "").split("\\s+".toRegex())
-                val spokenLower = cleanSpoken.lowercase()
-                for (tw in targetWords) {
-                    phonemeMatches.add(tw to spokenLower.contains(tw))
-                }
+            // Target word accuracy analysis (uses monotonic order-preserving alignment)
+            val phonemeMatches = if (!targetPhrase.isNullOrBlank()) {
+                EvaluationEngine.evaluateSpeech(
+                    spokenText = cleanSpoken,
+                    targetPhrase = targetPhrase
+                ).phonemeAccuracy
+            } else {
+                emptyList()
             }
 
             val evaluation = SpeakingEvaluation(

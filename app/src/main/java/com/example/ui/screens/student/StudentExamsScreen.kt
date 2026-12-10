@@ -40,9 +40,14 @@ import com.example.ui.MainViewModel
 import com.example.ui.theme.*
 import com.example.util.CertificatePdfGenerator
 import com.example.util.DialogScreenshotProtectionEffect
+import com.example.util.ExamFocusGuard
+import com.example.util.ExamFocusProtectionEffect
+import com.example.util.ExamLeaveReason
 import com.example.util.ExamScreenshotProtectionEffect
 import com.example.util.ExamTimeFormatter
+import com.example.util.findActivity
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -809,9 +814,11 @@ private fun MetricPill(
 internal fun LiveExamModal(
     exam: Exam,
     onDismiss: () -> Unit,
-    onSubmit: (selectedAnswers: Map<String, Int>, writtenAnswers: Map<String, String>, timeTakenSeconds: Int) -> Unit
+    onSubmit: (selectedAnswers: Map<String, Int>, writtenAnswers: Map<String, String>, timeTakenSeconds: Int) -> Unit,
+    onAutoSubmittedForLeaving: ((ExamLeaveReason, Map<String, Int>, Map<String, String>, Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     ExamScreenshotProtectionEffect(enabled = true)
     var hasStarted by remember { mutableStateOf(false) }
     var currentQuestionIndex by remember { mutableStateOf(0) }
@@ -821,6 +828,30 @@ internal fun LiveExamModal(
     var effectiveDurationSeconds by remember(exam.id) { mutableIntStateOf(exam.durationMinutes * 60) }
     var showSubmitConfirmation by remember { mutableStateOf(false) }
     var modalNowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val hasSubmittedFlag = remember(exam.id) { AtomicBoolean(false) }
+
+    fun submitOnce(leaveReason: ExamLeaveReason? = null) {
+        if (!hasSubmittedFlag.compareAndSet(false, true)) return
+        showSubmitConfirmation = false
+        ExamFocusGuard.disarm(exam.id)
+        val timeTaken = (effectiveDurationSeconds - timeRemainingSeconds).coerceAtLeast(1)
+        val answersSnapshot = selectedAnswers.toMap()
+        val writtenSnapshot = writtenAnswers.toMap()
+        if (leaveReason != null && onAutoSubmittedForLeaving != null) {
+            onAutoSubmittedForLeaving(leaveReason, answersSnapshot, writtenSnapshot, timeTaken)
+        } else {
+            onSubmit(answersSnapshot, writtenSnapshot, timeTaken)
+        }
+    }
+
+    // Auto-submit immediately with completed answers if student minimizes, switches apps, or enters split-screen
+    ExamFocusProtectionEffect(
+        examId = exam.id,
+        enabled = hasStarted,
+        onLeaveDetected = { reason ->
+            submitOnce(leaveReason = reason)
+        }
+    )
 
     // Dismiss automatically if the scheduled window ends before the student presses Begin
     LaunchedEffect(hasStarted, exam.id) {
@@ -859,7 +890,7 @@ internal fun LiveExamModal(
             override fun onFinish() {
                 timeRemainingSeconds = 0
                 // Auto-submit exam when timer or access window reaches 0
-                onSubmit(selectedAnswers.toMap(), writtenAnswers.toMap(), effectiveDurationSeconds)
+                submitOnce(leaveReason = null)
             }
         }.start()
 
@@ -883,6 +914,16 @@ internal fun LiveExamModal(
                     currentTimeMillis = modalNowMillis,
                     onCancel = onDismiss,
                     onBegin = {
+                        val inMultiWindow = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N &&
+                            activity?.isInMultiWindowMode == true
+                        if (inMultiWindow) {
+                            Toast.makeText(
+                                context,
+                                "Please exit split-screen or floating window mode before starting the exam.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@PreExamBriefing
+                        }
                         val now = System.currentTimeMillis()
                         if (exam.isOpenForStudentAt(now)) {
                             hasStarted = true
@@ -985,6 +1026,35 @@ internal fun LiveExamModal(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // Anti-Minimize Exam Integrity Strip
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF2B1215),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("exam_anti_minimize_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = "Stay in app during exam",
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Do not minimize or switch apps — leaving auto-submits your exam immediately.",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFFDE68A)
+                            )
                         }
                     }
 
@@ -1347,9 +1417,7 @@ internal fun LiveExamModal(
             confirmButton = {
                 Button(
                     onClick = {
-                        showSubmitConfirmation = false
-                        val timeTaken = (effectiveDurationSeconds - timeRemainingSeconds).coerceAtLeast(1)
-                        onSubmit(selectedAnswers.toMap(), writtenAnswers.toMap(), timeTaken)
+                        submitOnce(leaveReason = null)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
                     modifier = Modifier.testTag("exam_confirm_submit_btn")
@@ -1486,6 +1554,11 @@ private fun PreExamBriefing(
                         icon = Icons.Rounded.VerifiedUser,
                         title = "Screenshot & Screen Recording Blocked",
                         desc = "Screenshots, screen recording, and app-switcher previews are disabled during this exam for academic integrity."
+                    )
+                    RuleItem(
+                        icon = Icons.Rounded.Lock,
+                        title = "App Lock & Auto-Submit Enabled",
+                        desc = "Do not minimize, switch apps, or open split-screen during the exam. Leaving the app immediately submits your exam with only the questions you completed so far."
                     )
                 }
             }
