@@ -59,9 +59,12 @@ import com.example.ui.TeacherTab
 import com.example.ui.screens.common.SpeakingAndPhoneticsManagement
 import com.example.ui.screens.common.SpeakingManageTab
 import com.example.ui.theme.*
+import com.example.util.DashboardMetricsCalculator
+import com.example.util.DashboardMetricsInput
 import com.example.util.ExamTimeFormatter
 import kotlinx.coroutines.delay
 import java.util.Calendar
+import kotlin.math.roundToInt
 
 @Composable
 fun TeacherMainScreen(
@@ -96,10 +99,84 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val currentUser by viewModel.currentUser.collectAsState()
     val submissions by viewModel.submissions.collectAsState()
     val students by viewModel.adminStudents.collectAsState()
+    val teachers by viewModel.adminTeachers.collectAsState()
+    val exams by viewModel.exams.collectAsState()
+    val examSubmissions by viewModel.examSubmissions.collectAsState()
+    val assignments by viewModel.assignments.collectAsState()
+    val academicClasses by viewModel.academicClasses.collectAsState()
     val wordMatches by viewModel.wordMatchChallenges.collectAsState()
+    val missingLetters by viewModel.missingLettersChallenges.collectAsState()
     val sentences by viewModel.sentenceBuilderChallenges.collectAsState()
-    val totalGames = wordMatches.size + sentences.size + 15
+    val listenChooses by viewModel.listenChooseChallenges.collectAsState()
+    val pronBattles by viewModel.pronunciationBattleChallenges.collectAsState()
+    val fastVocabs by viewModel.fastVocabularyChallenges.collectAsState()
+    val grammarQuestions by viewModel.grammarChallenges.collectAsState()
+    val pictureVocabs by viewModel.pictureVocabChallenges.collectAsState()
+    val adventureWorlds by viewModel.adventureWorlds.collectAsState()
+    val pronunciationDrills by viewModel.pronunciationDrills.collectAsState()
+    val speakingPrompts by viewModel.speakingPrompts.collectAsState()
+    val vocabularyWords by viewModel.vocabularyWords.collectAsState()
     val isAdminSession by viewModel.isAdminSession.collectAsState()
+
+    var selectedCohortScope by remember { mutableStateOf(DashboardMetricsInput.SCOPE_ALL_CLASSES) }
+    var showCohortDropdown by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.syncWithSupabase()
+    }
+
+    val cohortOptions = remember(academicClasses) {
+        listOf(
+            DashboardMetricsInput.SCOPE_ALL_CLASSES,
+            DashboardMetricsInput.SCOPE_ACTIVE_ONLY
+        ) + academicClasses
+    }
+
+    val metrics = remember(
+        students,
+        teachers,
+        submissions,
+        exams,
+        examSubmissions,
+        assignments,
+        wordMatches,
+        missingLetters,
+        sentences,
+        listenChooses,
+        pronBattles,
+        fastVocabs,
+        grammarQuestions,
+        pictureVocabs,
+        adventureWorlds,
+        pronunciationDrills,
+        speakingPrompts,
+        vocabularyWords,
+        selectedCohortScope
+    ) {
+        DashboardMetricsCalculator.calculate(
+            DashboardMetricsInput(
+                students = students,
+                teachers = teachers,
+                submissions = submissions,
+                exams = exams,
+                examSubmissions = examSubmissions,
+                assignments = assignments,
+                wordMatchChallengesCount = wordMatches.size,
+                missingLettersChallengesCount = missingLetters.size,
+                sentenceBuilderChallengesCount = sentences.size,
+                listenChooseChallengesCount = listenChooses.size,
+                pronunciationBattleChallengesCount = pronBattles.size,
+                fastVocabularyChallengesCount = fastVocabs.size,
+                grammarChallengesCount = grammarQuestions.size,
+                pictureVocabChallengesCount = pictureVocabs.size,
+                adventureWorlds = adventureWorlds,
+                pronunciationDrillsCount = pronunciationDrills.size,
+                speakingPromptsCount = speakingPrompts.size,
+                vocabularyWordsCount = vocabularyWords.size,
+                scopeFilter = selectedCohortScope
+            )
+        )
+    }
 
     LazyColumn(
         modifier = modifier
@@ -288,26 +365,91 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             )
         }
 
-        // Section: Classroom Overview & Metrics (Matching Screenshot 2x2 Grid)
+        // Section: Classroom Overview & Metrics (Live Real-Time Grid)
         item {
-
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BarChart,
-                        contentDescription = null,
-                        tint = Color(0xFF818CF8),
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = "Classroom Overview & Metrics",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = Color.White
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BarChart,
+                            contentDescription = null,
+                            tint = Color(0xFF818CF8),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = "Classroom Overview",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Box {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF1E1742),
+                            border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .clickable { showCohortDropdown = true }
+                                .testTag("teacher_kpi_scope_selector")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FilterList,
+                                    contentDescription = null,
+                                    tint = Color(0xFFC084FC),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = selectedCohortScope,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = Color(0xFFC084FC),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+
+                        DropdownMenu(
+                            expanded = showCohortDropdown,
+                            onDismissRequest = { showCohortDropdown = false }
+                        ) {
+                            cohortOptions.forEach { scope ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = scope,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (scope == selectedCohortScope) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedCohortScope = scope
+                                        showCohortDropdown = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Row 1: Enrolled Students & Pending Voice
@@ -317,23 +459,36 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 ) {
                     TeacherMetricCard(
                         title = "Enrolled Students",
-                        value = "${students.size.coerceAtLeast(6)}",
+                        value = "${metrics.totalStudents}",
                         icon = Icons.Rounded.Groups,
                         color = Color(0xFF38BDF8),
-                        modifier = Modifier.weight(1f),
-                        tag = "Active Cohort",
-                        growth = "+0% vs last week",
-                        watermarkIcon = Icons.Rounded.Groups
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("teacher_kpi_students_card"),
+                        tag = "${metrics.activeStudents} Active",
+                        growth = "${metrics.distinctClassesCount} ${if (metrics.distinctClassesCount == 1) "class" else "classes"} • ${metrics.needsHelpStudentsCount} <80%",
+                        watermarkIcon = Icons.Rounded.Groups,
+                        statusIcon = Icons.Rounded.People,
+                        statusColor = Color(0xFF38BDF8),
+                        onClick = { viewModel.selectTeacherTab(TeacherTab.STUDENTS) }
                     )
                     TeacherMetricCard(
                         title = "Pending Voice",
-                        value = "${submissions.count { it.status == "PENDING" }.coerceAtLeast(1)}",
+                        value = "${metrics.pendingVoiceSubmissions}",
                         icon = Icons.Rounded.Headphones,
                         color = Color(0xFFF59E0B),
-                        modifier = Modifier.weight(1f),
-                        tag = "Needs Review",
-                        growth = "-50% vs last week",
-                        watermarkIcon = Icons.Rounded.Mic
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("teacher_kpi_pending_voice_card"),
+                        tag = if (metrics.pendingVoiceSubmissions > 0) "Needs Review" else "All Reviewed",
+                        growth = "${metrics.gradedVoiceSubmissions} graded of ${metrics.totalVoiceSubmissions} total",
+                        watermarkIcon = Icons.Rounded.Mic,
+                        statusIcon = if (metrics.pendingVoiceSubmissions > 0) Icons.Rounded.PendingActions else Icons.Rounded.CheckCircle,
+                        statusColor = if (metrics.pendingVoiceSubmissions > 0) Color(0xFFFBBF24) else Color(0xFF4ADE80),
+                        onClick = {
+                            viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.SUBMISSIONS)
+                            viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW)
+                        }
                     )
                 }
 
@@ -344,23 +499,33 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 ) {
                     TeacherMetricCard(
                         title = "Avg Speaking Fluency",
-                        value = "84.2%",
+                        value = metrics.avgFluencyScoreFormatted,
                         icon = Icons.Rounded.Mic,
                         color = Color(0xFF10B981),
-                        modifier = Modifier.weight(1f),
-                        tag = "+3.2% This Wk",
-                        growth = "+3.2% vs last week",
-                        watermarkIcon = Icons.Rounded.TrendingUp
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("teacher_kpi_fluency_card"),
+                        tag = "Speak ${metrics.avgSpeakingScore.roundToInt()}%",
+                        growth = "${metrics.topFluencyStudentsCount} top performers (≥85%)",
+                        watermarkIcon = Icons.Rounded.TrendingUp,
+                        statusIcon = Icons.Rounded.Insights,
+                        statusColor = if (metrics.avgFluencyScore >= 80.0) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        onClick = { viewModel.selectTeacherTab(TeacherTab.STUDENTS) }
                     )
                     TeacherMetricCard(
                         title = "Active Practice Drills",
-                        value = "${totalGames.coerceAtLeast(25)}",
+                        value = "${metrics.totalPracticeDrills}",
                         icon = Icons.Rounded.SportsEsports,
                         color = Color(0xFFA855F7),
-                        modifier = Modifier.weight(1f),
-                        tag = "12 Categories",
-                        growth = "+25% vs last week",
-                        watermarkIcon = Icons.Rounded.SportsEsports
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("teacher_kpi_drills_card"),
+                        tag = "${metrics.activePracticeCategoriesCount} Categories",
+                        growth = "${metrics.totalSpeakingPrompts} prompts • ${metrics.totalPronunciationDrills} drills",
+                        watermarkIcon = Icons.Rounded.SportsEsports,
+                        statusIcon = Icons.Rounded.Extension,
+                        statusColor = Color(0xFFC084FC),
+                        onClick = { viewModel.selectTeacherTab(TeacherTab.GAMES) }
                     )
                 }
             }
@@ -510,7 +675,10 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW) }
+                    .clickable {
+                        viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.SUBMISSIONS)
+                        viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW)
+                    }
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -519,14 +687,19 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Review Spoken Submissions", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
-                        Text("${submissions.count { it.status == "PENDING" }} voice audio recordings waiting for grading", fontSize = 12.sp, color = Color(0xFFCBD5E1))
+                        val pendingLabel = when (metrics.pendingVoiceSubmissions) {
+                            0 -> "All ${metrics.totalVoiceSubmissions} voice recordings have been graded"
+                            1 -> "1 voice audio recording waiting for grading"
+                            else -> "${metrics.pendingVoiceSubmissions} voice audio recordings waiting for grading"
+                        }
+                        Text(pendingLabel, fontSize = 12.sp, color = Color(0xFFCBD5E1))
                     }
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = RoyalBlue)
                 }
             }
         }
 
-        // Weak Areas Alert Card
+        // Dynamic Cohort Attention & Phoneme Alerts Card (Computed from live student scores)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -540,9 +713,13 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("⚠️ Cohort Attention & Phoneme Alerts", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
-                    WeakAreaRow("Pronunciation: Voiced 'th' sounds (this, weather)", "4 students need drill")
-                    WeakAreaRow("Grammar: Irregular past tense agreement", "3 students need review")
-                    WeakAreaRow("Fluency: Response hesitation in impromptu talks", "Avg pause: 3.2s")
+                    metrics.cohortAlerts.forEach { alert ->
+                        WeakAreaRow(
+                            area = alert.title,
+                            count = alert.badge,
+                            isWarning = alert.isWarning
+                        )
+                    }
                 }
             }
         }
@@ -9573,8 +9750,11 @@ fun TeacherMetricCard(
     color: Color,
     modifier: Modifier = Modifier,
     tag: String = "Active",
-    growth: String = "+0% vs last week",
-    watermarkIcon: ImageVector? = null
+    growth: String = "",
+    watermarkIcon: ImageVector? = null,
+    statusIcon: ImageVector = Icons.Rounded.Insights,
+    statusColor: Color = Color(0xFF4ADE80),
+    onClick: (() -> Unit)? = null
 ) {
     val cardBg = when (color) {
         Color(0xFF38BDF8) -> listOf(Color(0xFF071A3C), Color(0xFF030D20))
@@ -9588,7 +9768,7 @@ fun TeacherMetricCard(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = BorderStroke(1.5.dp, color.copy(alpha = 0.85f)),
-        modifier = modifier
+        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
     ) {
         Box(
             modifier = Modifier
@@ -9660,7 +9840,7 @@ fun TeacherMetricCard(
                     }
                 }
 
-                // Middle Content: Big Number on top, Label below it (matching screenshot!)
+                // Middle Content: Big Number on top, Label below it
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -9682,23 +9862,24 @@ fun TeacherMetricCard(
                     )
                 }
 
-                // Bottom row: growth trend
+                // Bottom row: live breakdown indicator
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
+                        imageVector = statusIcon,
                         contentDescription = null,
-                        tint = Color(0xFF4ADE80),
+                        tint = statusColor,
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = growth,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF4ADE80),
-                        maxLines = 1
+                        color = statusColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -9871,14 +10052,27 @@ fun TeacherQuickActionCard(
 }
 
 @Composable
-fun WeakAreaRow(area: String, count: String) {
+fun WeakAreaRow(area: String, count: String, isWarning: Boolean = true) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(area, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color.White, modifier = Modifier.weight(1f))
-        Text(count, fontSize = 11.sp, color = CoralAccent, fontWeight = FontWeight.Bold)
+        Text(
+            text = area,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 8.dp)
+        )
+        Text(
+            text = count,
+            fontSize = 11.sp,
+            color = if (isWarning) CoralAccent else EmeraldSuccess,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 @Composable

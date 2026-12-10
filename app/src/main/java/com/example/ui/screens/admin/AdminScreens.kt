@@ -63,6 +63,9 @@ import com.example.ui.screens.teacher.VocabularyChallengeEditorDialog
 import com.example.ui.screens.teacher.VocabularyChallengeModeConfigDialog
 import com.example.ui.screens.teacher.formatVocabularyChallengeCardContent
 import com.example.ui.theme.*
+import com.example.util.DashboardMetricsCalculator
+import com.example.util.DashboardMetricsInput
+import kotlin.math.roundToInt
 
 @Composable
 fun AdminMainScreen(
@@ -96,12 +99,86 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val currentUser by viewModel.currentUser.collectAsState()
     val students by viewModel.adminStudents.collectAsState()
     val teachers by viewModel.adminTeachers.collectAsState()
+    val submissions by viewModel.submissions.collectAsState()
+    val exams by viewModel.exams.collectAsState()
+    val examSubmissions by viewModel.examSubmissions.collectAsState()
+    val assignments by viewModel.assignments.collectAsState()
+    val announcements by viewModel.announcements.collectAsState()
+    val academicClasses by viewModel.academicClasses.collectAsState()
     val wordMatches by viewModel.wordMatchChallenges.collectAsState()
+    val missingLetters by viewModel.missingLettersChallenges.collectAsState()
     val sentences by viewModel.sentenceBuilderChallenges.collectAsState()
-    val totalGames = wordMatches.size + sentences.size + 15
+    val listenChooses by viewModel.listenChooseChallenges.collectAsState()
+    val pronBattles by viewModel.pronunciationBattleChallenges.collectAsState()
+    val fastVocabs by viewModel.fastVocabularyChallenges.collectAsState()
+    val grammarQuestions by viewModel.grammarChallenges.collectAsState()
+    val pictureVocabs by viewModel.pictureVocabChallenges.collectAsState()
+    val adventureWorlds by viewModel.adventureWorlds.collectAsState()
+    val pronunciationDrills by viewModel.pronunciationDrills.collectAsState()
+    val speakingPrompts by viewModel.speakingPrompts.collectAsState()
+    val vocabularyWords by viewModel.vocabularyWords.collectAsState()
 
-    var selectedRange by remember { mutableStateOf("This Month") }
-    var showRangeDropdown by remember { mutableStateOf(false) }
+    var selectedScope by remember { mutableStateOf(DashboardMetricsInput.SCOPE_ALL_CLASSES) }
+    var showScopeDropdown by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.syncWithSupabase()
+    }
+
+    val scopeOptions = remember(academicClasses) {
+        listOf(
+            DashboardMetricsInput.SCOPE_ALL_CLASSES,
+            DashboardMetricsInput.SCOPE_ACTIVE_ONLY
+        ) + academicClasses
+    }
+
+    val metrics = remember(
+        students,
+        teachers,
+        submissions,
+        exams,
+        examSubmissions,
+        assignments,
+        announcements,
+        wordMatches,
+        missingLetters,
+        sentences,
+        listenChooses,
+        pronBattles,
+        fastVocabs,
+        grammarQuestions,
+        pictureVocabs,
+        adventureWorlds,
+        pronunciationDrills,
+        speakingPrompts,
+        vocabularyWords,
+        selectedScope
+    ) {
+        DashboardMetricsCalculator.calculate(
+            DashboardMetricsInput(
+                students = students,
+                teachers = teachers,
+                submissions = submissions,
+                exams = exams,
+                examSubmissions = examSubmissions,
+                assignments = assignments,
+                announcements = announcements,
+                wordMatchChallengesCount = wordMatches.size,
+                missingLettersChallengesCount = missingLetters.size,
+                sentenceBuilderChallengesCount = sentences.size,
+                listenChooseChallengesCount = listenChooses.size,
+                pronunciationBattleChallengesCount = pronBattles.size,
+                fastVocabularyChallengesCount = fastVocabs.size,
+                grammarChallengesCount = grammarQuestions.size,
+                pictureVocabChallengesCount = pictureVocabs.size,
+                adventureWorlds = adventureWorlds,
+                pronunciationDrillsCount = pronunciationDrills.size,
+                speakingPromptsCount = speakingPrompts.size,
+                vocabularyWordsCount = vocabularyWords.size,
+                scopeFilter = selectedScope
+            )
+        )
+    }
 
     LazyColumn(
         modifier = modifier
@@ -268,13 +345,15 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         )
                     }
 
-                    // Dropdown Range Selector
+                    // Dropdown Scope Selector (Filters live KPI metrics)
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = Color(0xFF1E1742),
                             border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
-                            modifier = Modifier.clickable { showRangeDropdown = true }
+                            modifier = Modifier
+                                .clickable { showScopeDropdown = true }
+                                .testTag("admin_kpi_scope_selector")
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -282,13 +361,13 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    imageVector = Icons.Rounded.FilterList,
                                     contentDescription = null,
                                     tint = Color(0xFFC084FC),
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = selectedRange,
+                                    text = selectedScope,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White
@@ -303,15 +382,21 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         }
 
                         DropdownMenu(
-                            expanded = showRangeDropdown,
-                            onDismissRequest = { showRangeDropdown = false }
+                            expanded = showScopeDropdown,
+                            onDismissRequest = { showScopeDropdown = false }
                         ) {
-                            listOf("This Month", "Last Month", "This Semester", "All Time").forEach { range ->
+                            scopeOptions.forEach { scope ->
                                 DropdownMenuItem(
-                                    text = { Text(range, fontSize = 12.sp) },
+                                    text = {
+                                        Text(
+                                            text = scope,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (scope == selectedScope) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    },
                                     onClick = {
-                                        selectedRange = range
-                                        showRangeDropdown = false
+                                        selectedScope = scope
+                                        showScopeDropdown = false
                                     }
                                 )
                             }
@@ -323,12 +408,17 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     AdminKpiCard(
                         title = "Total Students",
-                        value = "${students.size.coerceAtLeast(6)}",
-                        tag = "Enrolled",
-                        growth = "+20% vs last month",
+                        value = "${metrics.totalStudents}",
+                        tag = "${metrics.distinctClassesCount} ${if (metrics.distinctClassesCount == 1) "Class" else "Classes"}",
+                        growth = "${metrics.activeStudents} active • ${metrics.inactiveStudents} inactive",
                         color = Color(0xFF38BDF8),
                         watermarkIcon = Icons.Rounded.Groups,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.People,
+                        statusColor = Color(0xFF38BDF8),
+                        onClick = { viewModel.selectAdminTab(AdminTab.STUDENTS) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_students_card")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.School,
@@ -340,27 +430,37 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
                     AdminKpiCard(
                         title = "Faculty Teachers",
-                        value = "${teachers.size.coerceAtLeast(3)}",
-                        tag = "Faculty",
-                        growth = "+0% vs last month",
+                        value = "${metrics.totalTeachers}",
+                        tag = "${metrics.activeTeachers} Active",
+                        growth = "${metrics.totalExams} exams • ${metrics.totalAssignments} tasks",
                         color = Color(0xFFA855F7),
                         watermarkIcon = Icons.Rounded.Groups,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.VerifiedUser,
+                        statusColor = Color(0xFFC084FC),
+                        onClick = { viewModel.selectAdminTab(AdminTab.TEACHERS) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_teachers_card")
                     ) {
                         Text("👩‍🏫", fontSize = 22.sp)
                     }
                 }
 
-                // Row 2: Daily Active Users & Avg Speaking Score
+                // Row 2: Active Learners & Avg Speaking Score
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     AdminKpiCard(
-                        title = "Daily Active Users",
-                        value = "${students.count { it.isActive }.coerceAtLeast(5)}",
-                        tag = "Live Today",
-                        growth = "+25% vs last month",
+                        title = "Active Learners",
+                        value = "${metrics.activeStudents}",
+                        tag = "${metrics.activeRatePercent}% Active",
+                        growth = "${metrics.activeStreakStudents} with active streak",
                         color = Color(0xFF10B981),
                         watermarkIcon = Icons.Rounded.BarChart,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.LocalFireDepartment,
+                        statusColor = Color(0xFF4ADE80),
+                        onClick = { viewModel.selectAdminTab(AdminTab.STUDENTS) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_active_card")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Bolt,
@@ -372,12 +472,17 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
                     AdminKpiCard(
                         title = "Avg Speaking Score",
-                        value = "84.2%",
-                        tag = "+4.1% MoM",
-                        growth = "+4.1% vs last month",
+                        value = metrics.avgSpeakingScoreFormatted,
+                        tag = "${metrics.scoredStudentsCount} Rated",
+                        growth = "Pron ${metrics.avgPronunciationScore.roundToInt()}% • Flu ${metrics.avgFluencyScore.roundToInt()}%",
                         color = Color(0xFFF59E0B),
                         watermarkIcon = Icons.Rounded.TrendingUp,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.Insights,
+                        statusColor = if (metrics.avgSpeakingScore >= 80.0) Color(0xFF4ADE80) else Color(0xFFFBBF24),
+                        onClick = { viewModel.selectAdminTab(AdminTab.STUDENTS) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_speaking_card")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.WorkspacePremium,
@@ -388,17 +493,22 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     }
                 }
 
-                // Row 3: Arcade Challenges & Voice Practice Hours
+                // Row 3: Arcade Challenges & Voice Practice Time
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     AdminKpiCard(
                         title = "Arcade Challenges",
-                        value = "$totalGames",
-                        tag = "12 Modes",
-                        growth = "+15% vs last month",
+                        value = "${metrics.totalArcadeChallenges}",
+                        tag = "${metrics.activeGameModesCount} Modes",
+                        growth = "${metrics.totalAdventureMissions} adventure missions",
                         color = Color(0xFF06B6D4),
                         watermarkIcon = Icons.Rounded.SportsEsports,
                         tagIcon = Icons.Rounded.GridView,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.Extension,
+                        statusColor = Color(0xFF22D3EE),
+                        onClick = { viewModel.selectAdminTab(AdminTab.GAMES) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_games_card")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SportsEsports,
@@ -409,13 +519,18 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     }
 
                     AdminKpiCard(
-                        title = "Voice Practice Hours",
-                        value = "3,240h",
-                        tag = "Total Hours",
-                        growth = "+12% vs last month",
+                        title = "Voice Practice Time",
+                        value = metrics.voicePracticeFormatted,
+                        tag = "${metrics.totalVoiceSubmissions} Clips",
+                        growth = "${metrics.pendingVoiceSubmissions} pending • ${metrics.gradedVoiceSubmissions} graded",
                         color = Color(0xFFFB7185),
                         watermarkIcon = Icons.Rounded.Mic,
-                        modifier = Modifier.weight(1f)
+                        statusIcon = Icons.Rounded.Schedule,
+                        statusColor = Color(0xFFFDA4AF),
+                        onClick = { viewModel.selectAdminTab(AdminTab.CURRICULUM) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("admin_kpi_practice_card")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
@@ -648,7 +763,7 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        // Learning Activity Feed
+        // Live Campus Activity Feed (Computed from real student, voice, exam & challenge data)
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -657,10 +772,17 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Campus Live Activity Stream", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    AdminActivityRow("Alex Morgan scored 92% in Cafe Dialogue Roleplay", "5 mins ago", "🎙️")
-                    AdminActivityRow("Prof. Eleanor Vance graded 3 audio submissions", "18 mins ago", "✍️")
-                    AdminActivityRow("New Word Match challenges added to Arcade Hub", "1 hour ago", "🎮")
-                    AdminActivityRow("Weekly speaking tournament started for Class 10", "2 hours ago", "🏆")
+                    if (metrics.recentActivities.isEmpty()) {
+                        Text(
+                            "No student activity recorded yet for ${metrics.scopeLabel}.",
+                            fontSize = 12.sp,
+                            color = MutedGray
+                        )
+                    } else {
+                        metrics.recentActivities.forEach { activity ->
+                            AdminActivityRow(activity.title, activity.timestamp, activity.icon)
+                        }
+                    }
                 }
             }
         }
@@ -2853,6 +2975,9 @@ fun AdminKpiCard(
     watermarkIcon: ImageVector,
     modifier: Modifier = Modifier,
     tagIcon: ImageVector? = null,
+    statusIcon: ImageVector = Icons.Rounded.Insights,
+    statusColor: Color = Color(0xFF4ADE80),
+    onClick: (() -> Unit)? = null,
     iconContent: @Composable () -> Unit
 ) {
     val cardBg = when (color) {
@@ -2869,7 +2994,7 @@ fun AdminKpiCard(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = BorderStroke(1.5.dp, color.copy(alpha = 0.75f)),
-        modifier = modifier
+        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
     ) {
         Box(
             modifier = Modifier
@@ -2974,23 +3099,24 @@ fun AdminKpiCard(
                     )
                 }
 
-                // Bottom row: growth indicator
+                // Bottom row: live breakdown indicator
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
+                        imageVector = statusIcon,
                         contentDescription = null,
-                        tint = Color(0xFF4ADE80),
+                        tint = statusColor,
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = growth,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF4ADE80),
-                        maxLines = 1
+                        color = statusColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }

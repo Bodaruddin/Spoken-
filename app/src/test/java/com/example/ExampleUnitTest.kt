@@ -2817,4 +2817,150 @@ class ExampleUnitTest {
         assertTrue(unrelatedEval.pronunciationScore <= 35)
         assertEquals(8, unrelatedEval.detectedWeakWords.size)
     }
+
+    @Test
+    fun testDashboardMetricsCalculatorRealCountsAveragesAndFiltering() {
+        // 1. Empty state must report exact 0s (no fake coerceAtLeast floors or hardcoded 84.2% / 3,240h)
+        val emptySnapshot = com.example.util.DashboardMetricsCalculator.calculate(
+            com.example.util.DashboardMetricsInput(
+                students = emptyList(),
+                teachers = emptyList(),
+                submissions = emptyList()
+            )
+        )
+        assertEquals(0, emptySnapshot.totalStudents)
+        assertEquals(0, emptySnapshot.activeStudents)
+        assertEquals(0, emptySnapshot.totalTeachers)
+        assertEquals(0, emptySnapshot.pendingVoiceSubmissions)
+        assertEquals("0%", emptySnapshot.avgSpeakingScoreFormatted)
+        assertEquals("0%", emptySnapshot.avgFluencyScoreFormatted)
+        assertEquals(0, emptySnapshot.totalArcadeChallenges)
+        assertEquals(0, emptySnapshot.totalPracticeDrills)
+        assertEquals("0m", emptySnapshot.voicePracticeFormatted)
+
+        // 2. Populated cohort verifies exact averages, all game modes + adventure missions, and real voice duration
+        val students = listOf(
+            com.example.data.model.StudentManagementInfo(
+                id = "s1", name = "Aarav", email = "a@s.edu", batch = "Class 10",
+                isActive = true, speakingScore = 90, pronunciationScore = 92, fluencyScore = 88, grammarScore = 86,
+                streakDays = 5, xpPoints = 1200
+            ),
+            com.example.data.model.StudentManagementInfo(
+                id = "s2", name = "Priya", email = "p@s.edu", batch = "Class 10",
+                isActive = true, speakingScore = 70, pronunciationScore = 72, fluencyScore = 74, grammarScore = 75,
+                streakDays = 2, xpPoints = 600
+            ),
+            com.example.data.model.StudentManagementInfo(
+                id = "s3", name = "Rohan", email = "r@s.edu", batch = "Class 9",
+                isActive = false, speakingScore = 80, pronunciationScore = 82, fluencyScore = 78, grammarScore = 84,
+                streakDays = 0, xpPoints = 300
+            )
+        )
+        val teachers = listOf(
+            com.example.data.model.User("t1", "Teacher One", "t1@s.edu", com.example.data.model.Role.TEACHER, isActive = true),
+            com.example.data.model.User("t2", "Teacher Two", "t2@s.edu", com.example.data.model.Role.TEACHER, isActive = false)
+        )
+        val submissions = listOf(
+            com.example.data.model.StudentSubmission(
+                id = "sub1", assignmentId = "a1", studentName = "Aarav", studentAvatar = "🦉",
+                audioDurationSeconds = 120, studentTranscript = "Hi", submittedDate = "Today",
+                score = 92, status = "GRADED"
+            ),
+            com.example.data.model.StudentSubmission(
+                id = "sub2", assignmentId = "a1", studentName = "Priya", studentAvatar = "🦊",
+                audioDurationSeconds = 180, studentTranscript = "Hello", submittedDate = "Today",
+                score = null, status = "PENDING"
+            )
+        )
+        val world = com.example.data.model.AdventureWorld(
+            id = "w1",
+            name = "World 1",
+            order = 1,
+            description = "Desc",
+            tagline = "Tag",
+            emoji = "🌍",
+            themeColorHex = 0xFF000000,
+            gradientStartHex = 0xFF111111,
+            gradientEndHex = 0xFF222222,
+            levels = listOf(
+                com.example.data.model.AdventureLevel(
+                    id = "l1", worldId = "w1", levelNumber = 1, title = "L1", description = "D",
+                    missions = listOf(
+                        com.example.data.model.AdventureMission(
+                            id = "m1",
+                            levelId = "l1",
+                            worldId = "w1",
+                            title = "Speak Greeting",
+                            description = "Say hello",
+                            type = com.example.data.model.AdventureMissionType.SPEAKING_CHALLENGE,
+                            targetSentence = "Hello"
+                        ),
+                        com.example.data.model.AdventureMission(
+                            id = "m2",
+                            levelId = "l1",
+                            worldId = "w1",
+                            title = "Quick Quiz",
+                            description = "Pick one",
+                            type = com.example.data.model.AdventureMissionType.QUIZ,
+                            correctAnswer = "A"
+                        )
+                    )
+                )
+            )
+        )
+
+        val snapshot = com.example.util.DashboardMetricsCalculator.calculate(
+            com.example.util.DashboardMetricsInput(
+                students = students,
+                teachers = teachers,
+                submissions = submissions,
+                wordMatchChallengesCount = 10,
+                missingLettersChallengesCount = 5,
+                sentenceBuilderChallengesCount = 8,
+                listenChooseChallengesCount = 4,
+                pronunciationBattleChallengesCount = 3,
+                fastVocabularyChallengesCount = 6,
+                grammarChallengesCount = 7,
+                pictureVocabChallengesCount = 2,
+                adventureWorlds = listOf(world),
+                pronunciationDrillsCount = 9,
+                speakingPromptsCount = 11
+            )
+        )
+
+        assertEquals(3, snapshot.totalStudents)
+        assertEquals(2, snapshot.activeStudents)
+        assertEquals(1, snapshot.inactiveStudents)
+        assertEquals(2, snapshot.totalTeachers)
+        assertEquals(1, snapshot.activeTeachers)
+        assertEquals(1, snapshot.pendingVoiceSubmissions)
+        assertEquals(1, snapshot.gradedVoiceSubmissions)
+        assertEquals("80.0%", snapshot.avgSpeakingScoreFormatted)
+        assertEquals("80.0%", snapshot.avgFluencyScoreFormatted)
+        assertEquals(47, snapshot.totalArcadeChallenges) // 10+5+8+4+3+6+7+2+2
+        assertEquals(9, snapshot.activeGameModesCount)
+        assertEquals(67, snapshot.totalPracticeDrills) // 47 + 9 + 11
+        assertEquals(11, snapshot.activePracticeCategoriesCount)
+        // Student practice mins: 120 + 60 + 30 = 210m + 5m voice audio = 215m -> 3.6h
+        assertEquals(215, snapshot.totalVoicePracticeMinutes)
+        assertEquals("3.6h", snapshot.voicePracticeFormatted)
+        assertTrue(snapshot.cohortAlerts.any { it.title.contains("Pronunciation") && it.badge.contains("1 student") })
+        assertTrue(snapshot.recentActivities.any { it.title.contains("Aarav") })
+
+        // 3. Class scope filter recalculates student count, speaking avg, and submissions for Class 10 only
+        val class10Snapshot = com.example.util.DashboardMetricsCalculator.calculate(
+            com.example.util.DashboardMetricsInput(
+                students = students,
+                teachers = teachers,
+                submissions = submissions,
+                scopeFilter = "Class 10"
+            )
+        )
+        assertEquals(2, class10Snapshot.totalStudents)
+        assertEquals(2, class10Snapshot.activeStudents)
+        assertEquals(100, class10Snapshot.activeRatePercent)
+        assertEquals("80.0%", class10Snapshot.avgSpeakingScoreFormatted)
+        assertEquals("81.0%", class10Snapshot.avgFluencyScoreFormatted)
+        assertEquals(1, class10Snapshot.pendingVoiceSubmissions)
+    }
 }
