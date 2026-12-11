@@ -160,11 +160,17 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                             )
                         }
                         Role.STUDENT -> {
-                            val assignments by viewModel.assignments.collectAsState()
-                            val submissions by viewModel.submissions.collectAsState()
-                            val pendingCount = remember(assignments, submissions, currentUser) {
-                                val doneIds = submissions.filter { it.studentName.equals(currentUser.name, ignoreCase = true) }.map { it.assignmentId }.toSet()
-                                assignments.count { !doneIds.contains(it.id) }
+                            val exams by viewModel.exams.collectAsState()
+                            val examSubmissions by viewModel.examSubmissions.collectAsState()
+                            val pendingCount = remember(exams, examSubmissions, currentUser) {
+                                com.example.ui.screens.student.getPendingStudentExams(
+                                    exams = exams,
+                                    examSubmissions = examSubmissions,
+                                    studentId = currentUser.id,
+                                    studentName = currentUser.name,
+                                    studentClass = currentUser.studentClass,
+                                    currentTimeMillis = System.currentTimeMillis()
+                                ).size
                             }
                             StudentBottomBar(
                                 currentTab = currentStudentTab,

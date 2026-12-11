@@ -55,26 +55,25 @@ fun StudentHomeScreen(
         viewModel.refreshExamsFromCloud()
     }
 
-    val studentSubmissionsMap = remember(examSubmissions, user) {
-        examSubmissions.filter {
-            it.studentId == user.id || it.studentName.equals(user.name, ignoreCase = true)
-        }.associateBy { it.examId }
+    // Live ticker so expired exam windows hide automatically on Home as well
+    var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(5_000L)
+            currentTimeMillis = System.currentTimeMillis()
+        }
     }
 
     val studentClass = user.studentClass
-    val classExams = remember(exams, studentClass) {
-        val matched = exams.filter {
-            it.targetClass.equals(studentClass, ignoreCase = true) ||
-            it.targetClass.equals("All Classes", ignoreCase = true) ||
-            it.targetClass.contains(studentClass, ignoreCase = true) ||
-            studentClass.equals("Batch Alpha", ignoreCase = true) ||
-            studentClass.isBlank()
-        }
-        if (matched.isNotEmpty()) matched else exams
-    }
-
-    val pendingExams = remember(classExams, studentSubmissionsMap) {
-        classExams.filter { !studentSubmissionsMap.containsKey(it.id) }
+    val pendingExams = remember(exams, examSubmissions, user, studentClass, currentTimeMillis) {
+        getPendingStudentExams(
+            exams = exams,
+            examSubmissions = examSubmissions,
+            studentId = user.id,
+            studentName = user.name,
+            studentClass = studentClass,
+            currentTimeMillis = currentTimeMillis
+        )
     }
 
     LazyColumn(
@@ -245,8 +244,9 @@ fun StudentHomeScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         val displayClass = if (studentClass.startsWith("Class", ignoreCase = true)) studentClass else "Class $studentClass"
+                                        val activeLabel = if (pendingExams.size == 1) "Active Exam" else "Active Exams"
                                         Text(
-                                            text = "$displayClass • ${pendingExams.size} Active Exams",
+                                            text = "$displayClass • ${pendingExams.size} $activeLabel",
                                             fontSize = 12.sp,
                                             color = Color(0xFF94A3B8),
                                             maxLines = 1,

@@ -82,8 +82,12 @@ fun StudentExamsScreen(
 
     // Map of completed submissions for this student keyed by examId
     val studentSubmissionsMap = remember(examSubmissions, currentUser) {
-        examSubmissions.filter {
-            it.studentId == currentUser.id || it.studentName.equals(currentUser.name, ignoreCase = true)
+        val normId = currentUser.id.trim()
+        val normName = currentUser.name.trim()
+        examSubmissions.filter { sub ->
+            val idMatch = normId.isNotEmpty() && sub.studentId.trim().equals(normId, ignoreCase = true)
+            val nameMatch = normName.isNotEmpty() && sub.studentName.trim().equals(normName, ignoreCase = true)
+            idMatch || nameMatch
         }.associateBy { it.examId }
     }
 
@@ -2042,6 +2046,33 @@ internal fun isExamForStudentClass(
             target.equals("All Classes", ignoreCase = true) ||
                 target.equals(enrolled, ignoreCase = true)
         }
+    }
+}
+
+internal fun getPendingStudentExams(
+    exams: List<Exam>,
+    examSubmissions: List<ExamSubmission>,
+    studentId: String,
+    studentName: String,
+    studentClass: String,
+    currentTimeMillis: Long = System.currentTimeMillis()
+): List<Exam> {
+    val normId = studentId.trim()
+    val normName = studentName.trim()
+    val completedExamIds = examSubmissions.asSequence()
+        .filter { sub ->
+            val idMatch = normId.isNotEmpty() && sub.studentId.trim().equals(normId, ignoreCase = true)
+            val nameMatch = normName.isNotEmpty() && sub.studentName.trim().equals(normName, ignoreCase = true)
+            idMatch || nameMatch
+        }
+        .map { it.examId }
+        .toSet()
+
+    return exams.filter { exam ->
+        exam.isPublished &&
+            isExamForStudentClass(exam = exam, studentClass = studentClass) &&
+            !exam.isExpiredAt(currentTimeMillis) &&
+            !completedExamIds.contains(exam.id)
     }
 }
 

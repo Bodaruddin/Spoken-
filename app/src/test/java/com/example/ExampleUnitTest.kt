@@ -3322,4 +3322,82 @@ class ExampleUnitTest {
         assertFalse(switchedToManual.resultsDeclared)
         assertFalse(switchedToManual.areResultsVisibleToStudents)
     }
+
+    @Test
+    fun testPendingStudentExamsHidesHomeCardWhenAllCompleted() {
+        val now = 1_765_000_000_000L
+        val class6Exam = com.example.data.model.Exam(
+            id = "exm_class6_1",
+            title = "Grammar Test",
+            description = "Class 6 grammar",
+            teacherName = "Prof. Vance",
+            targetClass = "Class 6",
+            isPublished = true
+        )
+        val class10Exam = com.example.data.model.Exam(
+            id = "exm_class10_1",
+            title = "Class 10 Grammar",
+            description = "Other class exam",
+            teacherName = "Prof. Vance",
+            targetClass = "Class 10",
+            isPublished = true
+        )
+        val expiredClass6Exam = com.example.data.model.Exam(
+            id = "exm_class6_expired",
+            title = "Old Expired Quiz",
+            description = "Ended yesterday",
+            teacherName = "Prof. Vance",
+            targetClass = "Class 6",
+            isPublished = true,
+            availableFromMillis = now - 7_200_000L,
+            availableUntilMillis = now - 3_600_000L
+        )
+        val allExams = listOf(class6Exam, class10Exam, expiredClass6Exam)
+
+        // Before completing Class 6 exam: only Class 6 active exam is pending (NOT Class 10, NOT expired)
+        val beforeComplete = com.example.ui.screens.student.getPendingStudentExams(
+            exams = allExams,
+            examSubmissions = emptyList(),
+            studentId = "stu_alex",
+            studentName = "Alex Morgan",
+            studentClass = "Class 6",
+            currentTimeMillis = now
+        )
+        assertEquals(listOf("exm_class6_1"), beforeComplete.map { it.id })
+
+        // After completing Class 6 exam: pending list is empty -> Home "Online MCQ Exams" card is hidden!
+        val submission = com.example.data.model.ExamSubmission(
+            id = "sub_1",
+            examId = "exm_class6_1",
+            examTitle = "Grammar Test",
+            studentId = "stu_alex",
+            studentName = "Alex Morgan",
+            studentClass = "Class 6",
+            scoreObtained = 25,
+            totalMarks = 25,
+            percentage = 100,
+            isPassed = true,
+            grade = "A+"
+        )
+        val afterComplete = com.example.ui.screens.student.getPendingStudentExams(
+            exams = allExams,
+            examSubmissions = listOf(submission),
+            studentId = "stu_alex",
+            studentName = "Alex Morgan",
+            studentClass = "Class 6",
+            currentTimeMillis = now
+        )
+        assertTrue("Expected no pending exams after student completes all eligible exams", afterComplete.isEmpty())
+
+        // Even when Class 6 has ZERO exams while Class 10 has exams, Class 6 must NOT fall back to Class 10 exams
+        val noClass6Exams = com.example.ui.screens.student.getPendingStudentExams(
+            exams = listOf(class10Exam),
+            examSubmissions = emptyList(),
+            studentId = "stu_alex",
+            studentName = "Alex Morgan",
+            studentClass = "Class 6",
+            currentTimeMillis = now
+        )
+        assertTrue("Class 6 student must not see Class 10 exams on Home", noClass6Exams.isEmpty())
+    }
 }
