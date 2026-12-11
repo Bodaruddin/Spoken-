@@ -2327,6 +2327,7 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 // -------------------------------------------------------------
 enum class AdminCurriculumSection(val title: String, val emoji: String) {
     COURSES("CEFR Framework", "📚"),
+    EXAMS("Exams & Results", "📝"),
     SPEAKING("AI Speaking", "🎙️"),
     PHONETICS("Phonetics & Drills", "🎯"),
     ADVENTURE("English Adventure", "🗺️")
@@ -2401,6 +2402,12 @@ fun AdminCurriculumManagement(viewModel: MainViewModel, modifier: Modifier = Mod
         when (selectedSection) {
             AdminCurriculumSection.COURSES -> {
                 AdminCurriculumFrameworkView(viewModel = viewModel, modifier = Modifier.weight(1f))
+            }
+            AdminCurriculumSection.EXAMS -> {
+                com.example.ui.screens.teacher.TeacherExamsManagementScreen(
+                    viewModel = viewModel,
+                    modifier = Modifier.weight(1f)
+                )
             }
             AdminCurriculumSection.SPEAKING -> {
                 SpeakingAndPhoneticsManagement(

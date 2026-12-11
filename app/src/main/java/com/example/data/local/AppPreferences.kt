@@ -1253,6 +1253,9 @@ class AppPreferences(context: Context) {
         obj.put("isPublished", exam.isPublished)
         obj.put("availableFromMillis", exam.availableFromMillis)
         obj.put("availableUntilMillis", exam.availableUntilMillis)
+        obj.put("autoDeclareResults", exam.autoDeclareResults)
+        obj.put("resultsDeclared", exam.resultsDeclared)
+        obj.put("resultsDeclaredAtMillis", exam.resultsDeclaredAtMillis)
 
         val qArr = JSONArray()
         for (q in exam.questions) {
@@ -1319,7 +1322,13 @@ class AppPreferences(context: Context) {
             dueDate = obj.optString("dueDate", "Upcoming"),
             isPublished = obj.optBoolean("isPublished", true),
             availableFromMillis = obj.optLong("availableFromMillis", 0L),
-            availableUntilMillis = obj.optLong("availableUntilMillis", 0L)
+            availableUntilMillis = obj.optLong("availableUntilMillis", 0L),
+            autoDeclareResults = obj.optBoolean("autoDeclareResults", true),
+            resultsDeclared = obj.optBoolean(
+                "resultsDeclared",
+                obj.optBoolean("autoDeclareResults", true)
+            ),
+            resultsDeclaredAtMillis = obj.optLong("resultsDeclaredAtMillis", 0L)
         )
     }
 

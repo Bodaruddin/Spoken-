@@ -355,7 +355,10 @@ data class Exam(
     val dueDate: String = "Tomorrow, 6 PM",
     val isPublished: Boolean = true,
     val availableFromMillis: Long = 0L, // 0L = Available immediately
-    val availableUntilMillis: Long = 0L // 0L = No deadline (always open)
+    val availableUntilMillis: Long = 0L, // 0L = No deadline (always open)
+    val autoDeclareResults: Boolean = true, // true = Instant Auto Results; false = Manual declaration by Admin/Teacher
+    val resultsDeclared: Boolean = true, // When autoDeclareResults is false, stays false until Admin/Teacher declares results
+    val resultsDeclaredAtMillis: Long = 0L // Timestamp when results were manually declared (0L if undeclared/auto)
 ) {
     val questionsCount: Int get() = questions.size
     val mcqCount: Int get() = questions.count { it.questionType == ExamQuestionType.MCQ }
@@ -369,6 +372,8 @@ data class Exam(
         }
     val passingMarks: Int get() = (totalMarks * passingPercentage) / 100
     val hasTimeWindow: Boolean get() = availableFromMillis > 0L || availableUntilMillis > 0L
+    val isManualResultMode: Boolean get() = !autoDeclareResults
+    val areResultsVisibleToStudents: Boolean get() = autoDeclareResults || resultsDeclared
 
     fun isBeforeStartAt(nowMillis: Long): Boolean =
         availableFromMillis > 0L && nowMillis < availableFromMillis

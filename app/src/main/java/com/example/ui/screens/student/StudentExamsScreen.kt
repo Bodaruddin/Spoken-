@@ -129,7 +129,7 @@ fun StudentExamsScreen(
     }
     val certCount = remember(eligibleExams, studentSubmissionsMap) {
         eligibleExams.count { exam ->
-            studentSubmissionsMap[exam.id]?.isPassed == true
+            exam.areResultsVisibleToStudents && studentSubmissionsMap[exam.id]?.isPassed == true
         }
     }
 
@@ -523,131 +523,190 @@ private fun ExamCard(
 
             // Completed State vs Start State
             if (isCompleted && submission != null) {
+                val isAwaitingDeclaration = !exam.areResultsVisibleToStudents
                 val isPendingReview = submission.gradingStatus == "PENDING_REVIEW"
-                // Completed Summary Strip
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = when {
-                        isPendingReview -> Color(0xFF172554)
-                        submission.isPassed -> Color(0xFF0A2E1F)
-                        else -> Color(0xFF2E1313)
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        when {
-                            isPendingReview -> Color(0xFF38BDF8)
-                            submission.isPassed -> EmeraldSuccess
-                            else -> CoralAccent
-                        }
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+
+                if (isAwaitingDeclaration) {
+                    // Results are held for manual declaration by Admin/Teacher
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFF1E1B4B),
+                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.8f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("student_exam_awaiting_result_${exam.id}")
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text("🔒", fontSize = 15.sp)
+                                    Text(
+                                        text = "Submitted • Result Pending Declaration",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFFFCD34D)
+                                    )
+                                }
                                 Text(
-                                    when {
-                                        isPendingReview -> "⏳"
-                                        submission.isPassed -> "🏆"
-                                        else -> "⚠️"
-                                    },
-                                    fontSize = 16.sp
-                                )
-                                Text(
-                                    text = when {
-                                        isPendingReview -> "Submitted • Pending Teacher Grading"
-                                        submission.isPassed -> "Passed • Grade ${submission.displayGrade}"
-                                        else -> "Needs Improvement"
-                                    },
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = when {
-                                        isPendingReview -> Color(0xFF7DD3FC)
-                                        submission.isPassed -> EmeraldSuccess
-                                        else -> CoralAccent
-                                    }
+                                    text = "Your answers are safely recorded. Score, review, and certificate will appear once your teacher or admin declares the results.",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFE2E8F0)
                                 )
                             }
-                            Text(
-                                text = if (isPendingReview) {
-                                    if (exam.mcqCount > 0) {
-                                        "MCQ Score so far: ${submission.scoreObtained}/${submission.totalMarks} • Written answers sent to teacher"
-                                    } else {
-                                        "Your written answers have been submitted for teacher review"
-                                    }
-                                } else {
-                                    "Score: ${submission.scoreObtained}/${submission.totalMarks} (${submission.percentage}%) • Cert ID: ${submission.certificateId}"
-                                },
-                                fontSize = 11.sp,
-                                color = Color(0xFFE2E8F0)
-                            )
-                        }
 
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = when {
-                                isPendingReview -> Color(0xFF0284C7)
+                            Spacer(Modifier.width(8.dp))
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AmberGold.copy(alpha = 0.22f),
+                                border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.7f))
+                            ) {
+                                Text(
+                                    text = "PENDING",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFFFCD34D),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Completed Summary Strip (Results Declared / Instant Auto)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = when {
+                            isPendingReview -> Color(0xFF172554)
+                            submission.isPassed -> Color(0xFF0A2E1F)
+                            else -> Color(0xFF2E1313)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                isPendingReview -> Color(0xFF38BDF8)
                                 submission.isPassed -> EmeraldSuccess
                                 else -> CoralAccent
                             }
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (isPendingReview) "REVIEW" else "${submission.percentage}%",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = if (isPendingReview) 11.sp else 13.sp,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        when {
+                                            isPendingReview -> "⏳"
+                                            submission.isPassed -> "🏆"
+                                            else -> "⚠️"
+                                        },
+                                        fontSize = 16.sp
+                                    )
+                                    Text(
+                                        text = when {
+                                            isPendingReview -> "Submitted • Pending Teacher Grading"
+                                            submission.isPassed -> "Passed • Grade ${submission.displayGrade}"
+                                            else -> "Needs Improvement"
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = when {
+                                            isPendingReview -> Color(0xFF7DD3FC)
+                                            submission.isPassed -> EmeraldSuccess
+                                            else -> CoralAccent
+                                        }
+                                    )
+                                }
+                                Text(
+                                    text = if (isPendingReview) {
+                                        if (exam.mcqCount > 0) {
+                                            "MCQ Score so far: ${submission.scoreObtained}/${submission.totalMarks} • Written answers sent to teacher"
+                                        } else {
+                                            "Your written answers have been submitted for teacher review"
+                                        }
+                                    } else {
+                                        "Score: ${submission.scoreObtained}/${submission.totalMarks} (${submission.percentage}%) • Cert ID: ${submission.certificateId}"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFE2E8F0)
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = when {
+                                    isPendingReview -> Color(0xFF0284C7)
+                                    submission.isPassed -> EmeraldSuccess
+                                    else -> CoralAccent
+                                }
+                            ) {
+                                Text(
+                                    text = if (isPendingReview) "REVIEW" else "${submission.percentage}%",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = if (isPendingReview) 11.sp else 13.sp,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
-                }
 
-                // Action buttons for completed exam
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onReviewQuestions,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color(0xFF64748B)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(vertical = 8.dp)
+                    // Action buttons for completed exam
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Review", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    if (submission.isPassed) {
-                        Button(
-                            onClick = onViewCertificate,
+                        OutlinedButton(
+                            onClick = onReviewQuestions,
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AmberGold
-                            ),
-                            modifier = Modifier.weight(1.3f),
+                            border = BorderStroke(1.dp, Color(0xFF64748B)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                            modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF78350F), modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Certificate", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
+                            Text("Review", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
 
-                        IconButton(
-                            onClick = onDownloadPdf,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF1E293B))
-                                .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(12.dp))
-                        ) {
-                            Icon(Icons.Rounded.Download, contentDescription = "Download PDF", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                        if (submission.isPassed) {
+                            Button(
+                                onClick = onViewCertificate,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AmberGold
+                                ),
+                                modifier = Modifier.weight(1.3f),
+                                contentPadding = PaddingValues(vertical = 8.dp)
+                            ) {
+                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF78350F), modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Certificate", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
+                            }
+
+                            IconButton(
+                                onClick = onDownloadPdf,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1E293B))
+                                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(12.dp))
+                            ) {
+                                Icon(Icons.Rounded.Download, contentDescription = "Download PDF", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -1026,35 +1085,6 @@ internal fun LiveExamModal(
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    // Anti-Minimize Exam Integrity Strip
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF2B1215),
-                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("exam_anti_minimize_banner")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Lock,
-                                contentDescription = "Stay in app during exam",
-                                tint = Color(0xFFFBBF24),
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Do not minimize or switch apps — leaving auto-submits your exam immediately.",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFDE68A)
-                            )
                         }
                     }
 
@@ -1555,11 +1585,6 @@ private fun PreExamBriefing(
                         title = "Screenshot & Screen Recording Blocked",
                         desc = "Screenshots, screen recording, and app-switcher previews are disabled during this exam for academic integrity."
                     )
-                    RuleItem(
-                        icon = Icons.Rounded.Lock,
-                        title = "App Lock & Auto-Submit Enabled",
-                        desc = "Do not minimize, switch apps, or open split-screen during the exam. Leaving the app immediately submits your exam with only the questions you completed so far."
-                    )
                 }
             }
         }
@@ -2043,7 +2068,7 @@ internal fun filterAndSortStudentExams(
             val matchesStatus = when (selectedStatusFilter) {
                 "Pending" -> !hasCompleted
                 "Completed" -> hasCompleted
-                "Certificates" -> hasCompleted && (studentSubmissionsMap[exam.id]?.isPassed == true)
+                "Certificates" -> hasCompleted && exam.areResultsVisibleToStudents && (studentSubmissionsMap[exam.id]?.isPassed == true)
                 else -> true
             }
 

@@ -5315,6 +5315,136 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                         }
                     }
 
+                    // Result Declaration Mode & Manual Release Controls (Admin & Teacher)
+                    val isAutoMode = exam.autoDeclareResults
+                    val isResultsVisible = exam.areResultsVisibleToStudents
+                    val resultBg = when {
+                        isAutoMode -> Color(0xFF0A2438)
+                        isResultsVisible -> Color(0xFF063325)
+                        else -> Color(0xFF2B1C0B)
+                    }
+                    val resultBorder = when {
+                        isAutoMode -> Color(0xFF38BDF8)
+                        isResultsVisible -> EmeraldSuccess
+                        else -> AmberGold
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = resultBg,
+                        border = BorderStroke(1.dp, resultBorder.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("teacher_exam_result_mode_card_${exam.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = when {
+                                            isAutoMode -> "⚡ Instant Auto Results"
+                                            isResultsVisible -> "✅ Manual Mode • Results Declared"
+                                            else -> "🔒 Manual Mode • Results Held"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = when {
+                                            isAutoMode -> Color(0xFF7DD3FC)
+                                            isResultsVisible -> Color(0xFF6EE7B7)
+                                            else -> Color(0xFFFCD34D)
+                                        }
+                                    )
+                                    Text(
+                                        text = when {
+                                            isAutoMode -> "Students see results immediately after completing exam"
+                                            isResultsVisible -> "Students can now view their scores, answers & certificates"
+                                            else -> "Hidden from students until Admin or Teacher declares results"
+                                        },
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (!isAutoMode && !isResultsVisible) {
+                                    Button(
+                                        onClick = {
+                                            viewModel.setExamResultsDeclared(exam.id, true)
+                                            toastMsg = "Results declared for '${exam.title}'!"
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 38.dp)
+                                            .testTag("teacher_declare_results_btn_${exam.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Declare Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
+                                } else if (!isAutoMode && isResultsVisible) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.setExamResultsDeclared(exam.id, false)
+                                            toastMsg = "Results hidden for '${exam.title}' until re-declared."
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.8f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCD34D)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 38.dp)
+                                            .testTag("teacher_hide_results_btn_${exam.id}")
+                                    ) {
+                                        Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(5.dp))
+                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextAuto = !isAutoMode
+                                        viewModel.setExamResultDeclarationMode(exam.id, nextAuto)
+                                        toastMsg = if (nextAuto) {
+                                            "Switched '${exam.title}' to Instant Auto Results."
+                                        } else {
+                                            "Switched '${exam.title}' to Manual Result Declaration."
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF64748B)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0)),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 38.dp)
+                                        .testTag("teacher_toggle_result_mode_btn_${exam.id}")
+                                ) {
+                                    Text(
+                                        text = if (isAutoMode) "Switch to Manual" else "Switch to Auto",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Submissions bar & Review Action
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -5383,28 +5513,124 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
     var submissionToGrade by remember { mutableStateOf<Pair<Exam, ExamSubmission>?>(null) }
 
     // --- Submissions & Results Dialog ---
-    selectedExamForSubmissions?.let { exam ->
+    selectedExamForSubmissions?.let { selectedExam ->
+        val exam = exams.find { it.id == selectedExam.id } ?: selectedExam
         val submissionsForExam = examSubmissions.filter { it.examId == exam.id }
 
         AlertDialog(
             onDismissRequest = { selectedExamForSubmissions = null },
             title = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(exam.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Text("Submissions & Earned Certificates (${submissionsForExam.size})", fontSize = 11.5.sp, color = Color(0xFF94A3B8))
                 }
             },
             text = {
-                if (submissionsForExam.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                        Text("No students have submitted this exam yet.", fontSize = 13.sp, color = Color(0xFF94A3B8))
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Result Visibility Banner inside Submissions Dialog
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            exam.autoDeclareResults -> Color(0xFF0A2438)
+                            exam.areResultsVisibleToStudents -> Color(0xFF063325)
+                            else -> Color(0xFF2B1C0B)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                exam.autoDeclareResults -> Color(0xFF38BDF8)
+                                exam.areResultsVisibleToStudents -> EmeraldSuccess
+                                else -> AmberGold
+                            }.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        items(submissionsForExam) { sub ->
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    exam.autoDeclareResults -> "⚡ Instant Auto Results Enabled"
+                                    exam.areResultsVisibleToStudents -> "✅ Manual Results Declared to Students"
+                                    else -> "🔒 Results Held (Hidden from Students)"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (!exam.autoDeclareResults && !exam.resultsDeclared) {
+                                    Button(
+                                        onClick = {
+                                            viewModel.setExamResultsDeclared(exam.id, true)
+                                            toastMsg = "Results declared for '${exam.title}'!"
+                                        },
+                                        shape = RoundedCornerShape(9.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("dialog_declare_results_btn_${exam.id}")
+                                    ) {
+                                        Text("Declare Results Now", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    }
+                                } else if (!exam.autoDeclareResults && exam.resultsDeclared) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.setExamResultsDeclared(exam.id, false)
+                                            toastMsg = "Results hidden for '${exam.title}'."
+                                        },
+                                        shape = RoundedCornerShape(9.dp),
+                                        border = BorderStroke(1.dp, AmberGold),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("dialog_hide_results_btn_${exam.id}")
+                                    ) {
+                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFCD34D))
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextAuto = !exam.autoDeclareResults
+                                        viewModel.setExamResultDeclarationMode(exam.id, nextAuto)
+                                        toastMsg = if (nextAuto) {
+                                            "Enabled Instant Auto Results for '${exam.title}'."
+                                        } else {
+                                            "Switched '${exam.title}' to Manual Result Declaration."
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("dialog_toggle_result_mode_btn_${exam.id}")
+                                ) {
+                                    Text(
+                                        text = if (exam.autoDeclareResults) "Use Manual" else "Use Instant Auto",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (submissionsForExam.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                            Text("No students have submitted this exam yet.", fontSize = 13.sp, color = Color(0xFF94A3B8))
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(submissionsForExam) { sub ->
                             val isPending = sub.gradingStatus == "PENDING_REVIEW"
                             val hasWrittenToReview = exam.hasLongQuestions || sub.writtenAnswers.isNotEmpty()
                             Surface(
@@ -5494,6 +5720,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                         }
                     }
                 }
+                }
             },
             confirmButton = {
                 TextButton(onClick = { selectedExamForSubmissions = null }) {
@@ -5565,6 +5792,9 @@ private fun TeacherCreateOrEditExamDialog(
     var selectedCategory by remember(existingExam?.id) { mutableStateOf(existingExam?.subjectCategory ?: "English Grammar") }
     var selectedDurationMinutes by remember(existingExam?.id) { mutableIntStateOf(existingExam?.durationMinutes ?: 15) }
     var passingPercentage by remember(existingExam?.id) { mutableIntStateOf(existingExam?.passingPercentage ?: 60) }
+    var autoDeclareResults by remember(existingExam?.id) {
+        mutableStateOf(existingExam?.autoDeclareResults ?: true)
+    }
 
     // Availability Window State (Students can take exam within selected time; auto-hides after End time)
     val initialNow = remember { System.currentTimeMillis() }
@@ -5901,6 +6131,114 @@ private fun TeacherCreateOrEditExamDialog(
                                     color = Color(0xFFF87171),
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // --- Result Declaration Mode (Instant Auto vs Manual Declaration) ---
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFF090D26),
+                    border = BorderStroke(
+                        1.dp,
+                        if (autoDeclareResults) Color(0xFF38BDF8).copy(alpha = 0.6f) else AmberGold.copy(alpha = 0.7f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Result Declaration After Exam",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = if (autoDeclareResults) Color(0xFF38BDF8) else Color(0xFFFCD34D)
+                        )
+                        Text(
+                            text = "Choose whether students see results right after completing the exam or wait for manual declaration.",
+                            fontSize = 10.5.sp,
+                            color = Color(0xFF94A3B8)
+                        )
+
+                        // Option 1: Instant Auto Results
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (autoDeclareResults) Color(0xFF0C2A45) else Color(0xFF0F172A),
+                            border = BorderStroke(
+                                width = if (autoDeclareResults) 1.5.dp else 1.dp,
+                                color = if (autoDeclareResults) Color(0xFF38BDF8) else Color(0xFF1E293B)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { autoDeclareResults = true }
+                                .testTag("exam_result_mode_auto")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                RadioButton(
+                                    selected = autoDeclareResults,
+                                    onClick = { autoDeclareResults = true }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "⚡ Instant Auto Results",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Automatically declare score & certificate immediately after exam completion.",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Option 2: Manual Result Declaration
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!autoDeclareResults) Color(0xFF2B1C0B) else Color(0xFF0F172A),
+                            border = BorderStroke(
+                                width = if (!autoDeclareResults) 1.5.dp else 1.dp,
+                                color = if (!autoDeclareResults) AmberGold else Color(0xFF1E293B)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { autoDeclareResults = false }
+                                .testTag("exam_result_mode_manual")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                RadioButton(
+                                    selected = !autoDeclareResults,
+                                    onClick = { autoDeclareResults = false }
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "🔒 Manual Result Declaration",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Hide marks & certificates after submission until Admin or Teacher clicks Declare Results.",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFCBD5E1)
+                                    )
+                                }
                             }
                         }
                     }
@@ -6414,7 +6752,8 @@ private fun TeacherCreateOrEditExamDialog(
                             questions = finalQuestions,
                             availableFromMillis = fromMillis,
                             availableUntilMillis = untilMillis,
-                            dueDate = dueLabel
+                            dueDate = dueLabel,
+                            autoDeclareResults = autoDeclareResults
                         ) ?: existingExam
                     } else {
                         viewModel.createExam(
@@ -6427,7 +6766,8 @@ private fun TeacherCreateOrEditExamDialog(
                             questions = finalQuestions,
                             availableFromMillis = fromMillis,
                             availableUntilMillis = untilMillis,
-                            dueDate = dueLabel
+                            dueDate = dueLabel,
+                            autoDeclareResults = autoDeclareResults
                         )
                     }
                     onExamSaved(saved)

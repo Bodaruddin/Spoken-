@@ -1411,7 +1411,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         questions: List<ExamQuestion>,
         availableFromMillis: Long = 0L,
         availableUntilMillis: Long = 0L,
-        dueDate: String = "Next Week"
+        dueDate: String = "Next Week",
+        autoDeclareResults: Boolean = true
     ): Exam {
         val totalMarks = questions.sumOf { it.marks }.let { if (it > 0) it else 50 }
         val newExam = Exam(
@@ -1429,7 +1430,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             dueDate = dueDate,
             isPublished = true,
             availableFromMillis = availableFromMillis,
-            availableUntilMillis = availableUntilMillis
+            availableUntilMillis = availableUntilMillis,
+            autoDeclareResults = autoDeclareResults,
+            resultsDeclared = autoDeclareResults,
+            resultsDeclaredAtMillis = 0L
         )
         _exams.value = listOf(newExam) + _exams.value
         appPreferences?.saveExams(_exams.value)
@@ -1447,13 +1451,21 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         questions: List<ExamQuestion>,
         availableFromMillis: Long = 0L,
         availableUntilMillis: Long = 0L,
-        dueDate: String? = null
+        dueDate: String? = null,
+        autoDeclareResults: Boolean? = null
     ): Exam? {
         val current = _exams.value.toMutableList()
         val idx = current.indexOfFirst { it.id == examId }
         if (idx < 0) return null
         val existing = current[idx]
         val totalMarks = questions.sumOf { it.marks }.let { if (it > 0) it else existing.totalMarks }
+        val resolvedAutoDeclare = autoDeclareResults ?: existing.autoDeclareResults
+        val resolvedDeclared = when {
+            resolvedAutoDeclare -> true
+            existing.autoDeclareResults && !resolvedAutoDeclare -> false
+            else -> existing.resultsDeclared
+        }
+        val resolvedDeclaredAt = if (resolvedDeclared) existing.resultsDeclaredAtMillis else 0L
         val updated = existing.copy(
             title = title.trim(),
             description = description.trim(),
@@ -1465,7 +1477,43 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             questions = questions,
             dueDate = dueDate ?: existing.dueDate,
             availableFromMillis = availableFromMillis,
-            availableUntilMillis = availableUntilMillis
+            availableUntilMillis = availableUntilMillis,
+            autoDeclareResults = resolvedAutoDeclare,
+            resultsDeclared = resolvedDeclared,
+            resultsDeclaredAtMillis = resolvedDeclaredAt
+        )
+        current[idx] = updated
+        _exams.value = current
+        appPreferences?.saveExams(current)
+        return updated
+    }
+
+    fun setExamResultsDeclared(examId: String, declared: Boolean): Exam? {
+        val current = _exams.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == examId }
+        if (idx < 0) return null
+        val existing = current[idx]
+        val updated = existing.copy(
+            // If hiding/undeclaring results, ensure exam is in manual mode so results actually stay hidden
+            autoDeclareResults = if (!declared) false else existing.autoDeclareResults,
+            resultsDeclared = declared,
+            resultsDeclaredAtMillis = if (declared) System.currentTimeMillis() else 0L
+        )
+        current[idx] = updated
+        _exams.value = current
+        appPreferences?.saveExams(current)
+        return updated
+    }
+
+    fun setExamResultDeclarationMode(examId: String, autoDeclareResults: Boolean): Exam? {
+        val current = _exams.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == examId }
+        if (idx < 0) return null
+        val existing = current[idx]
+        val updated = existing.copy(
+            autoDeclareResults = autoDeclareResults,
+            resultsDeclared = if (autoDeclareResults) true else false,
+            resultsDeclaredAtMillis = if (autoDeclareResults) existing.resultsDeclaredAtMillis else 0L
         )
         current[idx] = updated
         _exams.value = current

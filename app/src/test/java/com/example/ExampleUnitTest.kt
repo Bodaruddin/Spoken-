@@ -3208,4 +3208,118 @@ class ExampleUnitTest {
 
         com.example.util.ExamFocusGuard.resetForTests()
     }
+
+    @Test
+    fun testExamInstantAutoVsManualResultDeclaration() {
+        val repo = LinguaQuestRepository(null)
+        val sampleQuestions = listOf(
+            com.example.data.model.ExamQuestion(
+                id = "q_decl_1",
+                question = "Past tense of 'go'?",
+                options = listOf("goed", "went", "gone", "going"),
+                correctOptionIndex = 1,
+                marks = 10
+            ),
+            com.example.data.model.ExamQuestion(
+                id = "q_decl_2",
+                question = "Plural of 'child'?",
+                options = listOf("childs", "children", "childes", "childrens"),
+                correctOptionIndex = 1,
+                marks = 10
+            )
+        )
+
+        // 1. Instant Auto Exam -> results immediately visible to students after completion
+        val autoExam = repo.createExam(
+            title = "Instant Auto Grammar Quiz",
+            description = "Results declared immediately",
+            teacherName = "Admin Faculty",
+            targetClass = "Class 10",
+            subjectCategory = "English Grammar",
+            durationMinutes = 10,
+            passingPercentage = 60,
+            questions = sampleQuestions,
+            autoDeclareResults = true
+        )
+        assertTrue(autoExam.autoDeclareResults)
+        assertTrue(autoExam.resultsDeclared)
+        assertTrue(autoExam.areResultsVisibleToStudents)
+
+        // 2. Manual Result Declaration Exam -> created held (hidden from students until declared)
+        val manualExam = repo.createExam(
+            title = "Mid-Term Manual Declaration Exam",
+            description = "Teacher/Admin declares results manually",
+            teacherName = "Prof. Vance",
+            targetClass = "Class 10",
+            subjectCategory = "English Grammar",
+            durationMinutes = 15,
+            passingPercentage = 60,
+            questions = sampleQuestions,
+            autoDeclareResults = false
+        )
+        assertFalse(manualExam.autoDeclareResults)
+        assertFalse(manualExam.resultsDeclared)
+        assertFalse(manualExam.areResultsVisibleToStudents)
+
+        // Student completes manual exam -> submission is scored internally for teacher/admin,
+        // but hidden from student Certificates filter until declared
+        val manualSub = repo.submitExam(
+            examId = manualExam.id,
+            studentId = "stu_manual_1",
+            studentName = "Riya Sharma",
+            studentClass = "Class 10",
+            studentAvatar = "🎓",
+            selectedAnswers = mapOf("q_decl_1" to 1, "q_decl_2" to 1),
+            timeTakenSeconds = 95
+        )
+        assertEquals(20, manualSub.scoreObtained)
+        assertEquals(100, manualSub.percentage)
+        assertTrue(manualSub.isPassed)
+
+        val subsMap = mapOf(manualExam.id to manualSub)
+        val hiddenCerts = com.example.ui.screens.student.filterAndSortStudentExams(
+            eligibleExams = listOf(manualExam),
+            studentSubmissionsMap = subsMap,
+            selectedStatusFilter = "Certificates",
+            selectedCategoryFilter = "All Categories",
+            searchQuery = "",
+            currentTimeMillis = System.currentTimeMillis()
+        )
+        assertTrue("Held manual exam must NOT leak into student Certificates before declaration", hiddenCerts.isEmpty())
+
+        // 3. Admin/Teacher manually declares results -> now visible to student & Certificates
+        val declaredExam = repo.setExamResultsDeclared(manualExam.id, true)
+        assertNotNull(declaredExam)
+        assertFalse(declaredExam!!.autoDeclareResults)
+        assertTrue(declaredExam.resultsDeclared)
+        assertTrue(declaredExam.areResultsVisibleToStudents)
+        assertTrue(declaredExam.resultsDeclaredAtMillis > 0L)
+
+        val revealedCerts = com.example.ui.screens.student.filterAndSortStudentExams(
+            eligibleExams = listOf(declaredExam),
+            studentSubmissionsMap = subsMap,
+            selectedStatusFilter = "Certificates",
+            selectedCategoryFilter = "All Categories",
+            searchQuery = "",
+            currentTimeMillis = System.currentTimeMillis()
+        )
+        assertEquals(1, revealedCerts.size)
+
+        // 4. Admin/Teacher can hide/undeclare again, or switch mode to Instant Auto
+        val hiddenAgain = repo.setExamResultsDeclared(manualExam.id, false)
+        assertNotNull(hiddenAgain)
+        assertFalse(hiddenAgain!!.areResultsVisibleToStudents)
+
+        val switchedToAuto = repo.setExamResultDeclarationMode(manualExam.id, true)
+        assertNotNull(switchedToAuto)
+        assertTrue(switchedToAuto!!.autoDeclareResults)
+        assertTrue(switchedToAuto.areResultsVisibleToStudents)
+
+        // 5. Switching an auto exam to manual holds results until manually declared
+        val switchedToManual = repo.setExamResultDeclarationMode(autoExam.id, false)
+        assertNotNull(switchedToManual)
+        assertFalse(switchedToManual!!.autoDeclareResults)
+        assertFalse(switchedToManual.resultsDeclared)
+        assertFalse(switchedToManual.areResultsVisibleToStudents)
+    }
 }

@@ -2712,6 +2712,12 @@ class SupabaseService {
             put("available_from_millis", exam.availableFromMillis)
             put("availableUntilMillis", exam.availableUntilMillis)
             put("available_until_millis", exam.availableUntilMillis)
+            put("autoDeclareResults", exam.autoDeclareResults)
+            put("auto_declare_results", exam.autoDeclareResults)
+            put("resultsDeclared", exam.resultsDeclared)
+            put("results_declared", exam.resultsDeclared)
+            put("resultsDeclaredAtMillis", exam.resultsDeclaredAtMillis)
+            put("results_declared_at_millis", exam.resultsDeclaredAtMillis)
         }
 
         // 2. Always sync to speaking_evaluations
@@ -2834,6 +2840,21 @@ class SupabaseService {
                     )
                 }
             }
+            val parsedAutoDeclare = when {
+                obj.has("autoDeclareResults") -> obj.optBoolean("autoDeclareResults", true)
+                obj.has("auto_declare_results") -> obj.optBoolean("auto_declare_results", true)
+                else -> true
+            }
+            val parsedResultsDeclared = when {
+                obj.has("resultsDeclared") -> obj.optBoolean("resultsDeclared", parsedAutoDeclare)
+                obj.has("results_declared") -> obj.optBoolean("results_declared", parsedAutoDeclare)
+                else -> parsedAutoDeclare
+            }
+            val parsedResultsDeclaredAt = when {
+                obj.has("resultsDeclaredAtMillis") -> obj.optLong("resultsDeclaredAtMillis", 0L)
+                obj.has("results_declared_at_millis") -> obj.optLong("results_declared_at_millis", 0L)
+                else -> 0L
+            }
             return Exam(
                 id = id,
                 title = obj.optString("title", "Exam"),
@@ -2849,7 +2870,10 @@ class SupabaseService {
                 dueDate = obj.optString("dueDate", obj.optString("due_date", "Tomorrow, 6 PM")),
                 isPublished = if (obj.has("isPublished")) obj.optBoolean("isPublished", true) else obj.optBoolean("is_published", true),
                 availableFromMillis = if (obj.has("availableFromMillis")) obj.optLong("availableFromMillis", 0L) else obj.optLong("available_from_millis", 0L),
-                availableUntilMillis = if (obj.has("availableUntilMillis")) obj.optLong("availableUntilMillis", 0L) else obj.optLong("available_until_millis", 0L)
+                availableUntilMillis = if (obj.has("availableUntilMillis")) obj.optLong("availableUntilMillis", 0L) else obj.optLong("available_until_millis", 0L),
+                autoDeclareResults = parsedAutoDeclare,
+                resultsDeclared = parsedResultsDeclared,
+                resultsDeclaredAtMillis = parsedResultsDeclaredAt
             )
         }
 

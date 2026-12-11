@@ -76,6 +76,7 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     val activeExamReview by viewModel.activeExamReview.collectAsState()
     val activeExamCertificate by viewModel.activeExamCertificate.collectAsState()
     val examAutoSubmitNotice by viewModel.examAutoSubmitNotice.collectAsState()
+    val examSubmittedPendingNotice by viewModel.examSubmittedPendingNotice.collectAsState()
 
     // Prevent screenshots, screen recording, and Recents thumbnails while taking or reviewing an exam
     ExamScreenshotProtectionEffect(enabled = activeStudentExam != null || activeExamReview != null)
@@ -214,11 +215,18 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                             timeTakenSeconds = timeTakenSeconds,
                             writtenAnswers = writtenMap
                         )
+                        val latestExam = viewModel.exams.value.find { it.id == exam.id } ?: exam
                         viewModel.closeStudentExam()
-                        if (newSub.gradingStatus == "PENDING_REVIEW") {
-                            viewModel.openExamReview(exam, newSub)
-                        } else {
-                            viewModel.openExamCertificate(newSub)
+                        when {
+                            !latestExam.areResultsVisibleToStudents -> {
+                                viewModel.showExamSubmittedPendingNotice(latestExam, newSub)
+                            }
+                            newSub.gradingStatus == "PENDING_REVIEW" -> {
+                                viewModel.openExamReview(latestExam, newSub)
+                            }
+                            else -> {
+                                viewModel.openExamCertificate(newSub)
+                            }
                         }
                     },
                     onAutoSubmittedForLeaving = { reason, answersMap, writtenMap, timeTakenSeconds ->
@@ -228,7 +236,8 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                             timeTakenSeconds = timeTakenSeconds,
                             writtenAnswers = writtenMap
                         )
-                        val answeredCount = exam.questions.count { q ->
+                        val latestExam = viewModel.exams.value.find { it.id == exam.id } ?: exam
+                        val answeredCount = latestExam.questions.count { q ->
                             if (q.questionType == com.example.data.model.ExamQuestionType.LONG_ANSWER) {
                                 !writtenMap[q.id].isNullOrBlank()
                             } else {
@@ -237,17 +246,50 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                         }
                         viewModel.closeStudentExam()
                         viewModel.showExamAutoSubmitNotice(
-                            exam = exam,
+                            exam = latestExam,
                             submission = newSub,
                             answeredCount = answeredCount,
-                            totalQuestions = exam.questionsCount,
+                            totalQuestions = latestExam.questionsCount,
                             reason = reason
                         )
                     }
                 )
             }
 
+            examSubmittedPendingNotice?.let { notice ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.dismissExamSubmittedPendingNotice() },
+                    title = {
+                        Text(
+                            text = "✅ Exam Submitted",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
+                        )
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Your exam \"${notice.exam.title}\" has been submitted successfully.",
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Results are set to manual declaration. Your score, answer review, and certificate will appear once your teacher or admin declares the results."
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = { viewModel.dismissExamSubmittedPendingNotice() },
+                            modifier = Modifier.testTag("exam_submitted_pending_ok_btn")
+                        ) {
+                            Text("OK")
+                        }
+                    }
+                )
+            }
+
             examAutoSubmitNotice?.let { notice ->
+                val liveExam = viewModel.exams.value.find { it.id == notice.exam.id } ?: notice.exam
+                val canRevealResult = liveExam.areResultsVisibleToStudents
                 AlertDialog(
                     onDismissRequest = { viewModel.dismissExamAutoSubmitNotice() },
                     title = {
@@ -263,40 +305,52 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                             )
                             Text(
-                                text = "Your exam \"${notice.exam.title}\" was automatically submitted with ${notice.answeredCount} of ${notice.totalQuestions} completed question(s)."
+                                text = "Your exam \"${liveExam.title}\" was automatically submitted with ${notice.answeredCount} of ${notice.totalQuestions} completed question(s)."
                             )
                             Text(
-                                text = if (notice.submission.gradingStatus == "PENDING_REVIEW") {
-                                    "Your completed answers have been sent to your teacher for review."
-                                } else {
-                                    "Recorded Score: ${notice.submission.scoreObtained}/${notice.submission.totalMarks} (${notice.submission.percentage}%)."
+                                text = when {
+                                    !canRevealResult ->
+                                        "Your answers have been saved. Results will be shown once declared by your teacher or admin."
+                                    notice.submission.gradingStatus == "PENDING_REVIEW" ->
+                                        "Your completed answers have been sent to your teacher for review."
+                                    else ->
+                                        "Recorded Score: ${notice.submission.scoreObtained}/${notice.submission.totalMarks} (${notice.submission.percentage}%)."
                                 },
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                             )
                         }
                     },
                     confirmButton = {
-                        Button(
-                            onClick = {
-                                viewModel.dismissExamAutoSubmitNotice()
-                                if (notice.submission.gradingStatus == "PENDING_REVIEW") {
-                                    viewModel.openExamReview(notice.exam, notice.submission)
-                                } else {
-                                    viewModel.openExamReview(notice.exam, notice.submission)
-                                }
-                            },
-                            modifier = Modifier.testTag("exam_auto_submitted_view_result_btn")
-                        ) {
-                            Text("View Result")
+                        if (canRevealResult) {
+                            Button(
+                                onClick = {
+                                    viewModel.dismissExamAutoSubmitNotice()
+                                    viewModel.openExamReview(liveExam, notice.submission)
+                                },
+                                modifier = Modifier.testTag("exam_auto_submitted_view_result_btn")
+                            ) {
+                                Text("View Result")
+                            }
+                        } else {
+                            Button(
+                                onClick = { viewModel.dismissExamAutoSubmitNotice() },
+                                modifier = Modifier.testTag("exam_auto_submitted_ok_btn")
+                            ) {
+                                Text("OK")
+                            }
                         }
                     },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { viewModel.dismissExamAutoSubmitNotice() },
-                            modifier = Modifier.testTag("exam_auto_submitted_ok_btn")
-                        ) {
-                            Text("OK")
+                    dismissButton = if (canRevealResult) {
+                        {
+                            TextButton(
+                                onClick = { viewModel.dismissExamAutoSubmitNotice() },
+                                modifier = Modifier.testTag("exam_auto_submitted_ok_btn")
+                            ) {
+                                Text("OK")
+                            }
                         }
+                    } else {
+                        null
                     }
                 )
             }

@@ -641,7 +641,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         questions: List<ExamQuestion>,
         availableFromMillis: Long = 0L,
         availableUntilMillis: Long = 0L,
-        dueDate: String = "Next Week"
+        dueDate: String = "Next Week",
+        autoDeclareResults: Boolean = true
     ): Exam {
         val teacherName = currentUser.value.name.ifBlank { "Prof. Eleanor Vance" }
         val created = repository.createExam(
@@ -655,7 +656,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             questions = questions,
             availableFromMillis = availableFromMillis,
             availableUntilMillis = availableUntilMillis,
-            dueDate = dueDate
+            dueDate = dueDate,
+            autoDeclareResults = autoDeclareResults
         )
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -678,7 +680,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         questions: List<ExamQuestion>,
         availableFromMillis: Long = 0L,
         availableUntilMillis: Long = 0L,
-        dueDate: String? = null
+        dueDate: String? = null,
+        autoDeclareResults: Boolean? = null
     ): Exam? {
         val updated = repository.updateExam(
             examId = examId,
@@ -691,8 +694,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             questions = questions,
             availableFromMillis = availableFromMillis,
             availableUntilMillis = availableUntilMillis,
-            dueDate = dueDate
+            dueDate = dueDate,
+            autoDeclareResults = autoDeclareResults
         )
+        if (updated != null && supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    supabaseService.saveExam(updated)
+                } catch (_: Exception) {}
+            }
+        }
+        return updated
+    }
+
+    fun setExamResultsDeclared(examId: String, declared: Boolean): Exam? {
+        val updated = repository.setExamResultsDeclared(examId, declared)
+        if (updated != null && supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    supabaseService.saveExam(updated)
+                } catch (_: Exception) {}
+            }
+        }
+        return updated
+    }
+
+    fun setExamResultDeclarationMode(examId: String, autoDeclareResults: Boolean): Exam? {
+        val updated = repository.setExamResultDeclarationMode(examId, autoDeclareResults)
         if (updated != null && supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
@@ -1570,11 +1598,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val reason: com.example.util.ExamLeaveReason
     )
 
+    data class ExamSubmittedPendingNotice(
+        val exam: Exam,
+        val submission: ExamSubmission
+    )
+
     private val _examAutoSubmitNotice = MutableStateFlow<ExamAutoSubmitNotice?>(null)
     val examAutoSubmitNotice: StateFlow<ExamAutoSubmitNotice?> = _examAutoSubmitNotice.asStateFlow()
 
+    private val _examSubmittedPendingNotice = MutableStateFlow<ExamSubmittedPendingNotice?>(null)
+    val examSubmittedPendingNotice: StateFlow<ExamSubmittedPendingNotice?> = _examSubmittedPendingNotice.asStateFlow()
+
     fun openStudentExam(exam: Exam) {
         _examAutoSubmitNotice.value = null
+        _examSubmittedPendingNotice.value = null
         _activeStudentExam.value = exam
     }
 
@@ -1600,6 +1637,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissExamAutoSubmitNotice() {
         _examAutoSubmitNotice.value = null
+    }
+
+    fun showExamSubmittedPendingNotice(exam: Exam, submission: ExamSubmission) {
+        _examSubmittedPendingNotice.value = ExamSubmittedPendingNotice(
+            exam = exam,
+            submission = submission
+        )
+    }
+
+    fun dismissExamSubmittedPendingNotice() {
+        _examSubmittedPendingNotice.value = null
     }
 
     fun openExamReview(exam: Exam, submission: ExamSubmission) {
@@ -2349,6 +2397,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeExamReview.value = null
         _activeExamCertificate.value = null
         _examAutoSubmitNotice.value = null
+        _examSubmittedPendingNotice.value = null
     }
 
     fun switchRole(role: Role) {
@@ -2366,6 +2415,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeExamReview.value = null
         _activeExamCertificate.value = null
         _examAutoSubmitNotice.value = null
+        _examSubmittedPendingNotice.value = null
         if (role == Role.STUDENT) {
             applyVoicePersonaForStudent(repository.currentUser.value.id)
             _selectedAdventureWorld.value = null
