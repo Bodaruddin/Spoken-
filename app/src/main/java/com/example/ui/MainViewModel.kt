@@ -2541,6 +2541,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!canManageAiApiConfig()) return
         val clean = key.trim()
         appPreferences.saveGeminiApiKey(clean)
+        GeminiSpeechEvaluator.clearModelCache()
         _geminiApiKey.value = clean
         _isGeminiConfigured.value = isGeminiApiKeyConfigured()
         _apiKeySource.value = getApiKeySourceDescription()
@@ -2550,6 +2551,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearCustomGeminiApiKey() {
         if (!canManageAiApiConfig()) return
         appPreferences.clearCustomGeminiApiKey()
+        GeminiSpeechEvaluator.clearModelCache()
         _geminiApiKey.value = ""
         _isGeminiConfigured.value = isGeminiApiKeyConfigured()
         _apiKeySource.value = getApiKeySourceDescription()
@@ -2660,6 +2662,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAiModel(model: String) {
         if (!canManageAiApiConfig()) return
         appPreferences.setSelectedAiModel(model)
+        GeminiSpeechEvaluator.clearModelCooldown(model)
         _activeAiModel.value = model
     }
 

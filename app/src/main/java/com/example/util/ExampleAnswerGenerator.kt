@@ -344,11 +344,23 @@ object ExampleAnswerGenerator {
             return@withContext generateForQuestion(clean, topic)
         }
 
-        val knownFastModels = listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest")
+        val knownFastModels = listOf(
+            "gemini-2.5-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.8-flash",
+            "gemini-flash-latest",
+            "gemini-2.0-flash-lite",
+            "gemini-2.0-flash"
+        )
         val cleanModel = model.trim()
         val modelsToTry = mutableListOf<String>()
-        if (cleanModel in knownFastModels) modelsToTry.add(cleanModel)
+        if (cleanModel.isNotBlank()) modelsToTry.add(cleanModel)
         knownFastModels.forEach { if (!modelsToTry.contains(it)) modelsToTry.add(it) }
+        com.example.service.GeminiSpeechEvaluator.discoverLiveGenerateModels(trimmedKey).forEach {
+            if (!modelsToTry.contains(it)) modelsToTry.add(it)
+        }
 
         val topicLine = topic?.let { "Topic: ${it.title} (${it.difficultyLevel})." } ?: ""
         val varietyInstruction = if (forceRefresh) {
@@ -369,6 +381,10 @@ object ExampleAnswerGenerator {
         for (candidateModel in modelsToTry) {
             try {
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent"
+                val supportsThinking = candidateModel.contains("2.5") ||
+                    candidateModel.contains("3.") ||
+                    candidateModel.contains("4.") ||
+                    candidateModel.contains("flash-latest")
                 val jsonBody = JSONObject().apply {
                     put("contents", JSONArray().apply {
                         put(JSONObject().apply {
@@ -381,9 +397,11 @@ object ExampleAnswerGenerator {
                         put("temperature", if (forceRefresh) 0.7 else 0.3)
                         put("maxOutputTokens", 256)
                         put("responseMimeType", "application/json")
-                        put("thinkingConfig", JSONObject().apply {
-                            put("thinkingBudget", 0)
-                        })
+                        if (supportsThinking) {
+                            put("thinkingConfig", JSONObject().apply {
+                                put("thinkingBudget", 0)
+                            })
+                        }
                     })
                 }
 

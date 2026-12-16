@@ -5,6 +5,7 @@ import com.example.util.SecurityUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -13,6 +14,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 object GeminiSpeechEvaluator {
@@ -41,6 +44,186 @@ object GeminiSpeechEvaluator {
 
     @Volatile
     private var lastWorkingSpeechModel: String? = null
+
+    private val overloadedModelsUntilMs = ConcurrentHashMap<String, Long>()
+    private val discoveredModelsCache = ConcurrentHashMap<String, Pair<Long, List<String>>>()
+
+    private val NOVA_FALLBACK_MODELS = listOf(
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-2.5-pro"
+    )
+
+    private val SPEECH_FALLBACK_MODELS = listOf(
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-flash-latest",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash"
+    )
+
+    fun clearModelCache() {
+        lastWorkingNovaModel = null
+        lastWorkingSpeechModel = null
+        overloadedModelsUntilMs.clear()
+        discoveredModelsCache.clear()
+    }
+
+    fun clearModelCooldown(model: String) {
+        val clean = model.trim()
+        if (clean.isNotEmpty()) {
+            overloadedModelsUntilMs.remove(clean)
+        }
+    }
+
+    private fun keyFingerprint(apiKey: String): String {
+        return try {
+            val bytes = MessageDigest.getInstance("SHA-256").digest(apiKey.toByteArray())
+            bytes.take(8).joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            apiKey.takeLast(6)
+        }
+    }
+
+    private fun isModelCoolingDown(model: String): Boolean {
+        val until = overloadedModelsUntilMs[model] ?: return false
+        if (System.currentTimeMillis() >= until) {
+            overloadedModelsUntilMs.remove(model)
+            return false
+        }
+        return true
+    }
+
+    private fun markModelTemporarilyOverloaded(model: String, durationMs: Long = 90_000L) {
+        overloadedModelsUntilMs[model] = System.currentTimeMillis() + durationMs
+    }
+
+    private fun isTransientOverloadError(httpCode: Int, errorMsg: String): Boolean {
+        return httpCode == 429 ||
+            httpCode == 500 ||
+            httpCode == 502 ||
+            httpCode == 503 ||
+            httpCode == 504 ||
+            errorMsg.contains("high demand", ignoreCase = true) ||
+            errorMsg.contains("overloaded", ignoreCase = true) ||
+            errorMsg.contains("temporarily unavailable", ignoreCase = true) ||
+            errorMsg.contains("try again later", ignoreCase = true) ||
+            errorMsg.contains("resource_exhausted", ignoreCase = true) ||
+            errorMsg.contains("rate limit", ignoreCase = true) ||
+            errorMsg.contains("too many requests", ignoreCase = true) ||
+            errorMsg.contains("unavailable", ignoreCase = true)
+    }
+
+    private fun isModelUnavailableError(httpCode: Int, errorMsg: String): Boolean {
+        return httpCode == 404 ||
+            errorMsg.contains("no longer available", ignoreCase = true) ||
+            errorMsg.contains("deprecated", ignoreCase = true) ||
+            errorMsg.contains("not found", ignoreCase = true) ||
+            errorMsg.contains("not supported for generatecontent", ignoreCase = true)
+    }
+
+    private fun isAuthError(httpCode: Int, errorMsg: String): Boolean {
+        if (isModelUnavailableError(httpCode, errorMsg)) return false
+        if (httpCode == 401 || httpCode == 403) return true
+        return httpCode == 400 && (
+            errorMsg.contains("API_KEY_INVALID", ignoreCase = true) ||
+                errorMsg.contains("API key not valid", ignoreCase = true) ||
+                errorMsg.contains("API key expired", ignoreCase = true)
+            )
+    }
+
+    private fun modelPriorityScore(modelId: String): Int {
+        val lower = modelId.lowercase()
+        val generationScore = when {
+            lower.contains("gemini-4") -> 0
+            lower.contains("gemini-3.8") || lower.contains("gemini-3.5") || lower.contains("gemini-3.1") || lower.contains("gemini-3") -> 10
+            lower.contains("gemini-2.5") -> 20
+            lower.contains("gemini-2.0") -> 30
+            lower.contains("gemini-flash-latest") || lower.contains("gemini-pro-latest") -> 35
+            else -> 50
+        }
+        val tierScore = when {
+            lower.contains("flash-lite") -> 0
+            lower.contains("flash") -> 2
+            lower.contains("pro") -> 6
+            else -> 8
+        }
+        val previewPenalty = if (lower.contains("preview") || lower.contains("exp")) 3 else 0
+        return generationScore + tierScore + previewPenalty
+    }
+
+    internal fun discoverLiveGenerateModels(apiKey: String): List<String> {
+        val cleanKey = apiKey.trim()
+        if (cleanKey.isEmpty()) return emptyList()
+        val fp = keyFingerprint(cleanKey)
+        val now = System.currentTimeMillis()
+        discoveredModelsCache[fp]?.let { (cachedAt, list) ->
+            if (now - cachedAt < 10 * 60_000L && list.isNotEmpty()) {
+                return list
+            }
+        }
+        return try {
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100")
+                .addHeader("x-goog-api-key", cleanKey)
+                .get()
+                .build()
+            speechHttpClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return emptyList()
+                val body = response.body?.string() ?: return emptyList()
+                val modelsArr = JSONObject(body).optJSONArray("models") ?: return emptyList()
+                val candidates = mutableListOf<String>()
+                for (i in 0 until modelsArr.length()) {
+                    val obj = modelsArr.optJSONObject(i) ?: continue
+                    val rawName = obj.optString("name", "").removePrefix("models/").trim()
+                    if (rawName.isBlank()) continue
+                    val lower = rawName.lowercase()
+                    if (!lower.startsWith("gemini-")) continue
+                    if (lower.contains("embedding") ||
+                        lower.contains("aqa") ||
+                        lower.contains("imagen") ||
+                        lower.contains("veo") ||
+                        lower.contains("tts") ||
+                        lower.contains("robotics") ||
+                        lower.contains("computer-use") ||
+                        lower.contains("deep-research") ||
+                        lower.contains("native-audio") ||
+                        lower.contains("-live") ||
+                        lower.contains("image")
+                    ) {
+                        continue
+                    }
+                    val methods = obj.optJSONArray("supportedGenerationMethods") ?: continue
+                    var supportsGenerateContent = false
+                    for (m in 0 until methods.length()) {
+                        if (methods.optString(m) == "generateContent") {
+                            supportsGenerateContent = true
+                            break
+                        }
+                    }
+                    if (supportsGenerateContent) {
+                        candidates.add(rawName)
+                    }
+                }
+                val sorted = candidates.distinct().sortedBy { modelPriorityScore(it) }
+                if (sorted.isNotEmpty()) {
+                    discoveredModelsCache[fp] = now to sorted
+                }
+                sorted
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
     const val DEFAULT_MODEL = "gemini-2.5-flash"
 
@@ -95,30 +278,23 @@ object GeminiSpeechEvaluator {
             )
         }
 
-        // Models to try in order of preference
+        // Models to try in order of preference (skip temporarily cooling-down models first, try them last)
         val modelsToTry = mutableListOf<String>()
         val cleanPreferred = preferredModel.trim().ifEmpty { DEFAULT_MODEL }
-        if (cleanPreferred.isNotEmpty()) {
-            modelsToTry.add(cleanPreferred)
+        val allCandidates = buildList {
+            if (cleanPreferred.isNotEmpty()) add(cleanPreferred)
+            NOVA_FALLBACK_MODELS.forEach { if (!contains(it)) add(it) }
         }
-        val fallbackCandidates = listOf(
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-flash-latest",
-            "gemini-3.5-flash-lite",
-            "gemini-3.5-flash",
-            "gemini-3.8-flash"
-        )
-        for (candidate in fallbackCandidates) {
-            if (!modelsToTry.contains(candidate)) {
-                modelsToTry.add(candidate)
-            }
-        }
+        allCandidates.filter { !isModelCoolingDown(it) }.forEach { modelsToTry.add(it) }
+        allCandidates.filter { isModelCoolingDown(it) }.forEach { if (!modelsToTry.contains(it)) modelsToTry.add(it) }
 
         var lastErrorMessage = ""
+        var bestNonNotFoundError = ""
         var isAuthError = false
+        val triedModels = linkedSetOf<String>()
 
-        for (candidateModel in modelsToTry) {
+        suspend fun probeModel(candidateModel: String): ApiKeyTestResult? {
+            triedModels.add(candidateModel)
             try {
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent"
                 val jsonBody = JSONObject().apply {
@@ -144,46 +320,74 @@ object GeminiSpeechEvaluator {
                     .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
-                val response = httpClient.newCall(request).execute()
-                val responseBody = response.body?.string() ?: ""
+                httpClient.newCall(request).execute().use { response ->
+                    val responseBody = response.body?.string() ?: ""
 
-                if (response.isSuccessful) {
-                    val msg = if (candidateModel == cleanPreferred) {
-                        "Connection Successful! Model $candidateModel is verified and ready for real-time speech evaluation."
+                    if (response.isSuccessful) {
+                        overloadedModelsUntilMs.remove(candidateModel)
+                        lastWorkingNovaModel = candidateModel
+                        lastWorkingSpeechModel = candidateModel
+                        val msg = if (candidateModel == cleanPreferred) {
+                            "Connection Successful! Model $candidateModel is verified and ready for real-time speech evaluation."
+                        } else {
+                            "Connection Successful! Connected with $candidateModel (switched from $cleanPreferred)."
+                        }
+                        return ApiKeyTestResult(msg, candidateModel)
                     } else {
-                        "Connection Successful! Connected with $candidateModel (updated from $cleanPreferred)."
-                    }
-                    return@withContext Result.success(ApiKeyTestResult(msg, candidateModel))
-                } else {
-                    val errorMsg = try {
-                        val errJson = JSONObject(responseBody)
-                        val errorObj = errJson.optJSONObject("error")
-                        errorObj?.optString("message") ?: "HTTP error ${response.code}: ${response.message}"
-                    } catch (_: Exception) {
-                        "HTTP error ${response.code}: ${response.message}"
-                    }
-                    lastErrorMessage = SecurityUtils.redactSecrets(errorMsg, listOf(cleanKey))
+                        val errorMsg = try {
+                            val errJson = JSONObject(responseBody)
+                            val errorObj = errJson.optJSONObject("error")
+                            errorObj?.optString("message")?.takeIf { it.isNotBlank() }
+                                ?: "HTTP error ${response.code}: ${response.message}"
+                        } catch (_: Exception) {
+                            "HTTP error ${response.code}: ${response.message}"
+                        }
+                        val redacted = SecurityUtils.redactSecrets(errorMsg, listOf(cleanKey))
+                        lastErrorMessage = redacted
 
-                    val isNoLongerAvailable = errorMsg.contains("no longer available", true) ||
-                                              errorMsg.contains("deprecated", true) ||
-                                              errorMsg.contains("not found", true)
-
-                    // If API key is truly invalid (not just model deprecated), stop trying
-                    if (!isNoLongerAvailable && response.code == 400 && errorMsg.contains("API_KEY_INVALID", true)) {
-                        isAuthError = true
-                        break
-                    }
-                    if (response.code == 403 && !isNoLongerAvailable) {
-                        isAuthError = true
-                        break
+                        if (isAuthError(response.code, errorMsg)) {
+                            isAuthError = true
+                            return null
+                        }
+                        if (isModelUnavailableError(response.code, errorMsg)) {
+                            markModelTemporarilyOverloaded(candidateModel, 600_000L)
+                        } else {
+                            bestNonNotFoundError = redacted
+                            if (isTransientOverloadError(response.code, errorMsg)) {
+                                markModelTemporarilyOverloaded(candidateModel, 90_000L)
+                            }
+                        }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
-                lastErrorMessage = SecurityUtils.redactSecrets(e.message ?: "Network error", listOf(cleanKey))
+                val msg = SecurityUtils.redactSecrets(e.message ?: "Network error", listOf(cleanKey))
+                lastErrorMessage = msg
+                bestNonNotFoundError = msg
+            }
+            return null
+        }
+
+        for (candidateModel in modelsToTry) {
+            currentCoroutineContext().ensureActive()
+            val ok = probeModel(candidateModel)
+            if (ok != null) return@withContext Result.success(ok)
+            if (isAuthError) break
+        }
+
+        if (!isAuthError) {
+            val discovered = discoverLiveGenerateModels(cleanKey).filter { it !in triedModels }
+            for (candidateModel in discovered) {
+                currentCoroutineContext().ensureActive()
+                val ok = probeModel(candidateModel)
+                if (ok != null) return@withContext Result.success(ok)
+                if (isAuthError) break
             }
         }
 
-        Result.failure(Exception(if (isAuthError) lastErrorMessage else "Connection failed: $lastErrorMessage"))
+        val finalError = bestNonNotFoundError.ifBlank { lastErrorMessage }.ifBlank { "Unable to reach Gemini." }
+        Result.failure(Exception(if (isAuthError) finalError else "Connection failed: $finalError"))
     }
 
     /**
@@ -257,29 +461,21 @@ object GeminiSpeechEvaluator {
     }
 
     private fun buildFastSpeechModelOrder(preferredModel: String): List<String> {
-        val list = mutableListOf<String>()
+        val ordered = mutableListOf<String>()
         val cleanPreferred = preferredModel.trim().ifEmpty { DEFAULT_MODEL }
-        val knownFastValid = setOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-flash-latest")
         val cached = lastWorkingSpeechModel ?: lastWorkingNovaModel
-        if (!cached.isNullOrBlank() && cached in knownFastValid) {
-            list.add(cached)
+        val baseCandidates = buildList {
+            if (!cached.isNullOrBlank() && !isModelCoolingDown(cached)) {
+                add(cached)
+            }
+            if (cleanPreferred.isNotBlank() && !contains(cleanPreferred)) {
+                add(cleanPreferred)
+            }
+            SPEECH_FALLBACK_MODELS.forEach { if (!contains(it)) add(it) }
         }
-        if (cleanPreferred in knownFastValid && !list.contains(cleanPreferred)) {
-            list.add(cleanPreferred)
-        }
-        // Prefer ultra-fast Flash Lite / Flash for low-latency live spoken dialogue
-        listOf(
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-flash",
-            "gemini-flash-latest"
-        ).forEach { candidate ->
-            if (!list.contains(candidate)) list.add(candidate)
-        }
-        // Only try non-standard custom model id last if none of the fast known models worked
-        if (cleanPreferred.isNotBlank() && !list.contains(cleanPreferred)) {
-            list.add(cleanPreferred)
-        }
-        return list
+        baseCandidates.filter { !isModelCoolingDown(it) }.forEach { ordered.add(it) }
+        baseCandidates.filter { isModelCoolingDown(it) }.forEach { if (!ordered.contains(it)) ordered.add(it) }
+        return ordered
     }
 
     /**
@@ -317,10 +513,13 @@ object GeminiSpeechEvaluator {
 
         val modelsToTry = buildFastSpeechModelOrder(model)
         var lastError: Exception? = null
+        var stoppedByAuth = false
+        val triedModels = linkedSetOf<String>()
 
-        for (activeModel in modelsToTry) {
+        suspend fun tryEvaluateModel(activeModel: String): Result<SpeakingEvaluation>? {
+            triedModels.add(activeModel)
             currentCoroutineContext().ensureActive()
-            try {
+            return try {
                 val evalResult = executeFastSingleStepEvaluationGemini(
                     cleanKey = cleanKey,
                     cleanSpoken = cleanSpoken,
@@ -338,24 +537,47 @@ object GeminiSpeechEvaluator {
                     isVoiceInput = isVoiceInput
                 )
                 if (evalResult.isSuccess) {
+                    overloadedModelsUntilMs.remove(activeModel)
                     lastWorkingSpeechModel = activeModel
                     lastWorkingNovaModel = activeModel
-                    return@withContext evalResult
+                    evalResult
                 } else {
                     val err = evalResult.exceptionOrNull() as? Exception
                     lastError = err
                     val msg = err?.message.orEmpty()
-                    // Stop immediately on invalid API key instead of retrying multiple models
                     if (msg.contains("API_KEY_INVALID", ignoreCase = true) ||
-                        msg.contains("API key not valid", ignoreCase = true)
+                        msg.contains("API key not valid", ignoreCase = true) ||
+                        msg.contains("HTTP 401", ignoreCase = true) ||
+                        msg.contains("HTTP 403", ignoreCase = true)
                     ) {
-                        break
+                        stoppedByAuth = true
+                    } else if (isModelUnavailableError(0, msg)) {
+                        markModelTemporarilyOverloaded(activeModel, 600_000L)
+                    } else if (isTransientOverloadError(0, msg)) {
+                        markModelTemporarilyOverloaded(activeModel, 90_000L)
                     }
+                    null
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 lastError = e
+                null
+            }
+        }
+
+        for (activeModel in modelsToTry) {
+            val res = tryEvaluateModel(activeModel)
+            if (res != null) return@withContext res
+            if (stoppedByAuth) break
+        }
+
+        if (!stoppedByAuth) {
+            val discovered = discoverLiveGenerateModels(cleanKey).filter { it !in triedModels }
+            for (activeModel in discovered) {
+                val res = tryEvaluateModel(activeModel)
+                if (res != null) return@withContext res
+                if (stoppedByAuth) break
             }
         }
 
@@ -1510,10 +1732,18 @@ object GeminiSpeechEvaluator {
         val isPrecisionMode = shouldUsePrecisionTemperature(mode, cleanPrompt, attachments)
         val contents = buildLeanGeminiContents(chatHistory, attachments, combinedPromptText)
         var lastError: Exception? = null
+        var bestNonNotFoundError: Exception? = null
+        var authError: Exception? = null
+        val transientRetryCandidates = mutableListOf<String>()
+        val triedModels = linkedSetOf<String>()
 
-        for (activeModel in modelsToTry) {
+        suspend fun attemptModel(activeModel: String): Result<Pair<String, String>>? {
+            triedModels.add(activeModel)
             currentCoroutineContext().ensureActive()
-            val supportsThinking = activeModel.contains("2.5") || activeModel.contains("3.") || activeModel.contains("flash-latest")
+            val supportsThinking = activeModel.contains("2.5") ||
+                activeModel.contains("3.") ||
+                activeModel.contains("4.") ||
+                activeModel.contains("flash-latest")
             val attemptWithThinking = if (supportsThinking) listOf(true, false) else listOf(false)
 
             for (useThinkingConfig in attemptWithThinking) {
@@ -1607,8 +1837,9 @@ object GeminiSpeechEvaluator {
                                 lastFinishReason = contReason.ifBlank { "STOP" }
                                 contPass++
                             }
+                            overloadedModelsUntilMs.remove(activeModel)
                             lastWorkingNovaModel = activeModel
-                            return@withContext Result.success(finalOut to activeModel)
+                            return Result.success(finalOut to activeModel)
                         }
                         // Fallback to single non-streaming request if SSE returned empty
                         val nonStream = executeSingleGeminiNovaRequest(activeModel, cleanKey, jsonBody)
@@ -1634,27 +1865,43 @@ object GeminiSpeechEvaluator {
                                 nsFinishReason = contReason.ifBlank { "STOP" }
                                 contPass++
                             }
+                            overloadedModelsUntilMs.remove(activeModel)
                             lastWorkingNovaModel = activeModel
                             onDelta(txt)
-                            return@withContext Result.success(txt to activeModel)
+                            return Result.success(txt to activeModel)
                         }
-                        lastError = nonStream.exceptionOrNull() as? Exception
+                        val nsErr = nonStream.exceptionOrNull() as? Exception
                             ?: Exception("Gemini returned an empty response.")
+                        lastError = nsErr
+                        bestNonNotFoundError = nsErr
                         break
                     } else {
                         val errMsg = parseApiErrorMessage(errorBody, "Gemini API HTTP $httpCode")
-                        lastError = Exception(errMsg)
-                        // Stop immediately on invalid API key / forbidden errors
-                        if (httpCode == 401 || httpCode == 403) {
-                            return@withContext Result.failure(lastError)
+                        val ex = Exception(errMsg)
+                        lastError = ex
+                        if (isAuthError(httpCode, errMsg)) {
+                            authError = ex
+                            return null
                         }
                         // If model rejected thinkingConfig with 400, retry same model once without it
                         if (useThinkingConfig && httpCode == 400 &&
                             (errMsg.contains("thinking", ignoreCase = true) ||
                                 errMsg.contains("budget", ignoreCase = true) ||
-                                errMsg.contains("unknown name", ignoreCase = true))
+                                errMsg.contains("unknown name", ignoreCase = true) ||
+                                errMsg.contains("invalid argument", ignoreCase = true))
                         ) {
                             continue
+                        }
+                        if (isModelUnavailableError(httpCode, errMsg)) {
+                            markModelTemporarilyOverloaded(activeModel, 600_000L)
+                        } else {
+                            bestNonNotFoundError = ex
+                            if (isTransientOverloadError(httpCode, errMsg)) {
+                                markModelTemporarilyOverloaded(activeModel, 90_000L)
+                                if (!transientRetryCandidates.contains(activeModel)) {
+                                    transientRetryCandidates.add(activeModel)
+                                }
+                            }
                         }
                         break
                     }
@@ -1662,12 +1909,49 @@ object GeminiSpeechEvaluator {
                     throw ce
                 } catch (e: Exception) {
                     lastError = e
+                    bestNonNotFoundError = e
                     break
                 }
             }
+            return null
         }
 
-        Result.failure(lastError ?: Exception("Unable to reach Gemini right now."))
+        for (activeModel in modelsToTry) {
+            val res = attemptModel(activeModel)
+            if (res != null) return@withContext res
+            if (authError != null) return@withContext Result.failure(authError!!)
+        }
+
+        // Dynamic live discovery fallback if hardcoded models are deprecated or currently overloaded
+        val discovered = discoverLiveGenerateModels(cleanKey).filter { it !in triedModels }
+        for (activeModel in discovered) {
+            val res = attemptModel(activeModel)
+            if (res != null) return@withContext res
+            if (authError != null) return@withContext Result.failure(authError!!)
+        }
+
+        // One brief backoff retry via non-streaming generateContent when models returned transient 503/429
+        val retryModel = transientRetryCandidates.firstOrNull()
+        if (retryModel != null) {
+            delay(850L)
+            currentCoroutineContext().ensureActive()
+            val retryBody = buildNovaGeminiRequestBody(
+                systemPrompt = systemPrompt,
+                contents = contents,
+                isPrecisionMode = isPrecisionMode,
+                includeThinkingConfig = false
+            )
+            val retryRes = executeSingleGeminiNovaRequest(retryModel, cleanKey, retryBody)
+            if (retryRes.isSuccess) {
+                val (txt, _) = retryRes.getOrThrow()
+                overloadedModelsUntilMs.remove(retryModel)
+                lastWorkingNovaModel = retryModel
+                onDelta(txt)
+                return@withContext Result.success(txt to retryModel)
+            }
+        }
+
+        Result.failure(bestNonNotFoundError ?: lastError ?: Exception("Unable to reach Gemini right now."))
     }
 
     /**
@@ -1932,27 +2216,21 @@ object GeminiSpeechEvaluator {
     )
 
     private fun buildFastNovaModelOrder(preferredModel: String): List<String> {
-        val list = mutableListOf<String>()
+        val ordered = mutableListOf<String>()
         val cleanPreferred = preferredModel.trim().ifEmpty { DEFAULT_MODEL }
         val cached = lastWorkingNovaModel
-        // Prioritize the preferred model if it's a known valid/fast Gemini model; otherwise lead with last working model
-        val knownValid = setOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest")
-        if (cleanPreferred in knownValid) {
-            list.add(cleanPreferred)
-        } else if (!cached.isNullOrBlank()) {
-            list.add(cached)
-            list.add(cleanPreferred)
-        } else {
-            list.add(cleanPreferred)
+        val baseCandidates = buildList {
+            if (!cached.isNullOrBlank() && !isModelCoolingDown(cached)) {
+                add(cached)
+            }
+            if (cleanPreferred.isNotBlank() && !contains(cleanPreferred)) {
+                add(cleanPreferred)
+            }
+            NOVA_FALLBACK_MODELS.forEach { if (!contains(it)) add(it) }
         }
-        listOf(
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-flash-latest"
-        ).forEach { candidate ->
-            if (!list.contains(candidate)) list.add(candidate)
-        }
-        return list
+        baseCandidates.filter { !isModelCoolingDown(it) }.forEach { ordered.add(it) }
+        baseCandidates.filter { isModelCoolingDown(it) }.forEach { if (!ordered.contains(it)) ordered.add(it) }
+        return ordered
     }
 
     private fun buildLeanGeminiContents(
