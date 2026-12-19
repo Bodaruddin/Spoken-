@@ -2704,6 +2704,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateOwnStudentName(newName: String): Boolean {
+        val clean = newName.trim()
+        if (clean.length < 2) return false
+        val current = currentUser.value
+        val updatedUser = current.copy(name = clean)
+        repository.setCurrentUser(updatedUser)
+        repository.setStudentProfileUserId(updatedUser.id, clean)
+        appPreferences.saveSession(updatedUser)
+        appPreferences.saveStudentProfile(repository.studentProfile.value)
+
+        val existingStudent = repository.adminStudents.value.firstOrNull {
+            it.id == updatedUser.id || (updatedUser.email.isNotBlank() && it.email.equals(updatedUser.email, ignoreCase = true))
+        }
+        if (existingStudent != null) {
+            val updatedStudent = existingStudent.copy(name = clean)
+            repository.updateStudent(updatedStudent)
+            appPreferences.enqueuePendingStudentSync(
+                com.example.data.local.AppPreferences.PendingStudentSync(
+                    id = updatedStudent.id,
+                    name = updatedStudent.name,
+                    email = updatedStudent.email,
+                    batch = updatedStudent.batch,
+                    securityPin = updatedStudent.securityPin,
+                    isActive = updatedStudent.isActive,
+                    xpPoints = updatedStudent.xpPoints,
+                    coins = updatedStudent.xpPoints / 4,
+                    isUpdate = true,
+                    resetProgress = false
+                )
+            )
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    val ok = supabaseService.updateStudentAccount(updatedStudent, resetProgress = false)
+                    if (ok) appPreferences.removePendingStudentSyncId(updatedStudent.id)
+                }
+            }
+        }
+        return true
+    }
+
     fun logout() {
         ttsManager.stop()
         speechManager.reset()
