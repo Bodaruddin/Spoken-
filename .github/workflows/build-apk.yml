@@ -90,7 +90,8 @@ jobs:
         run: |
           gradle :app:assembleDebug --no-daemon --no-configuration-cache --max-workers=2 --stacktrace
 
-      - name: Verify the APK
+      - name: Verify and finalize the APK
+        id: verify_apk
         run: |
           EXPECTED_APK="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$EXPECTED_APK" ]; then
@@ -98,7 +99,47 @@ jobs:
             find app/build/outputs/apk -type f -name "*.apk" >&2 || true
             exit 1
           fi
-          echo "APK verification confirmed: $EXPECTED_APK"
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR="$(ls -d "$SDK_ROOT"/build-tools/* 2>/dev/null | sort -V | tail -n1)"
+          if [ -z "$BUILD_TOOLS_DIR" ]; then
+            echo "ERROR: Android build-tools not found under $SDK_ROOT/build-tools" >&2
+            exit 1
+          fi
+
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+          unzip -t "$EXPECTED_APK" > /dev/null
+
+          if ! "$BUILD_TOOLS_DIR/zipalign" -c -P 16 4 "$EXPECTED_APK" > /dev/null 2>&1; then
+            echo "Applying 16KB page alignment with zipalign..."
+            ALIGNED_APK="app/build/outputs/apk/debug/app-debug-aligned.apk"
+            "$BUILD_TOOLS_DIR/zipalign" -P 16 -f 4 "$EXPECTED_APK" "$ALIGNED_APK"
+            mv "$ALIGNED_APK" "$EXPECTED_APK"
+          fi
+
+          # Re-sign with the exact same debug.keystore to include v2 + v3 signature schemes for stricter Android installers
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks ./debug.keystore \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            "$EXPECTED_APK"
+          rm -f "${EXPECTED_APK}.idsig"
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$EXPECTED_APK"
+          "$BUILD_TOOLS_DIR/zipalign" -c -P 16 4 "$EXPECTED_APK"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$EXPECTED_APK" | head -n 10
+
+          APK_SIZE="$(wc -c < "$EXPECTED_APK")"
+          APK_SHA256="$(sha256sum "$EXPECTED_APK" | awk '{print $1}')"
+          CERT_SHA256="$("$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$EXPECTED_APK" | awk -F': ' '/certificate SHA-256 digest/{print $2; exit}')"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+          echo "cert_sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
+          echo "APK verification confirmed: $EXPECTED_APK ($APK_SIZE bytes, SHA-256: $APK_SHA256)"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
