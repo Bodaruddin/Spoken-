@@ -130,6 +130,7 @@ fun LoginScreen(
     var regConfirmPin by remember { mutableStateOf("") }
     var regPinVisible by remember { mutableStateOf(false) }
     var regError by remember { mutableStateOf<String?>(null) }
+    var isRegistering by remember { mutableStateOf(false) }
 
     val allowStudentReg by viewModel.allowStudentRegistration.collectAsState()
 
@@ -1027,6 +1028,7 @@ fun LoginScreen(
                             // Register Button
                             Button(
                                 onClick = {
+                                    if (isRegistering) return@Button
                                     if (regName.isBlank() || regEmail.isBlank() || regPin.isBlank()) {
                                         regError = "Please fill in all required fields."
                                     } else if (regPin.trim().length < 4) {
@@ -1034,14 +1036,20 @@ fun LoginScreen(
                                     } else if (regPin.trim() != regConfirmPin.trim()) {
                                         regError = "Security PINs do not match. Please re-enter."
                                     } else {
-                                        val result = viewModel.registerStudent(regName, regEmail, regClass, regPin)
-                                        if (result is MainViewModel.UnifiedLoginResult.Error) {
-                                            regError = result.message
-                                        } else {
-                                            regError = null
+                                        isRegistering = true
+                                        regError = null
+                                        coroutineScope.launch {
+                                            val result = viewModel.registerStudentAsync(regName, regEmail, regClass, regPin)
+                                            isRegistering = false
+                                            if (result is MainViewModel.UnifiedLoginResult.Error) {
+                                                regError = result.message
+                                            } else {
+                                                regError = null
+                                            }
                                         }
                                     }
                                 },
+                                enabled = !isRegistering,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp)
@@ -1060,17 +1068,36 @@ fun LoginScreen(
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Text(
-                                            text = "Create Student Account & Enter",
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
+                                    if (isRegistering) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(18.dp),
+                                                color = Color.White,
+                                                strokeWidth = 2.dp
+                                            )
+                                            Text(
+                                                text = "Creating Account...",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    } else {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Rounded.Login, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                            Text(
+                                                text = "Create Student Account & Enter",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
                             }

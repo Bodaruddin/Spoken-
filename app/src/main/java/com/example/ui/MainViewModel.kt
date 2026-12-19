@@ -106,6 +106,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeVoiceLabel: StateFlow<String> = ttsManager.activeVoiceLabel
     val cloudHumanVoiceEnabled: StateFlow<Boolean> = ttsManager.cloudHumanVoiceEnabled
 
+    private val _selectedStudentAvatarId = MutableStateFlow<String?>(null)
+    val selectedStudentAvatarId: StateFlow<String?> = _selectedStudentAvatarId.asStateFlow()
+
     private val _pendingVocabularySyncCount = MutableStateFlow(0)
     val pendingVocabularySyncCount: StateFlow<Int> = _pendingVocabularySyncCount.asStateFlow()
 
@@ -148,6 +151,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ttsManager.setVoicePersona(
             com.example.service.NovaVoicePersona.fromId(initialVoiceId)
         )
+        _selectedStudentAvatarId.value = if (initialUser.id.isNotBlank()) {
+            appPreferences.getStudentAvatarId(initialUser.id)
+        } else {
+            null
+        }
         ttsManager.setVoiceSpeedPreset(
             com.example.service.VoiceSpeedPreset.fromId(appPreferences.getNovaVoiceSpeedPreset())
         )
@@ -1996,6 +2004,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val studentId = user.id.ifBlank { "default_student" }
                 val today = LinguaQuestRepository.getTodayDateString()
                 _dailyStreakBonusClaimedToday.value = appPreferences.isDailyStreakBonusClaimedToday(studentId, today)
+                _selectedStudentAvatarId.value = if (user.id.isNotBlank()) {
+                    appPreferences.getStudentAvatarId(user.id)
+                } else {
+                    null
+                }
             }
         }
 
@@ -2059,6 +2072,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private const val DEFAULT_PREVIEW_ADMIN_PASSWORD = "admin123"
         private const val DEFAULT_PREVIEW_ADMIN_PIN = "9842"
         private const val DEFAULT_PREVIEW_ADMIN_QUICK_PIN = "1234"
+        private val EMAIL_FORMAT_REGEX = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     }
 
     @Volatile
@@ -2135,6 +2149,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         data class Error(val message: String) : UnifiedLoginResult()
     }
 
+    private fun isValidEmailFormat(email: String): Boolean {
+        val clean = email.trim()
+        return EMAIL_FORMAT_REGEX.matches(clean)
+    }
+
+    private suspend fun finalizeStudentLogin(matchedStudent: StudentManagementInfo): User {
+        val studentUser = User(
+            id = matchedStudent.id,
+            name = matchedStudent.name,
+            email = matchedStudent.email,
+            role = Role.STUDENT,
+            avatarEmoji = matchedStudent.avatarEmoji,
+            batch = matchedStudent.batch,
+            isActive = matchedStudent.isActive,
+            securityPin = ""
+        )
+        withContext(Dispatchers.Main) {
+            repository.setAdminSession(false)
+            val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(matchedStudent.id, matchedStudent.email)
+            repository.setCurrentUser(studentUser)
+            repository.setStudentProfileUserId(matchedStudent.id, matchedStudent.name)
+            appPreferences.saveSession(studentUser)
+            appPreferences.saveStudentProfile(repository.studentProfile.value)
+            applyVoicePersonaForStudent(studentUser.id)
+            if (pendingReset) {
+                resetStudentPanelViewModelState()
+            } else {
+                val initialTopic = repository.speakingPrompts.value.firstOrNull()
+                if (initialTopic != null) {
+                    _activeConversationTopic.value = initialTopic
+                    loadNovaSession(initialTopic, autoSpeak = false)
+                }
+                loadNovaGeminiSession()
+            }
+            _isLoggedIn.value = true
+            _showRoleSwitcher.value = false
+        }
+        return studentUser
+    }
+
+    private suspend fun finalizeTeacherLogin(matchedTeacher: User): User {
+        val sanitizedTeacher = matchedTeacher.copy(securityPin = "")
+        withContext(Dispatchers.Main) {
+            repository.setAdminSession(false)
+            repository.setCurrentUser(sanitizedTeacher)
+            appPreferences.saveSession(sanitizedTeacher)
+            _isLoggedIn.value = true
+            _showRoleSwitcher.value = false
+        }
+        return sanitizedTeacher
+    }
+
     suspend fun unifiedLoginAsync(
         identifier: String,
         pinOrPassword: String,
@@ -2173,14 +2239,93 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _isLoggedIn.value = true
                     _showRoleSwitcher.value = false
                 }
+                triggerCloudSync(force = false)
                 return@withContext UnifiedLoginResult.Success(Role.ADMIN, adminUser)
             }
         }
 
-        // 2. Refresh accounts from Supabase in real-time so newly created database users are immediately available
-        syncWithSupabase()
+        var remoteLookupError: String? = null
+        var remoteTeacherFoundButWrongPin = false
+        var remoteStudentFoundButWrongPin = false
 
-        // 3. Check Faculty / Teacher Accounts (strictly per-account PIN verification)
+        // 2. Direct targeted cloud lookup so sign-in on another device never fails due to a busy background sync
+        if (supabaseService.isConfigured()) {
+            if (preferredRole == null || preferredRole == Role.TEACHER) {
+                when (val lookup = supabaseService.fetchTeacherByIdentifier(idClean)) {
+                    is com.example.data.remote.RemoteAccountLookup.Found -> {
+                        val remoteTeacher = lookup.account
+                        val tombstoneKeys = buildList {
+                            add(DeletedEntityKeys.teacher(remoteTeacher.id))
+                            if (remoteTeacher.email.isNotBlank()) add(DeletedEntityKeys.teacherEmail(remoteTeacher.email))
+                        }
+                        val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
+                        if (cloudDeleted.isEmpty()) {
+                            withContext(Dispatchers.Main) {
+                                repository.clearDeletedTombstones(tombstoneKeys)
+                                appPreferences.removePendingDeletedTombstones(tombstoneKeys)
+                                repository.mergeRemoteTeachers(listOf(remoteTeacher))
+                            }
+                            if (verifyAccountSecret(secretClean, remoteTeacher.securityPin)) {
+                                if (!remoteTeacher.isActive) {
+                                    return@withContext UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
+                                }
+                                val user = finalizeTeacherLogin(remoteTeacher)
+                                triggerCloudSync(force = true)
+                                return@withContext UnifiedLoginResult.Success(Role.TEACHER, user)
+                            } else {
+                                remoteTeacherFoundButWrongPin = true
+                            }
+                        }
+                    }
+                    is com.example.data.remote.RemoteAccountLookup.Error -> {
+                        remoteLookupError = lookup.message
+                    }
+                    com.example.data.remote.RemoteAccountLookup.NotFound -> Unit
+                }
+            }
+
+            if (preferredRole == null || preferredRole == Role.STUDENT) {
+                when (val lookup = supabaseService.fetchStudentByIdentifier(idClean)) {
+                    is com.example.data.remote.RemoteAccountLookup.Found -> {
+                        val remoteStudent = lookup.account
+                        val tombstoneKeys = buildList {
+                            add(DeletedEntityKeys.student(remoteStudent.id))
+                            if (remoteStudent.email.isNotBlank()) add(DeletedEntityKeys.studentEmail(remoteStudent.email))
+                        }
+                        val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
+                        if (cloudDeleted.isEmpty()) {
+                            withContext(Dispatchers.Main) {
+                                repository.clearDeletedTombstones(tombstoneKeys)
+                                appPreferences.removePendingDeletedTombstones(tombstoneKeys)
+                                repository.mergeRemoteStudents(listOf(remoteStudent))
+                            }
+                            if (verifyAccountSecret(secretClean, remoteStudent.securityPin)) {
+                                if (!remoteStudent.isActive) {
+                                    return@withContext UnifiedLoginResult.Error("This student account has been deactivated. Please contact Administration.")
+                                }
+                                val studentUser = finalizeStudentLogin(remoteStudent)
+                                triggerCloudSync(force = true)
+                                return@withContext UnifiedLoginResult.Success(Role.STUDENT, studentUser)
+                            } else {
+                                remoteStudentFoundButWrongPin = true
+                            }
+                        }
+                    }
+                    is com.example.data.remote.RemoteAccountLookup.Error -> {
+                        if (remoteLookupError == null) {
+                            remoteLookupError = lookup.message
+                        }
+                    }
+                    com.example.data.remote.RemoteAccountLookup.NotFound -> Unit
+                }
+            }
+
+            if (remoteTeacherFoundButWrongPin || remoteStudentFoundButWrongPin) {
+                return@withContext UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
+            }
+        }
+
+        // 3. Check local cached Faculty / Teacher Accounts (offline fallback or local-only mode)
         if (preferredRole == null || preferredRole == Role.TEACHER) {
             val teachers = repository.adminTeachers.value
             val matchedTeacher = teachers.find {
@@ -2191,18 +2336,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!matchedTeacher.isActive) {
                     return@withContext UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
                 }
-                withContext(Dispatchers.Main) {
-                    repository.setAdminSession(false)
-                    repository.setCurrentUser(matchedTeacher)
-                    appPreferences.saveSession(matchedTeacher)
-                    _isLoggedIn.value = true
-                    _showRoleSwitcher.value = false
-                }
-                return@withContext UnifiedLoginResult.Success(Role.TEACHER, matchedTeacher)
+                val user = finalizeTeacherLogin(matchedTeacher)
+                triggerCloudSync(force = false)
+                return@withContext UnifiedLoginResult.Success(Role.TEACHER, user)
             }
         }
 
-        // 4. Check Student Accounts (strictly per-account PIN verification)
+        // 4. Check local cached Student Accounts (offline fallback or accounts pending upload)
         if (preferredRole == null || preferredRole == Role.STUDENT) {
             val students = repository.adminStudents.value
             val matchedStudent = students.find {
@@ -2213,37 +2353,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!matchedStudent.isActive) {
                     return@withContext UnifiedLoginResult.Error("This student account has been deactivated. Please contact Administration.")
                 }
-                val studentUser = User(
-                    id = matchedStudent.id,
-                    name = matchedStudent.name,
-                    email = matchedStudent.email,
-                    role = Role.STUDENT,
-                    avatarEmoji = matchedStudent.avatarEmoji,
-                    batch = matchedStudent.batch,
-                    isActive = matchedStudent.isActive,
-                    securityPin = ""
-                )
-                withContext(Dispatchers.Main) {
-                    repository.setAdminSession(false)
-                    val pendingReset = repository.applyPendingStudentPanelResetIfNeeded(matchedStudent.id, matchedStudent.email)
-                    repository.setCurrentUser(studentUser)
-                    repository.setStudentProfileUserId(matchedStudent.id, matchedStudent.name)
-                    appPreferences.saveSession(studentUser)
-                    appPreferences.saveStudentProfile(repository.studentProfile.value)
-                    applyVoicePersonaForStudent(studentUser.id)
-                    if (pendingReset) {
-                        resetStudentPanelViewModelState()
-                    } else {
-                        val initialTopic = repository.speakingPrompts.value.firstOrNull()
-                        if (initialTopic != null) {
-                            _activeConversationTopic.value = initialTopic
-                            loadNovaSession(initialTopic, autoSpeak = false)
-                        }
-                        loadNovaGeminiSession()
-                    }
-                    _isLoggedIn.value = true
-                    _showRoleSwitcher.value = false
-                }
+                val studentUser = finalizeStudentLogin(matchedStudent)
+                triggerCloudSync(force = false)
                 return@withContext UnifiedLoginResult.Success(Role.STUDENT, studentUser)
             }
         }
@@ -2283,11 +2394,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Success(Role.STUDENT, studentUser)
         }
 
-        // Check if account email exists but PIN was incorrect
+        // Check if account email exists locally but PIN was incorrect
         val existingTeacher = repository.adminTeachers.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         val existingStudent = repository.adminStudents.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         if (existingTeacher != null || existingStudent != null || idClean == "admin@linguaquest.edu" || idClean == "admin") {
             return@withContext UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
+        }
+
+        if (remoteLookupError != null) {
+            return@withContext UnifiedLoginResult.Error("Could not reach the server to verify your account. Please check your internet connection and try again.")
         }
 
         return@withContext UnifiedLoginResult.Error("No registered account found with email/ID: $idClean. Please check spelling or create an account.")
@@ -2336,13 +2451,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (!matchedTeacher.isActive) {
                 return UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
             }
+            val sanitized = matchedTeacher.copy(securityPin = "")
             repository.setAdminSession(false)
-            repository.setCurrentUser(matchedTeacher)
-            appPreferences.saveSession(matchedTeacher)
+            repository.setCurrentUser(sanitized)
+            appPreferences.saveSession(sanitized)
             _isLoggedIn.value = true
             _showRoleSwitcher.value = false
             triggerCloudSync(force = false)
-            return UnifiedLoginResult.Success(Role.TEACHER, matchedTeacher)
+            return UnifiedLoginResult.Success(Role.TEACHER, sanitized)
         }
 
         // 3. Check Student Accounts (strictly per-account PIN verification)
@@ -2434,22 +2550,139 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return UnifiedLoginResult.Error("No account found with this email/ID. Please verify or try again.")
     }
 
+    suspend fun registerStudentAsync(
+        name: String,
+        email: String,
+        batch: String,
+        pin: String
+    ): UnifiedLoginResult = withContext(Dispatchers.IO) {
+        if (!allowStudentRegistration.value) {
+            return@withContext UnifiedLoginResult.Error("Student self-registration is currently restricted by Administrator.")
+        }
+        val cleanName = name.trim()
+        val cleanEmail = email.trim().lowercase()
+        val cleanBatch = batch.trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
+        val cleanPin = pin.trim()
+        if (cleanName.isBlank() || cleanEmail.isBlank() || cleanPin.isBlank()) {
+            return@withContext UnifiedLoginResult.Error("All fields and security PIN are required.")
+        }
+        if (!isValidEmailFormat(cleanEmail)) {
+            return@withContext UnifiedLoginResult.Error("Please enter a valid email address.")
+        }
+        if (cleanPin.length < 4) {
+            return@withContext UnifiedLoginResult.Error("Security PIN must be at least 4 digits.")
+        }
+        val localExisting = repository.adminStudents.value.find { it.email.trim().lowercase() == cleanEmail }
+        if (localExisting != null) {
+            return@withContext UnifiedLoginResult.Error("An account with this email already exists. Please Sign In.")
+        }
+
+        val hashedPin = com.example.util.SecurityUtils.hashSecret(cleanPin)
+        var studentId = "std_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
+        var allowOverwriteDeletedGhost = false
+
+        if (supabaseService.isConfigured()) {
+            when (val existingLookup = supabaseService.fetchStudentByIdentifier(cleanEmail)) {
+                is com.example.data.remote.RemoteAccountLookup.Found -> {
+                    val existingRemote = existingLookup.account
+                    val tombstoneKeys = buildList {
+                        add(DeletedEntityKeys.student(existingRemote.id))
+                        if (existingRemote.email.isNotBlank()) add(DeletedEntityKeys.studentEmail(existingRemote.email))
+                    }
+                    val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
+                    if (cloudDeleted.isEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteStudents(listOf(existingRemote))
+                        }
+                        return@withContext UnifiedLoginResult.Error("An account with this email already exists. Please Sign In.")
+                    } else {
+                        allowOverwriteDeletedGhost = true
+                        studentId = existingRemote.id
+                        supabaseService.removeDeletedEntityTombstones(tombstoneKeys)
+                    }
+                }
+                is com.example.data.remote.RemoteAccountLookup.Error -> {
+                    return@withContext UnifiedLoginResult.Error("Could not reach the server to create your account. Please check your internet connection and try again.")
+                }
+                com.example.data.remote.RemoteAccountLookup.NotFound -> {
+                    supabaseService.removeDeletedEntityTombstones(listOf(DeletedEntityKeys.studentEmail(cleanEmail)))
+                }
+            }
+
+            val saved = supabaseService.saveStudentAccount(
+                id = studentId,
+                name = cleanName,
+                email = cleanEmail,
+                batch = cleanBatch,
+                securityPin = hashedPin,
+                xpPoints = 100,
+                coins = 50,
+                isActive = true,
+                allowOverwriteExistingEmail = allowOverwriteDeletedGhost
+            )
+            if (!saved) {
+                val err = supabaseService.lastSyncError.orEmpty()
+                val message = when {
+                    err.contains("409") || err.contains("duplicate", ignoreCase = true) ->
+                        "An account with this email already exists. Please Sign In."
+                    err.contains("401") || err.contains("403") ->
+                        "Could not save your account to the cloud database. Please contact your administrator."
+                    else ->
+                        "Could not save your account right now. Please check your internet connection and try again."
+                }
+                return@withContext UnifiedLoginResult.Error(message)
+            }
+        }
+
+        val registeredUser = withContext(Dispatchers.Main) {
+            val tombstoneKeys = listOf(
+                DeletedEntityKeys.student(studentId),
+                DeletedEntityKeys.studentEmail(cleanEmail)
+            )
+            repository.clearDeletedTombstones(tombstoneKeys)
+            appPreferences.removePendingDeletedTombstones(tombstoneKeys)
+            val user = repository.registerStudent(cleanName, cleanEmail, cleanBatch, hashedPin, customId = studentId)
+            val sanitizedUser = user.copy(securityPin = "")
+            repository.setCurrentUser(sanitizedUser)
+            appPreferences.saveSession(sanitizedUser)
+            appPreferences.saveStudentProfile(repository.studentProfile.value)
+            applyVoicePersonaForStudent(studentId)
+            _isLoggedIn.value = true
+            _showRoleSwitcher.value = false
+            sanitizedUser
+        }
+        triggerCloudSync(force = false)
+        return@withContext UnifiedLoginResult.Success(Role.STUDENT, registeredUser)
+    }
+
     fun registerStudent(name: String, email: String, batch: String, pin: String): UnifiedLoginResult {
         if (!allowStudentRegistration.value) {
             return UnifiedLoginResult.Error("Student self-registration is currently restricted by Administrator.")
         }
-        if (name.isBlank() || email.isBlank() || pin.isBlank()) {
+        val cleanName = name.trim()
+        val cleanEmail = email.trim().lowercase()
+        val cleanBatch = batch.trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
+        val cleanPin = pin.trim()
+        if (cleanName.isBlank() || cleanEmail.isBlank() || cleanPin.isBlank()) {
             return UnifiedLoginResult.Error("All fields and security PIN are required.")
         }
-        val cleanEmail = email.trim().lowercase()
+        if (!isValidEmailFormat(cleanEmail)) {
+            return UnifiedLoginResult.Error("Please enter a valid email address.")
+        }
+        if (cleanPin.length < 4) {
+            return UnifiedLoginResult.Error("Security PIN must be at least 4 digits.")
+        }
         val existing = repository.adminStudents.value.find { it.email.trim().lowercase() == cleanEmail }
         if (existing != null) {
             return UnifiedLoginResult.Error("An account with this email already exists. Please Sign In.")
         }
 
-        val user = repository.registerStudent(name, email, batch, pin)
+        val hashedPin = com.example.util.SecurityUtils.hashSecret(cleanPin)
+        val user = repository.registerStudent(cleanName, cleanEmail, cleanBatch, hashedPin)
+        val sanitizedUser = user.copy(securityPin = "")
         clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.studentEmail(cleanEmail)))
-        appPreferences.saveSession(user)
+        repository.setCurrentUser(sanitizedUser)
+        appPreferences.saveSession(sanitizedUser)
         appPreferences.saveStudentProfile(repository.studentProfile.value)
         _isLoggedIn.value = true
         _showRoleSwitcher.value = false
@@ -2461,7 +2694,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 name = user.name,
                 email = user.email,
                 batch = user.batch,
-                securityPin = pin,
+                securityPin = hashedPin,
                 isActive = true,
                 xpPoints = 100,
                 coins = 50,
@@ -2470,20 +2703,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         viewModelScope.launch(Dispatchers.IO) {
+            supabaseService.removeDeletedEntityTombstones(listOf(DeletedEntityKeys.studentEmail(cleanEmail)))
             val ok = supabaseService.saveStudentAccount(
                 id = user.id,
                 name = user.name,
                 email = user.email,
                 batch = user.batch,
-                securityPin = pin,
+                securityPin = hashedPin,
                 xpPoints = 100,
                 coins = 50,
-                isActive = true
+                isActive = true,
+                allowOverwriteExistingEmail = false
             )
             if (ok) appPreferences.removePendingStudentSyncId(user.id)
         }
 
-        return UnifiedLoginResult.Success(Role.STUDENT, user)
+        return UnifiedLoginResult.Success(Role.STUDENT, sanitizedUser)
     }
 
     fun registerTeacher(name: String, email: String, department: String, pin: String): UnifiedLoginResult {
@@ -3047,6 +3282,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appPreferences.setStudentVoicePersona(studentId, persona.id)
         }
         ttsManager.setVoicePersona(persona)
+    }
+
+    fun updateOwnStudentAvatar(avatarId: String) {
+        val cleanId = avatarId.trim()
+        if (cleanId.isBlank()) return
+        val studentId = repository.currentUser.value.id
+        if (studentId.isNotBlank()) {
+            appPreferences.setStudentAvatarId(studentId, cleanId)
+        }
+        _selectedStudentAvatarId.value = cleanId
     }
 
     fun setVoiceSpeedPreset(preset: com.example.service.VoiceSpeedPreset) {

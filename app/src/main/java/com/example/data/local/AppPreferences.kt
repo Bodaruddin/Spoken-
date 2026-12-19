@@ -82,6 +82,7 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_RESET_STUDENTS = "key_pending_reset_students"
         private const val KEY_NOVA_VOICE_PERSONA = "key_nova_voice_persona"
         private const val KEY_STUDENT_VOICE_PERSONA_PREFIX = "key_student_voice_persona_"
+        private const val KEY_STUDENT_AVATAR_PREFIX = "key_student_avatar_"
         private const val KEY_CLOUD_HUMAN_VOICE = "key_cloud_human_voice"
         private const val KEY_NOVA_VOICE_SPEED = "key_nova_voice_speed"
         private const val KEY_PENDING_GAME_CHALLENGE_SYNCS = "key_pending_game_challenge_syncs"
@@ -2468,6 +2469,20 @@ class AppPreferences(context: Context) {
         val cleanId = studentId.trim()
         if (cleanId.isNotBlank()) {
             prefs.edit().putString("$KEY_STUDENT_VOICE_PERSONA_PREFIX$cleanId", personaId).apply()
+        }
+    }
+
+    fun getStudentAvatarId(studentId: String): String? {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return null
+        return prefs.getString("$KEY_STUDENT_AVATAR_PREFIX$cleanId", null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun setStudentAvatarId(studentId: String, avatarId: String) {
+        val cleanId = studentId.trim()
+        val cleanAvatar = avatarId.trim()
+        if (cleanId.isNotBlank() && cleanAvatar.isNotBlank()) {
+            prefs.edit().putString("$KEY_STUDENT_AVATAR_PREFIX$cleanId", cleanAvatar).apply()
         }
     }
 

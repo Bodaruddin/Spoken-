@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -22,16 +23,29 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.Exam
 import com.example.data.model.ExamQuestion
 import com.example.data.model.ExamQuestionType
@@ -1423,48 +1437,500 @@ internal fun LiveExamModal(
         }
         val unansweredCount = (exam.questionsCount - answeredCount).coerceAtLeast(0)
 
-        AlertDialog(
-            onDismissRequest = { showSubmitConfirmation = false },
-            title = {
-                DialogScreenshotProtectionEffect(enabled = true)
-                Text("Submit Examination?")
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("You have answered $answeredCount of ${exam.questionsCount} questions.")
-                    if (unansweredCount > 0) {
-                        Text(
-                            "Warning: $unansweredCount question(s) remain unanswered.",
-                            color = CoralAccent,
-                            fontWeight = FontWeight.Bold
+        SubmitExamConfirmationDialog(
+            answeredCount = answeredCount,
+            totalQuestions = exam.questionsCount,
+            unansweredCount = unansweredCount,
+            hasLongQuestions = exam.hasLongQuestions,
+            onDismiss = { showSubmitConfirmation = false },
+            onConfirm = { submitOnce(leaveReason = null) }
+        )
+    }
+}
+
+@Composable
+private fun SubmitExamConfirmationDialog(
+    answeredCount: Int,
+    totalQuestions: Int,
+    unansweredCount: Int,
+    hasLongQuestions: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        DialogScreenshotProtectionEffect(enabled = true)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .widthIn(max = 420.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            // Main glowing violet-indigo glassmorphic card pushed down so the 3D clipboard overlaps its top edge
+            Surface(
+                shape = RoundedCornerShape(30.dp),
+                color = Color.Transparent,
+                border = BorderStroke(
+                    width = 1.8.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color(0xFFC084FC).copy(alpha = 0.90f),
+                            Color(0xFF38BDF8).copy(alpha = 0.80f),
+                            Color(0xFF6366F1).copy(alpha = 0.72f),
+                            Color(0xFFE879F9).copy(alpha = 0.88f)
                         )
-                    }
-                    Text(
-                        if (exam.hasLongQuestions) {
-                            "Your written answers will be sent to your teacher for review and final grading."
-                        } else {
-                            "Once submitted, your final marks and verified certificate will be generated immediately."
-                        }
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        submitOnce(leaveReason = null)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                    modifier = Modifier.testTag("exam_confirm_submit_btn")
+                ),
+                shadowElevation = 24.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 56.dp)
+                    .testTag("exam_submit_dialog_card")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xFF3B1378),
+                                    Color(0xFF210B4F),
+                                    Color(0xFF15093A),
+                                    Color(0xFF260F59)
+                                )
+                            )
+                        )
                 ) {
-                    Text("Confirm & Submit", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showSubmitConfirmation = false }) {
-                    Text("Continue Test")
+                    // Ambient radial glows and subtle silk wave curves matching the mockup
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        val w = size.width
+                        val h = size.height
+
+                        // Top-left violet-magenta aura
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFC026D3).copy(alpha = 0.42f),
+                                    Color(0xFF7C3AED).copy(alpha = 0.22f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.16f, h * 0.08f),
+                                radius = w * 0.56f
+                            ),
+                            center = Offset(w * 0.16f, h * 0.08f),
+                            radius = w * 0.56f
+                        )
+
+                        // Top-right cool cyan-blue sheen
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF38BDF8).copy(alpha = 0.30f),
+                                    Color(0xFF4F46E5).copy(alpha = 0.14f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.90f, h * 0.08f),
+                                radius = w * 0.46f
+                            ),
+                            center = Offset(w * 0.90f, h * 0.08f),
+                            radius = w * 0.46f
+                        )
+
+                        // Bottom-right neon pink-violet glow beneath Confirm & Submit button
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFD946EF).copy(alpha = 0.34f),
+                                    Color(0xFF7C3AED).copy(alpha = 0.18f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.80f, h * 0.94f),
+                                radius = w * 0.56f
+                            ),
+                            center = Offset(w * 0.80f, h * 0.94f),
+                            radius = w * 0.56f
+                        )
+
+                        // Subtle translucent upper silk wave
+                        val topWave = Path().apply {
+                            moveTo(0f, h * 0.28f)
+                            quadraticTo(w * 0.28f, h * 0.05f, w * 0.55f, h * 0.22f)
+                            quadraticTo(w * 0.82f, h * 0.36f, w, h * 0.16f)
+                            lineTo(w, 0f)
+                            lineTo(0f, 0f)
+                            close()
+                        }
+                        drawPath(topWave, color = Color.White.copy(alpha = 0.045f))
+
+                        // Subtle lower sweeping contour
+                        val bottomWave = Path().apply {
+                            moveTo(0f, h)
+                            lineTo(0f, h * 0.72f)
+                            quadraticTo(w * 0.34f, h * 0.96f, w * 0.76f, h * 0.70f)
+                            quadraticTo(w * 0.92f, h * 0.60f, w, h * 0.65f)
+                            lineTo(w, h)
+                            close()
+                        }
+                        drawPath(bottomWave, color = Color(0xFF8B5CF6).copy(alpha = 0.08f))
+                    }
+
+                    // Top-right frosted circular close button (keeps 48.dp touch target)
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 6.dp, end = 6.dp)
+                            .testTag("exam_submit_close_btn")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF312E81).copy(alpha = 0.65f))
+                                .border(1.2.dp, Color.White.copy(alpha = 0.42f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = 66.dp, bottom = 22.dp)
+                    ) {
+                        // Bold italic two-tone headline matching mockup
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(
+                                    SpanStyle(
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Black,
+                                        fontStyle = FontStyle.Italic
+                                    )
+                                ) {
+                                    append("Submit ")
+                                }
+                                withStyle(
+                                    SpanStyle(
+                                        color = Color(0xFFF0ABFC),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontStyle = FontStyle.Italic
+                                    )
+                                ) {
+                                    append("Examination?")
+                                }
+                            },
+                            fontSize = 26.sp,
+                            letterSpacing = 0.2.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+
+                        // Curved neon magenta-pink swoosh underline beneath "Examination?"
+                        Canvas(
+                            modifier = Modifier
+                                .width(156.dp)
+                                .height(10.dp)
+                                .offset(x = 22.dp, y = 2.dp)
+                        ) {
+                            val p = Path().apply {
+                                moveTo(0f, size.height * 0.85f)
+                                quadraticTo(size.width * 0.50f, 0f, size.width, size.height * 0.50f)
+                            }
+                            drawPath(
+                                path = p,
+                                brush = Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFFEC4899).copy(alpha = 0.85f),
+                                        Color(0xFFF0ABFC),
+                                        Color(0xFFC084FC).copy(alpha = 0.85f)
+                                    )
+                                ),
+                                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+
+                        // Divider line with glowing center star
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(1.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color.Transparent,
+                                                Color(0xFFC084FC).copy(alpha = 0.45f)
+                                            )
+                                        )
+                                    )
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = Color(0xFFD8B4FE),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(1.dp)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFFC084FC).copy(alpha = 0.45f),
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                        }
+
+                        Spacer(Modifier.height(18.dp))
+
+                        // Info badge + body copy row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // Glowing circular violet info badge
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .size(54.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(
+                                                Color(0xFF7C3AED).copy(alpha = 0.36f),
+                                                Color(0xFF312E81).copy(alpha = 0.55f)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.4.dp,
+                                        brush = Brush.linearGradient(
+                                            listOf(
+                                                Color(0xFFE9D5FF).copy(alpha = 0.65f),
+                                                Color(0xFF8B5CF6).copy(alpha = 0.40f)
+                                            )
+                                        ),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Info,
+                                    contentDescription = "Examination summary",
+                                    tint = Color(0xFFE9D5FF),
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "You have answered $answeredCount of $totalQuestions questions.",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.5.sp,
+                                    lineHeight = 21.sp
+                                )
+                                if (unansweredCount > 0) {
+                                    Text(
+                                        text = "Warning: $unansweredCount question(s) remain unanswered.",
+                                        color = Color(0xFFFB7185),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 19.sp
+                                    )
+                                }
+                                Text(
+                                    text = if (hasLongQuestions) {
+                                        "Your written answers will be sent to your teacher for review and final grading."
+                                    } else {
+                                        "Once submitted, your final marks and verified certificate will be generated immediately."
+                                    },
+                                    color = Color(0xFFE2E8F0).copy(alpha = 0.88f),
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(24.dp))
+
+                        // Side-by-side full-pill action buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // Left: frosted dark Continue Test pill
+                            Surface(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(50),
+                                color = Color.Transparent,
+                                border = BorderStroke(
+                                    width = 1.3.dp,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.48f),
+                                            Color(0xFFC4B5FD).copy(alpha = 0.35f),
+                                            Color.White.copy(alpha = 0.40f)
+                                        )
+                                    )
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(50.dp)
+                                    .testTag("exam_continue_test_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFF4C1D95).copy(alpha = 0.42f),
+                                                    Color(0xFF1E1B4B).copy(alpha = 0.72f)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Undo,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Continue Test",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            // Right: vibrant neon pink-to-purple Confirm & Submit pill
+                            Button(
+                                onClick = onConfirm,
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+                                modifier = Modifier
+                                    .weight(1.12f)
+                                    .height(50.dp)
+                                    .border(
+                                        width = 1.4.dp,
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                Color(0xFFFCE7F3),
+                                                Color(0xFFF5D0FE),
+                                                Color(0xFFDDD6FE)
+                                            )
+                                        ),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .testTag("exam_confirm_submit_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color(0xFFFF3D9A),
+                                                    Color(0xFFEC4899),
+                                                    Color(0xFFC026D3),
+                                                    Color(0xFF8B5CF6)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Confirm & Submit",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        )
+
+            // Soft pink-violet aura directly behind the floating clipboard badge
+            Canvas(
+                modifier = Modifier
+                    .size(width = 230.dp, height = 114.dp)
+                    .align(Alignment.TopCenter)
+            ) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFE879F9).copy(alpha = 0.44f),
+                            Color(0xFF8B5CF6).copy(alpha = 0.22f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.58f),
+                        radius = size.width * 0.42f
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.58f),
+                    radius = size.width * 0.42f
+                )
+            }
+
+            // Floating 3D Purple Clipboard + Green Checkmark Badge + Burst Rays
+            Image(
+                painter = painterResource(id = R.drawable.img_exam_submit_badge),
+                contentDescription = "Examination submission checklist badge",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .width(248.dp)
+                    .height(98.dp)
+                    .align(Alignment.TopCenter)
+            )
+        }
     }
 }
 

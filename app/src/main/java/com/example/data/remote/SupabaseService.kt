@@ -27,6 +27,12 @@ sealed class SupabaseConnectionState {
     data class Error(val message: String) : SupabaseConnectionState()
 }
 
+sealed class RemoteAccountLookup<out T> {
+    data class Found<T>(val account: T) : RemoteAccountLookup<T>()
+    object NotFound : RemoteAccountLookup<Nothing>()
+    data class Error(val message: String) : RemoteAccountLookup<Nothing>()
+}
+
 data class SupabaseBatchSyncResult(
     val totalCount: Int,
     val savedCount: Int,
@@ -325,6 +331,17 @@ class SupabaseService {
         }
     }
 
+    /**
+     * Escapes PostgREST ilike wildcard characters so email/ID lookups only match literal values.
+     */
+    private fun escapeIlikeLiteral(value: String): String {
+        return value
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+            .replace("*", "\\*")
+    }
+
     private fun buildPostgrestInFilter(values: List<String>): String {
         val joined = values.joinToString(",") { raw ->
             val escaped = raw.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -378,6 +395,213 @@ class SupabaseService {
     // STUDENTS & TEACHERS SYNC
     // =========================================================================
 
+    private fun parseStudentJson(
+        obj: JSONObject,
+        progressByKey: Map<String, Pair<Int, Int>>,
+        fallbackIndex: Int = 0
+    ): StudentManagementInfo {
+        val id = obj.optString("id", "").trim().ifBlank { "std_${System.currentTimeMillis()}_$fallbackIndex" }
+        val name = obj.optString("name", "").trim().ifBlank { "Student" }
+        val email = obj.optString("email", "").trim().lowercase()
+        val batch = obj.optString("batch", "").trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
+        val pin = if (obj.isNull("security_pin")) "" else obj.optString("security_pin", "").trim()
+        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
+        val rowXp = if (obj.has("xp_points") && !obj.isNull("xp_points")) obj.optInt("xp_points", 0) else 100
+        val progress = progressByKey[id.lowercase()] ?: progressByKey[email]
+        val xp = progress?.first?.takeIf { it > 0 || rowXp == 0 } ?: rowXp
+        val speakingScore = progress?.second?.takeIf { it in 0..100 } ?: if (xp == 0) 0 else 75
+        val joined = obj.optString("created_at", "Nov 2026").take(10)
+
+        return StudentManagementInfo(
+            id = id,
+            name = name,
+            email = email,
+            avatarEmoji = "🎓",
+            batch = batch,
+            level = LearningLevel.INTERMEDIATE,
+            isActive = isActive,
+            speakingScore = speakingScore,
+            pronunciationScore = speakingScore,
+            fluencyScore = speakingScore,
+            grammarScore = speakingScore,
+            vocabularyScore = speakingScore,
+            listeningScore = speakingScore,
+            streakDays = if (xp == 0) 0 else 1,
+            xpPoints = xp,
+            joinedDate = joined,
+            teacherNotes = "Synced from Supabase database",
+            securityPin = pin
+        )
+    }
+
+    private fun parseTeacherJson(obj: JSONObject, fallbackIndex: Int = 0): User {
+        val id = obj.optString("id", "").trim().ifBlank { "tch_${System.currentTimeMillis()}_$fallbackIndex" }
+        val name = obj.optString("name", "").trim().ifBlank { "Faculty Instructor" }
+        val email = obj.optString("email", "").trim().lowercase()
+        val dept = obj.optString("department", "").trim().ifBlank { "Spoken English Dept" }
+        val pin = if (obj.isNull("security_pin")) "" else obj.optString("security_pin", "").trim()
+        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
+        val joined = obj.optString("created_at", "Nov 2026").take(10)
+
+        return User(
+            id = id,
+            name = name,
+            email = email,
+            role = Role.TEACHER,
+            avatarEmoji = "👨‍🏫",
+            batch = dept,
+            isActive = isActive,
+            joinedDate = joined,
+            securityPin = pin
+        )
+    }
+
+    private fun fetchStudentProgressFor(studentId: String, email: String): Map<String, Pair<Int, Int>> {
+        val keys = listOf(studentId.trim(), email.trim().lowercase()).filter { it.isNotBlank() }.distinct()
+        if (keys.isEmpty()) return emptyMap()
+        val map = mutableMapOf<String, Pair<Int, Int>>()
+        try {
+            val inFilter = buildPostgrestInFilter(keys)
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/student_progress?student_id=in.$inFilter&select=*&limit=5")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                    for (i in 0 until arr.length()) {
+                        val p = arr.optJSONObject(i) ?: continue
+                        val key = p.optString("student_id", "").trim().lowercase()
+                        if (key.isNotBlank()) {
+                            val xp = if (p.has("xp_points") && !p.isNull("xp_points")) p.optInt("xp_points", 0) else 0
+                            val spk = if (p.has("speaking_score") && !p.isNull("speaking_score")) p.optInt("speaking_score", 0) else 0
+                            map[key] = xp to spk
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return map
+    }
+
+    /**
+     * Performs a direct targeted student lookup by email or ID without waiting for full-table sync.
+     */
+    suspend fun fetchStudentByIdentifier(identifier: String): RemoteAccountLookup<StudentManagementInfo> = withContext(Dispatchers.IO) {
+        val rawId = identifier.trim()
+        val cleanId = rawId.lowercase()
+        if (cleanId.isBlank()) return@withContext RemoteAccountLookup.NotFound
+        if (!isConfigured()) return@withContext RemoteAccountLookup.Error("Cloud database is not configured.")
+
+        val queries = buildList {
+            add("email=eq.${encodeQueryParam(cleanId)}")
+            add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanId))}")
+            add("id=eq.${encodeQueryParam(rawId)}")
+            if (rawId != cleanId) {
+                add("id=eq.${encodeQueryParam(cleanId)}")
+            }
+        }.distinct()
+
+        var lastError: String? = null
+        var anySuccess = false
+
+        for (query in queries) {
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?$query&select=*&limit=1")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful) {
+                        anySuccess = true
+                        val arr = JSONArray(body.ifBlank { "[]" })
+                        if (arr.length() > 0) {
+                            val obj = arr.getJSONObject(0)
+                            val rowId = obj.optString("id", "").trim()
+                            val rowEmail = obj.optString("email", "").trim().lowercase()
+                            val progress = fetchStudentProgressFor(rowId, rowEmail)
+                            return@withContext RemoteAccountLookup.Found(parseStudentJson(obj, progress))
+                        }
+                    } else {
+                        val errMsg = "fetchStudentByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
+                        lastError = errMsg
+                        recordError("fetchStudentByIdentifier", resp.code, body)
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e.message ?: e.javaClass.simpleName
+                recordException("fetchStudentByIdentifier", e)
+            }
+        }
+
+        if (anySuccess) {
+            RemoteAccountLookup.NotFound
+        } else {
+            RemoteAccountLookup.Error(lastError ?: "Unable to verify student account with the server.")
+        }
+    }
+
+    /**
+     * Performs a direct targeted teacher lookup by email or ID without waiting for full-table sync.
+     */
+    suspend fun fetchTeacherByIdentifier(identifier: String): RemoteAccountLookup<User> = withContext(Dispatchers.IO) {
+        val rawId = identifier.trim()
+        val cleanId = rawId.lowercase()
+        if (cleanId.isBlank()) return@withContext RemoteAccountLookup.NotFound
+        if (!isConfigured()) return@withContext RemoteAccountLookup.Error("Cloud database is not configured.")
+
+        val queries = buildList {
+            add("email=eq.${encodeQueryParam(cleanId)}")
+            add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanId))}")
+            add("id=eq.${encodeQueryParam(rawId)}")
+            if (rawId != cleanId) {
+                add("id=eq.${encodeQueryParam(cleanId)}")
+            }
+        }.distinct()
+
+        var lastError: String? = null
+        var anySuccess = false
+
+        for (query in queries) {
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers?$query&select=*&limit=1")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.isSuccessful) {
+                        anySuccess = true
+                        val arr = JSONArray(body.ifBlank { "[]" })
+                        if (arr.length() > 0) {
+                            return@withContext RemoteAccountLookup.Found(parseTeacherJson(arr.getJSONObject(0)))
+                        }
+                    } else {
+                        val errMsg = "fetchTeacherByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
+                        lastError = errMsg
+                        recordError("fetchTeacherByIdentifier", resp.code, body)
+                    }
+                }
+            } catch (e: Exception) {
+                lastError = e.message ?: e.javaClass.simpleName
+                recordException("fetchTeacherByIdentifier", e)
+            }
+        }
+
+        if (anySuccess) {
+            RemoteAccountLookup.NotFound
+        } else {
+            RemoteAccountLookup.Error(lastError ?: "Unable to verify faculty account with the server.")
+        }
+    }
+
     suspend fun fetchStudents(): List<StudentManagementInfo> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<StudentManagementInfo>()
@@ -420,40 +644,7 @@ class SupabaseService {
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
                         val obj = jsonArray.getJSONObject(i)
-                        val id = obj.optString("id", "std_${System.currentTimeMillis()}_$i")
-                        val name = obj.optString("name", "Student")
-                        val email = obj.optString("email", "").trim().lowercase()
-                        val batch = obj.optString("batch", AcademicClasses.DEFAULT_CLASS)
-                        val pin = obj.optString("security_pin", "1234")
-                        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
-                        val rowXp = if (obj.has("xp_points") && !obj.isNull("xp_points")) obj.optInt("xp_points", 0) else 100
-                        val progress = progressByKey[id.lowercase()] ?: progressByKey[email]
-                        val xp = progress?.first?.takeIf { it > 0 || rowXp == 0 } ?: rowXp
-                        val speakingScore = progress?.second?.takeIf { it in 0..100 } ?: if (xp == 0) 0 else 75
-                        val joined = obj.optString("created_at", "Nov 2026").take(10)
-
-                        list.add(
-                            StudentManagementInfo(
-                                id = id,
-                                name = name,
-                                email = email,
-                                avatarEmoji = "🎓",
-                                batch = batch,
-                                level = LearningLevel.INTERMEDIATE,
-                                isActive = isActive,
-                                speakingScore = speakingScore,
-                                pronunciationScore = speakingScore,
-                                fluencyScore = speakingScore,
-                                grammarScore = speakingScore,
-                                vocabularyScore = speakingScore,
-                                listeningScore = speakingScore,
-                                streakDays = if (xp == 0) 0 else 1,
-                                xpPoints = xp,
-                                joinedDate = joined,
-                                teacherNotes = "Synced from Supabase database",
-                                securityPin = pin
-                            )
-                        )
+                        list.add(parseStudentJson(obj, progressByKey, fallbackIndex = i))
                     }
                 } else {
                     recordError("fetchStudents", response.code, response.body?.string().orEmpty())
@@ -482,27 +673,7 @@ class SupabaseService {
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
                         val obj = jsonArray.getJSONObject(i)
-                        val id = obj.optString("id", "tch_${System.currentTimeMillis()}_$i")
-                        val name = obj.optString("name", "Faculty Instructor")
-                        val email = obj.optString("email", "").trim().lowercase()
-                        val dept = obj.optString("department", "Spoken English Dept")
-                        val pin = obj.optString("security_pin", "7321")
-                        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
-                        val joined = obj.optString("created_at", "Nov 2026").take(10)
-
-                        list.add(
-                            User(
-                                id = id,
-                                name = name,
-                                email = email,
-                                role = Role.TEACHER,
-                                avatarEmoji = "👨‍🏫",
-                                batch = dept,
-                                isActive = isActive,
-                                joinedDate = joined,
-                                securityPin = pin
-                            )
-                        )
+                        list.add(parseTeacherJson(obj, fallbackIndex = i))
                     }
                 } else {
                     recordError("fetchTeachers", response.code, response.body?.string().orEmpty())
@@ -522,93 +693,113 @@ class SupabaseService {
         securityPin: String,
         xpPoints: Int = 100,
         coins: Int = 50,
-        isActive: Boolean = true
+        isActive: Boolean = true,
+        allowOverwriteExistingEmail: Boolean = true
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
 
-        try {
-            val cleanEmail = email.trim().lowercase()
-            val fullPayload = JSONObject().apply {
-                put("id", id)
-                put("name", name.trim())
-                put("email", cleanEmail)
-                put("batch", batch.trim())
-                put("security_pin", securityPin)
-                put("role", "STUDENT")
-                put("xp_points", xpPoints)
-                put("coins", coins)
-                put("is_active", isActive)
-            }
-            val corePayload = JSONObject().apply {
-                put("id", id)
-                put("name", name.trim())
-                put("email", cleanEmail)
-                put("batch", batch.trim())
-                put("security_pin", securityPin)
-            }
+        val cleanId = id.trim()
+        val cleanName = name.trim()
+        val cleanEmail = email.trim().lowercase()
+        val cleanBatch = batch.trim()
+        val cleanPin = securityPin.trim()
 
-            fun postPayload(payload: JSONObject): Pair<Int, String> {
-                val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .addHeader("Prefer", "resolution=merge-duplicates")
-                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-                return client.newCall(req).execute().use { resp ->
-                    resp.code to resp.body?.string().orEmpty()
+        val fullPayload = JSONObject().apply {
+            put("id", cleanId)
+            put("name", cleanName)
+            put("email", cleanEmail)
+            put("batch", cleanBatch)
+            put("security_pin", cleanPin)
+            put("role", "STUDENT")
+            put("xp_points", xpPoints)
+            put("coins", coins)
+            put("is_active", isActive)
+        }
+        val corePayload = JSONObject().apply {
+            put("id", cleanId)
+            put("name", cleanName)
+            put("email", cleanEmail)
+            put("batch", cleanBatch)
+            put("security_pin", cleanPin)
+        }
+
+        fun postPayload(payload: JSONObject): Pair<Int, String> {
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/students?on_conflict=id")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "resolution=merge-duplicates,return=representation")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            return client.newCall(req).execute().use { resp ->
+                resp.code to resp.body?.string().orEmpty()
+            }
+        }
+
+        fun patchByQuery(query: String, payload: JSONObject): Boolean {
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/students?$query")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            return client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    recordError("saveStudentAccount(patch)", resp.code, resp.body?.string().orEmpty())
+                    false
+                } else {
+                    val body = resp.body?.string().orEmpty().trim()
+                    body.startsWith("[") && body != "[]"
                 }
             }
+        }
 
-            fun patchByEmail(payload: JSONObject): Boolean {
-                if (cleanEmail.isBlank()) return false
-                val encodedEmail = encodeQueryParam(cleanEmail)
-                val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students?email=eq.$encodedEmail")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .addHeader("Prefer", "return=representation")
-                    .patch(payload.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-                return client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) {
-                        recordError("saveStudentAccount(patchEmail)", resp.code, resp.body?.string().orEmpty())
-                        false
-                    } else {
-                        val body = resp.body?.string().orEmpty().trim()
-                        body.startsWith("[") && body != "[]"
+        fun patchByEmail(payload: JSONObject): Boolean {
+            if (cleanEmail.isBlank()) return false
+            return patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", payload) ||
+                patchByQuery("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanEmail))}", payload)
+        }
+
+        var lastException: IOException? = null
+        repeat(2) { attempt ->
+            try {
+                var (code, body) = postPayload(fullPayload)
+                var saved = code in 200..299
+                if (!saved && code == 400) {
+                    recordError("saveStudentAccount(full)", code, body)
+                    val retry = postPayload(corePayload)
+                    code = retry.first
+                    body = retry.second
+                    saved = code in 200..299
+                }
+                if (!saved && code == 409 && allowOverwriteExistingEmail) {
+                    saved = patchByEmail(fullPayload) || patchByEmail(corePayload)
+                }
+                if (!saved) {
+                    recordError("saveStudentAccount", code, body)
+                } else {
+                    syncStudentProgress(cleanId, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
+                    if (cleanEmail.isNotBlank()) {
+                        syncStudentProgress(cleanEmail, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
                     }
                 }
-            }
-
-            var (code, body) = postPayload(fullPayload)
-            var saved = code in 200..299
-            if (!saved && code == 400) {
-                recordError("saveStudentAccount(full)", code, body)
-                val retry = postPayload(corePayload)
-                code = retry.first
-                body = retry.second
-                saved = code in 200..299
-            }
-            if (!saved && code == 409) {
-                saved = patchByEmail(fullPayload) || patchByEmail(corePayload)
-            }
-            if (!saved) {
-                recordError("saveStudentAccount", code, body)
-            }
-
-            if (saved) {
-                syncStudentProgress(id, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
-                if (cleanEmail.isNotBlank()) {
-                    syncStudentProgress(cleanEmail, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
+                return@withContext saved
+            } catch (e: IOException) {
+                lastException = e
+                recordException("saveStudentAccount", e)
+                if (attempt == 0) {
+                    kotlinx.coroutines.delay(350L)
                 }
+            } catch (e: Exception) {
+                recordException("saveStudentAccount", e)
+                return@withContext false
             }
-
-            saved
-        } catch (e: Exception) {
-            recordException("saveStudentAccount", e)
-            false
         }
+        if (lastException != null) {
+            recordException("saveStudentAccount", lastException)
+        }
+        false
     }
 
     suspend fun updateStudentAccount(
@@ -617,24 +808,26 @@ class SupabaseService {
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         try {
+            val cleanId = student.id.trim()
             val cleanEmail = student.email.trim().lowercase()
+            val cleanPin = student.securityPin.trim()
             val fullPayload = JSONObject().apply {
-                put("id", student.id)
+                put("id", cleanId)
                 put("name", student.name.trim())
                 put("email", cleanEmail)
                 put("batch", student.batch.trim())
-                put("security_pin", student.securityPin.ifBlank { "1234" })
+                if (cleanPin.isNotBlank()) put("security_pin", cleanPin)
                 put("role", "STUDENT")
                 put("xp_points", if (resetProgress) 0 else student.xpPoints)
                 put("coins", if (resetProgress) 0 else (student.xpPoints / 4))
                 put("is_active", student.isActive)
             }
             val corePayload = JSONObject().apply {
-                put("id", student.id)
+                put("id", cleanId)
                 put("name", student.name.trim())
                 put("email", cleanEmail)
                 put("batch", student.batch.trim())
-                put("security_pin", student.securityPin.ifBlank { "1234" })
+                if (cleanPin.isNotBlank()) put("security_pin", cleanPin)
             }
 
             fun patchByQuery(query: String, payload: JSONObject): Boolean {
@@ -658,7 +851,7 @@ class SupabaseService {
 
             fun postPayload(payload: JSONObject): Pair<Int, String> {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students")
+                    .url("$supabaseUrl/rest/v1/students?on_conflict=id")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "resolution=merge-duplicates")
@@ -669,30 +862,33 @@ class SupabaseService {
                 }
             }
 
-            var (code, body) = postPayload(fullPayload)
-            var saved = code in 200..299
-            if (!saved && code == 400) {
-                recordError("updateStudentAccount(full)", code, body)
-                val retry = postPayload(corePayload)
-                code = retry.first
-                body = retry.second
+            val encId = encodeQueryParam(cleanId)
+            var saved = patchByQuery("id=eq.$encId", fullPayload) ||
+                patchByQuery("id=eq.$encId", corePayload) ||
+                (cleanEmail.isNotBlank() && (
+                    patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", fullPayload) ||
+                        patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", corePayload) ||
+                        patchByQuery("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanEmail))}", fullPayload) ||
+                        patchByQuery("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanEmail))}", corePayload)
+                    ))
+
+            if (!saved && cleanPin.isNotBlank()) {
+                var (code, body) = postPayload(fullPayload)
                 saved = code in 200..299
-            }
-            if (!saved) {
-                val encId = encodeQueryParam(student.id)
-                saved = patchByQuery("id=eq.$encId", fullPayload) ||
-                    patchByQuery("id=eq.$encId", corePayload) ||
-                    (cleanEmail.isNotBlank() && (
-                        patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", fullPayload) ||
-                            patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", corePayload)
-                        ))
-            }
-            if (!saved) {
-                recordError("updateStudentAccount", code, body)
+                if (!saved && code == 400) {
+                    recordError("updateStudentAccount(full)", code, body)
+                    val retry = postPayload(corePayload)
+                    code = retry.first
+                    body = retry.second
+                    saved = code in 200..299
+                }
+                if (!saved) {
+                    recordError("updateStudentAccount", code, body)
+                }
             }
 
             if (resetProgress && saved) {
-                syncStudentProgress(student.id, xp = 0, coins = 0, speakingScore = 0, completedStages = 0)
+                syncStudentProgress(cleanId, xp = 0, coins = 0, speakingScore = 0, completedStages = 0)
                 if (cleanEmail.isNotBlank()) {
                     syncStudentProgress(cleanEmail, xp = 0, coins = 0, speakingScore = 0, completedStages = 0)
                 }
@@ -956,6 +1152,34 @@ class SupabaseService {
             }
         } catch (e: Exception) {
             Log.w("SupabaseService", "fetchDeletedEntityTombstones failed: ${e.message}")
+        }
+        result
+    }
+
+    suspend fun fetchMatchingDeletedTombstones(keys: Collection<String>): Set<String> = withContext(Dispatchers.IO) {
+        val cleanKeys = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (!isConfigured() || cleanKeys.isEmpty()) return@withContext emptySet()
+        val result = mutableSetOf<String>()
+        try {
+            val inFilter = buildPostgrestInFilter(cleanKeys)
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&target_phrase=in.$inFilter&select=target_phrase&limit=20")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty().ifBlank { "[]" }
+                    val arr = JSONArray(body)
+                    for (i in 0 until arr.length()) {
+                        val key = arr.getJSONObject(i).optString("target_phrase", "").trim()
+                        if (key.isNotBlank()) result.add(key)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "fetchMatchingDeletedTombstones failed: ${e.message}")
         }
         result
     }

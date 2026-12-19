@@ -5325,8 +5325,15 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     // Self-registration for Student
-    fun registerStudent(name: String, email: String, batch: String, securityPin: String): User {
-        val newId = "std_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
+    fun registerStudent(
+        name: String,
+        email: String,
+        batch: String,
+        securityPin: String,
+        customId: String? = null
+    ): User {
+        val newId = customId?.trim()?.takeIf { it.isNotBlank() }
+            ?: "std_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
         val pin = if (securityPin.isNotBlank()) securityPin.trim() else "1234"
         val chosenBatch = batch.trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
         val newStudent = StudentManagementInfo(

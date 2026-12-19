@@ -3479,4 +3479,40 @@ class ExampleUnitTest {
 
         assertTrue(repo.adminStudents.value.any { it.email == "priya.kalita@school.edu" && it.name == "Priya Kalita" })
     }
+
+    @Test
+    fun testCrossDeviceStudentRegistrationUsesConsistentIdAndVerifiesHashedAndLegacyPins() {
+        val deviceARepo = com.example.data.repository.LinguaQuestRepository()
+        val deviceBRepo = com.example.data.repository.LinguaQuestRepository()
+
+        val hashedPin = com.example.util.SecurityUtils.hashSecret("4829")
+        val sharedCloudId = "std_cloud_sync_987654"
+        val createdOnA = deviceARepo.registerStudent(
+            name = "Aarav Baruah",
+            email = "  Aarav.Baruah@School.EDU ",
+            batch = "Class 10",
+            securityPin = hashedPin,
+            customId = sharedCloudId
+        )
+
+        assertEquals(sharedCloudId, createdOnA.id)
+        assertEquals("aarav.baruah@school.edu", createdOnA.email)
+        assertTrue(com.example.util.SecurityUtils.isHashedSecret(createdOnA.securityPin))
+
+        // Simulate Device B (fresh install) merging the student fetched from Supabase
+        val remoteFromCloud = deviceARepo.adminStudents.value.first { it.id == sharedCloudId }
+        deviceBRepo.mergeRemoteStudents(listOf(remoteFromCloud))
+
+        val loadedOnB = deviceBRepo.adminStudents.value.firstOrNull {
+            it.email.equals("aarav.baruah@school.edu", ignoreCase = true)
+        }
+        assertNotNull(loadedOnB)
+        assertEquals(sharedCloudId, loadedOnB!!.id)
+        assertTrue(com.example.util.SecurityUtils.verifySecret("4829", loadedOnB.securityPin))
+        assertFalse(com.example.util.SecurityUtils.verifySecret("9999", loadedOnB.securityPin))
+
+        // Legacy plaintext PIN rows created by older builds must still verify
+        assertTrue(com.example.util.SecurityUtils.verifySecret("1234", "1234"))
+        assertFalse(com.example.util.SecurityUtils.verifySecret("1235", "1234"))
+    }
 }

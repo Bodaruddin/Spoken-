@@ -50,6 +50,7 @@ fun StudentProfileScreen(
     val profile by viewModel.studentProfile.collectAsState()
     val badges by viewModel.badges.collectAsState()
     val isStreakBonusClaimedToday by viewModel.dailyStreakBonusClaimedToday.collectAsState()
+    val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -57,6 +58,7 @@ fun StudentProfileScreen(
     var selectedBadge by remember { mutableStateOf<AchievementBadge?>(null) }
     var showEditNameDialog by remember { mutableStateOf(false) }
     var draftName by remember(user.name) { mutableStateOf(user.name) }
+    var showAvatarPicker by remember { mutableStateOf(false) }
 
     LazyColumn(
         state = listState,
@@ -111,12 +113,19 @@ fun StudentProfileScreen(
                     )
 
                     val avatarBlock: @Composable (Modifier) -> Unit = { avatarMod ->
-                        // Glowing Student Portrait Avatar Ring + Cap Badge + Online Dot
-                        Box(modifier = avatarMod.size(90.dp)) {
+                        // Clean Glowing Student Portrait Avatar Ring (tap to change avatar)
+                        Box(
+                            modifier = avatarMod
+                                .size(90.dp)
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .clickable { showAvatarPicker = true }
+                                .testTag("student_profile_avatar_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(84.dp)
-                                    .align(Alignment.Center)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.sweepGradient(
@@ -132,55 +141,12 @@ fun StudentProfileScreen(
                                     .padding(3.dp)
                             ) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.img_profile_student_avatar_1797657722148),
-                                    contentDescription = "${user.name} avatar",
+                                    painter = painterResource(id = resolveStudentAvatarDrawable(selectedAvatarId)),
+                                    contentDescription = "Change ${user.name} avatar",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(CircleShape)
-                                )
-                            }
-
-                            // Top-left golden scholar cap medallion
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .align(Alignment.TopStart)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFFFEF08A), Color(0xFFD97706))
-                                        )
-                                    )
-                                    .padding(1.5.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF1E1B4B)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("🎓", fontSize = 12.sp)
-                                }
-                            }
-
-                            // Bottom-right online indicator
-                            Box(
-                                modifier = Modifier
-                                    .size(17.dp)
-                                    .align(Alignment.BottomEnd)
-                                    .offset(x = (-3).dp, y = (-3).dp)
-                                    .clip(CircleShape)
-                                    .background(Color.White)
-                                    .padding(2.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF22C55E))
                                 )
                             }
                         }
@@ -1323,6 +1289,19 @@ fun StudentProfileScreen(
                 TextButton(onClick = { showEditNameDialog = false }) {
                     Text("Cancel", color = Color(0xFFCBD5E1))
                 }
+            }
+        )
+    }
+
+    // Student Avatar Picker Dialog
+    if (showAvatarPicker) {
+        StudentAvatarPickerDialog(
+            currentAvatarId = selectedAvatarId,
+            onDismiss = { showAvatarPicker = false },
+            onConfirm = { chosenId ->
+                viewModel.updateOwnStudentAvatar(chosenId)
+                showAvatarPicker = false
+                Toast.makeText(context, "Avatar updated!", Toast.LENGTH_SHORT).show()
             }
         )
     }
