@@ -185,7 +185,6 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .then(if (currentUser.role == Role.STUDENT && !isAdminSession) Modifier.statusBarsPadding() else Modifier)
                 ) {
                     when (currentUser.role) {
                         Role.TEACHER -> {

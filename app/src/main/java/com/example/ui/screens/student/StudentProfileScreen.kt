@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
@@ -50,7 +49,6 @@ fun StudentProfileScreen(
     val user by viewModel.currentUser.collectAsState()
     val profile by viewModel.studentProfile.collectAsState()
     val badges by viewModel.badges.collectAsState()
-    val isAdminSession by viewModel.isAdminSession.collectAsState()
     val isStreakBonusClaimedToday by viewModel.dailyStreakBonusClaimedToday.collectAsState()
 
     val listState = rememberLazyListState()
@@ -58,7 +56,6 @@ fun StudentProfileScreen(
     var trophyFilter by remember { mutableStateOf("ALL") }
     var selectedBadge by remember { mutableStateOf<AchievementBadge?>(null) }
     var showEditNameDialog by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
     var draftName by remember(user.name) { mutableStateOf(user.name) }
 
     LazyColumn(
@@ -66,71 +63,9 @@ fun StudentProfileScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("student_profile_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // 0. Glassmorphic Top App Header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("student_profile_back_button")
-                        .clip(CircleShape)
-                        .clickable { viewModel.selectStudentTab(StudentTab.HOME) }
-                ) {
-                    Box(
-                        modifier = Modifier.size(44.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to Home",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Profile",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 0.3.sp
-                )
-
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("student_profile_settings_button")
-                        .clip(CircleShape)
-                        .clickable { showSettingsDialog = true }
-                ) {
-                    Box(
-                        modifier = Modifier.size(44.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Profile settings",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-        }
 
         // 1. Vibrant Glassmorphic Student Hero Card
         item {
@@ -167,280 +102,220 @@ fun StudentProfileScreen(
                             .background(
                                 Brush.linearGradient(
                                     listOf(
-                                        Color(0xFF4C1D95).copy(alpha = 0.62f),
-                                        Color(0xFF312E81).copy(alpha = 0.48f),
-                                        Color(0xFF6D28D9).copy(alpha = 0.42f)
+                                        Color(0xFF3B0764).copy(alpha = 0.68f),
+                                        Color(0xFF312E81).copy(alpha = 0.56f),
+                                        Color(0xFF581C87).copy(alpha = 0.48f)
                                     )
                                 )
                             )
                     )
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Top Action Row: optional Admin Return chip on left + Logout pill on right (never crowds student name)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = if (isAdminSession) Arrangement.SpaceBetween else Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (isAdminSession) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFF59E0B),
-                                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                    val avatarBlock: @Composable (Modifier) -> Unit = { avatarMod ->
+                        // Glowing Student Portrait Avatar Ring + Cap Badge + Online Dot
+                        Box(modifier = avatarMod.size(90.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(84.dp)
+                                    .align(Alignment.Center)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.sweepGradient(
+                                            listOf(
+                                                Color(0xFFF472B6),
+                                                Color(0xFFFFFFFF),
+                                                Color(0xFF60A5FA),
+                                                Color(0xFFA78BFA),
+                                                Color(0xFFF472B6)
+                                            )
+                                        )
+                                    )
+                                    .padding(3.dp)
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_profile_student_avatar_1797657722148),
+                                    contentDescription = "${user.name} avatar",
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("student_profile_back_to_admin_button")
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { viewModel.returnToAdminPanel() }
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            }
+
+                            // Top-left golden scholar cap medallion
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .align(Alignment.TopStart)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFFEF08A), Color(0xFFD97706))
+                                        )
+                                    )
+                                    .padding(1.5.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF1E1B4B)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("🎓", fontSize = 12.sp)
+                                }
+                            }
+
+                            // Bottom-right online indicator
+                            Box(
+                                modifier = Modifier
+                                    .size(17.dp)
+                                    .align(Alignment.BottomEnd)
+                                    .offset(x = (-3).dp, y = (-3).dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .padding(2.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF22C55E))
+                                )
+                            }
+                        }
+                    }
+
+                    // Tight unified student profile hero layout: avatar raised top-left, round Logout top-right, Level/Class/League in one line below
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 10.dp),
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                avatarBlock(Modifier)
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(top = 6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(end = 44.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = user.name,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 20.sp,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        IconButton(
+                                            onClick = {
+                                                draftName = user.name
+                                                showEditNameDialog = true
+                                            },
+                                            modifier = Modifier.testTag("student_profile_edit_name_btn")
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        Brush.linearGradient(
+                                                            listOf(Color(0xFF8B5CF6), Color(0xFF6366F1))
+                                                        )
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Edit,
+                                                    contentDescription = "Edit display name",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Text("🛡️", fontSize = 12.sp)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Email,
+                                            contentDescription = null,
+                                            tint = Color(0xFFE2E8F0),
+                                            modifier = Modifier.size(13.dp)
+                                        )
                                         Text(
-                                            "Back to Admin",
+                                            text = user.email,
                                             fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF0F172A),
+                                            color = Color(0xFFF1F5F9),
                                             maxLines = 1,
-                                            softWrap = false
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
+                            // Level, Class & League all placed in one clean right-aligned horizontal line
+                            Row(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("student_profile_logout_button")
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFFEC4899), Color(0xFFD946EF))
-                                        )
-                                    )
-                                    .clickable { viewModel.logout() }
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF3730A3).copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.65f))
                                 ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Logout,
-                                        contentDescription = "Logout",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(15.dp)
-                                    )
                                     Text(
-                                        "Logout",
-                                        fontSize = 12.sp,
+                                        text = "⭐ ${profile.activityLevelName}",
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
                                         maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-
-                        // Main Identity Showcase
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            // Glowing Student Portrait Avatar Ring + Cap Badge + Online Dot
-                            Box(modifier = Modifier.size(104.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(98.dp)
-                                        .align(Alignment.Center)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.sweepGradient(
-                                                listOf(
-                                                    Color(0xFFF472B6),
-                                                    Color(0xFFFFFFFF),
-                                                    Color(0xFF60A5FA),
-                                                    Color(0xFFA78BFA),
-                                                    Color(0xFFF472B6)
-                                                )
-                                            )
-                                        )
-                                        .padding(3.5.dp)
-                                ) {
-                                    Image(
-                                        painter = painterResource(id = R.drawable.img_profile_student_avatar_1797657722148),
-                                        contentDescription = "${user.name} avatar",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape)
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
 
-                                // Top-left golden scholar cap medallion
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .align(Alignment.TopStart)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFFFEF08A), Color(0xFFD97706))
-                                            )
-                                        )
-                                        .padding(1.5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF1E1B4B)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🎓", fontSize = 14.sp)
-                                    }
-                                }
-
-                                // Bottom-right online indicator
-                                Box(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .align(Alignment.BottomEnd)
-                                        .offset(x = (-4).dp, y = (-4).dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White)
-                                        .padding(2.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF22C55E))
-                                    )
-                                }
-                            }
-
-                            // Identity details column
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFF0F766E).copy(alpha = 0.88f),
+                                    border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.65f)),
+                                    modifier = Modifier.testTag("student_profile_class_badge")
                                 ) {
                                     Text(
-                                        text = user.name,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 22.sp,
+                                        text = "👑 ${user.studentClass.ifBlank { "Batch Alpha" }}",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
                                         color = Color.White,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    IconButton(
-                                        onClick = {
-                                            draftName = user.name
-                                            showEditNameDialog = true
-                                        },
-                                        modifier = Modifier.testTag("student_profile_edit_name_btn")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(Color(0xFF8B5CF6), Color(0xFF6366F1))
-                                                    )
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Edit,
-                                                contentDescription = "Edit display name",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Email,
-                                        contentDescription = null,
-                                        tint = Color(0xFFE2E8F0),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = user.email,
-                                        fontSize = 12.sp,
-                                        color = Color(0xFFE2E8F0),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
 
-                                Spacer(Modifier.height(2.dp))
-
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = Color(0xFF3730A3).copy(alpha = 0.85f),
-                                        border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.6f))
-                                    ) {
-                                        Text(
-                                            text = "⭐ ${profile.activityLevelName}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = Color(0xFF0F766E).copy(alpha = 0.85f),
-                                        border = BorderStroke(1.dp, Color(0xFF5EEAD4).copy(alpha = 0.6f)),
-                                        modifier = Modifier.testTag("student_profile_class_badge")
-                                    ) {
-                                        Text(
-                                            text = "👑 ${user.studentClass.ifBlank { "Batch Alpha" }}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-
-                                // Amber glowing Silver League Pill -> opens Leaderboard
+                                // Amber glowing League Pill -> opens Leaderboard
                                 Surface(
                                     shape = RoundedCornerShape(50),
                                     color = Color.Transparent,
@@ -457,14 +332,14 @@ fun StudentProfileScreen(
                                         .clickable { viewModel.selectStudentTab(StudentTab.LEADERBOARD) }
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                                     ) {
-                                        Text("👑", fontSize = 12.sp)
+                                        Text("👑", fontSize = 11.sp)
                                         Text(
                                             text = profile.league,
-                                            fontSize = 11.5.sp,
+                                            fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color.White,
                                             maxLines = 1,
@@ -474,10 +349,43 @@ fun StudentProfileScreen(
                                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                             contentDescription = "View Leaderboard",
                                             tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(13.dp)
                                         )
                                     }
                                 }
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.52f)),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 4.dp, end = 6.dp)
+                                .minimumInteractiveComponentSize()
+                                .testTag("student_profile_logout_button")
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFFBE185D).copy(alpha = 0.82f),
+                                            Color(0xFF7E22CE).copy(alpha = 0.76f)
+                                        )
+                                    )
+                                )
+                                .clickable { viewModel.logout() }
+                        ) {
+                            Box(
+                                modifier = Modifier.size(36.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = "Logout",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -491,7 +399,7 @@ fun StudentProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("student_profile_streaks_metrics"),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -500,18 +408,21 @@ fun StudentProfileScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.BarChart,
                             contentDescription = null,
                             tint = Color(0xFFC084FC),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = "Daily Practice Streaks & Metrics",
-                            fontSize = 16.sp,
+                            fontSize = 13.5.sp,
+                            letterSpacing = (-0.2).sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             maxLines = 1,
@@ -529,18 +440,18 @@ fun StudentProfileScreen(
                             .clip(RoundedCornerShape(50))
                             .clickable {
                                 coroutineScope.launch {
-                                    listState.animateScrollToItem(4)
+                                    listState.animateScrollToItem(3)
                                 }
                             }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Text(
                                 "View Details",
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                                 maxLines = 1,
@@ -550,7 +461,7 @@ fun StudentProfileScreen(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(14.dp)
+                                modifier = Modifier.size(13.dp)
                             )
                         }
                     }
@@ -559,7 +470,7 @@ fun StudentProfileScreen(
                 // 4 Vibrant Full-Gradient Metric Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StudentStatTile(
                         title = "Streak",
@@ -686,77 +597,76 @@ fun StudentProfileScreen(
                                 )
                             )
                         )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Glossy 3D trophy pedestal thumbnail
-                        Image(
-                            painter = painterResource(id = R.drawable.img_profile_missions_trophy_1797657722491),
-                            contentDescription = "Daily missions trophy",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                        )
+                        // Compact 3D trophy pedestal thumbnail
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_profile_missions_trophy_1797657722491),
+                                contentDescription = "Daily missions trophy",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
-                        Column(
+                        Row(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("🎯", fontSize = 17.sp)
-                                    Text(
-                                        "Today's Missions",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.5.sp,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { viewModel.selectStudentTab(StudentTab.GAMES) }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        "$completedCount / 3 Done",
-                                        fontSize = 11.5.sp,
-                                        color = if (completedCount == 3) Color(0xFF6EE7B7) else Color(0xFF7DD3FC),
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                        contentDescription = "Open Games",
-                                        tint = Color(0xFFE2E8F0),
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
+                                Text("🎯", fontSize = 16.sp)
+                                Text(
+                                    "Today's Missions",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.5.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-
-                            MissionItem("Complete 1 English Adventure Mission", "50 XP", if (isSpokenDone) 1f else 0.5f, isSpokenDone)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { viewModel.selectStudentTab(StudentTab.GAMES) }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    "$completedCount / 3 Done",
+                                    fontSize = 11.5.sp,
+                                    color = if (completedCount == 3) Color(0xFF6EE7B7) else Color(0xFF7DD3FC),
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = "Open Games",
+                                    tint = Color(0xFFE2E8F0),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
 
+                    MissionItem("Complete 1 English Adventure Mission", "50 XP", if (isSpokenDone) 1f else 0.5f, isSpokenDone)
                     MissionItem("Score >80% on Pronunciation Drill", "40 XP", (profile.pronunciationScore / 100f).coerceIn(0f, 1f), isPronunciationDone)
                     MissionItem("Vocabulary & Grammar Precision Challenge", "60 XP", (profile.grammarScore / 100f).coerceIn(0f, 1f), isGrammarDone)
 
@@ -1416,69 +1326,6 @@ fun StudentProfileScreen(
             }
         )
     }
-
-    // Profile Quick Settings Dialog
-    if (showSettingsDialog) {
-        AlertDialog(
-            onDismissRequest = { showSettingsDialog = false },
-            containerColor = Color(0xFF1E1B4B),
-            title = {
-                Text("Profile Settings", fontWeight = FontWeight.ExtraBold, color = Color.White)
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "${user.name} • ${user.studentClass.ifBlank { "Batch Alpha" }}",
-                        fontSize = 13.sp,
-                        color = Color(0xFFCBD5E1)
-                    )
-                    Button(
-                        onClick = {
-                            showSettingsDialog = false
-                            draftName = user.name
-                            showEditNameDialog = true
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1))
-                    ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Edit Display Name")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showSettingsDialog = false
-                            viewModel.triggerCloudSync(force = true)
-                            Toast.makeText(context, "Syncing latest progress...", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, Color(0xFF93C5FD).copy(alpha = 0.6f))
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Color(0xFF93C5FD), modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Sync Cloud Progress", color = Color(0xFFE0F2FE))
-                    }
-                    Button(
-                        onClick = {
-                            showSettingsDialog = false
-                            viewModel.logout()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Logout", fontWeight = FontWeight.Bold)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSettingsDialog = false }) {
-                    Text("Close", color = Color(0xFFCBD5E1))
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -1602,9 +1449,9 @@ private fun SecondaryMetricGlassPill(
             modifier = Modifier
                 .fillMaxSize()
                 .background(bgBrush)
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
         ) {
             Text(
                 text = label,
@@ -1637,7 +1484,7 @@ fun StudentStatTile(
     borderColor: Color = NeonBlueBorder
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = BorderStroke(1.2.dp, borderColor.copy(alpha = 0.75f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
@@ -1647,11 +1494,11 @@ fun StudentStatTile(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
-                .padding(vertical = 14.dp, horizontal = 4.dp),
+                .padding(vertical = 11.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(emoji, fontSize = 26.sp)
+            Text(emoji, fontSize = 24.sp)
             Text(
                 text = value,
                 fontSize = if (value.length > 5) 14.5.sp else 17.sp,
