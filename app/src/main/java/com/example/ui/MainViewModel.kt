@@ -355,13 +355,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         supabaseService.lastSyncError = null
         try {
             try { flushPendingDeletedTombstones() } catch (_: Exception) { }
+            var remoteDeleted = emptySet<String>()
             try {
-                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
-                if (remoteDeleted.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.applyDeletedTombstones(remoteDeleted)
-                    }
-                }
+                remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
             } catch (_: Exception) { }
             try { flushPendingTeacherSyncs() } catch (_: Exception) { }
             try { flushPendingStudentSyncs() } catch (_: Exception) { }
@@ -371,25 +367,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try { flushPendingDrillSyncs() } catch (_: Exception) { }
             try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
             try { flushPendingVocabularySyncs() } catch (_: Exception) { }
-            try {
-                val remoteTeachers = supabaseService.fetchTeachers()
-                if (remoteTeachers.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteTeachers(remoteTeachers)
+            val remoteTeachers = try { supabaseService.fetchTeachers() } catch (_: Exception) { emptyList() }
+            val remoteStudents = try { supabaseService.fetchStudents() } catch (_: Exception) { emptyList() }
+            val staleEmailTombstones = mutableSetOf<String>()
+            if (remoteDeleted.isNotEmpty()) {
+                remoteStudents.forEach { s ->
+                    val idKey = DeletedEntityKeys.student(s.id)
+                    val emailKey = if (s.email.isNotBlank()) DeletedEntityKeys.studentEmail(s.email) else ""
+                    if (idKey !in remoteDeleted && emailKey.isNotBlank() && emailKey in remoteDeleted) {
+                        staleEmailTombstones.add(emailKey)
                     }
                 }
-            } catch (_: Exception) { }
-            try {
-                val remoteStudents = supabaseService.fetchStudents()
-                if (remoteStudents.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        val activeResets = repository.mergeRemoteStudents(remoteStudents)
-                        if (activeResets.isNotEmpty()) {
-                            resetStudentPanelViewModelState()
-                        }
+                remoteTeachers.forEach { t ->
+                    val idKey = DeletedEntityKeys.teacher(t.id)
+                    val emailKey = if (t.email.isNotBlank()) DeletedEntityKeys.teacherEmail(t.email) else ""
+                    if (idKey !in remoteDeleted && emailKey.isNotBlank() && emailKey in remoteDeleted) {
+                        staleEmailTombstones.add(emailKey)
                     }
                 }
-            } catch (_: Exception) { }
+                val effectiveDeleted = remoteDeleted - staleEmailTombstones
+                withContext(Dispatchers.Main) {
+                    if (staleEmailTombstones.isNotEmpty()) {
+                        repository.clearDeletedTombstones(staleEmailTombstones)
+                        appPreferences.removePendingDeletedTombstones(staleEmailTombstones)
+                    }
+                    if (effectiveDeleted.isNotEmpty()) {
+                        repository.applyDeletedTombstones(effectiveDeleted)
+                    }
+                }
+                if (staleEmailTombstones.isNotEmpty()) {
+                    try { supabaseService.removeDeletedEntityTombstones(staleEmailTombstones) } catch (_: Exception) { }
+                }
+            }
+            if (remoteTeachers.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    repository.mergeRemoteTeachers(remoteTeachers)
+                }
+            }
+            if (remoteStudents.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    val activeResets = repository.mergeRemoteStudents(remoteStudents)
+                    if (activeResets.isNotEmpty()) {
+                        resetStudentPanelViewModelState()
+                    }
+                }
+            }
             try {
                 val remoteAssignments = supabaseService.fetchAssignments()
                 if (remoteAssignments.isNotEmpty()) {
@@ -2247,6 +2269,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         var remoteLookupError: String? = null
         var remoteTeacherFoundButWrongPin = false
         var remoteStudentFoundButWrongPin = false
+        var remoteAccountRemovedByAdmin = false
 
         // 2. Direct targeted cloud lookup so sign-in on another device never fails due to a busy background sync
         if (supabaseService.isConfigured()) {
@@ -2254,16 +2277,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (val lookup = supabaseService.fetchTeacherByIdentifier(idClean)) {
                     is com.example.data.remote.RemoteAccountLookup.Found -> {
                         val remoteTeacher = lookup.account
-                        val tombstoneKeys = buildList {
-                            add(DeletedEntityKeys.teacher(remoteTeacher.id))
-                            if (remoteTeacher.email.isNotBlank()) add(DeletedEntityKeys.teacherEmail(remoteTeacher.email))
-                        }
-                        val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
-                        if (cloudDeleted.isEmpty()) {
+                        val idKey = DeletedEntityKeys.teacher(remoteTeacher.id)
+                        val emailKey = if (remoteTeacher.email.isNotBlank()) DeletedEntityKeys.teacherEmail(remoteTeacher.email) else ""
+                        val tombstoneKeys = listOf(idKey, emailKey).filter { it.isNotBlank() }
+                        val tombstoneTimes = supabaseService.fetchMatchingDeletedTombstoneTimestamps(tombstoneKeys)
+                        val genuinelyDeleted = com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                            idKey = idKey,
+                            emailKey = emailKey,
+                            accountCreatedAtMillis = lookup.createdAtMillis,
+                            tombstoneTimestamps = tombstoneTimes
+                        )
+                        if (!genuinelyDeleted) {
                             withContext(Dispatchers.Main) {
                                 repository.clearDeletedTombstones(tombstoneKeys)
                                 appPreferences.removePendingDeletedTombstones(tombstoneKeys)
                                 repository.mergeRemoteTeachers(listOf(remoteTeacher))
+                            }
+                            if (tombstoneTimes.isNotEmpty()) {
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    supabaseService.removeDeletedEntityTombstones(tombstoneTimes.keys)
+                                }
                             }
                             if (verifyAccountSecret(secretClean, remoteTeacher.securityPin)) {
                                 if (!remoteTeacher.isActive) {
@@ -2275,6 +2308,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             } else {
                                 remoteTeacherFoundButWrongPin = true
                             }
+                        } else {
+                            remoteAccountRemovedByAdmin = true
                         }
                     }
                     is com.example.data.remote.RemoteAccountLookup.Error -> {
@@ -2288,16 +2323,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 when (val lookup = supabaseService.fetchStudentByIdentifier(idClean)) {
                     is com.example.data.remote.RemoteAccountLookup.Found -> {
                         val remoteStudent = lookup.account
-                        val tombstoneKeys = buildList {
-                            add(DeletedEntityKeys.student(remoteStudent.id))
-                            if (remoteStudent.email.isNotBlank()) add(DeletedEntityKeys.studentEmail(remoteStudent.email))
-                        }
-                        val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
-                        if (cloudDeleted.isEmpty()) {
+                        val idKey = DeletedEntityKeys.student(remoteStudent.id)
+                        val emailKey = if (remoteStudent.email.isNotBlank()) DeletedEntityKeys.studentEmail(remoteStudent.email) else ""
+                        val tombstoneKeys = listOf(idKey, emailKey).filter { it.isNotBlank() }
+                        val tombstoneTimes = supabaseService.fetchMatchingDeletedTombstoneTimestamps(tombstoneKeys)
+                        val genuinelyDeleted = com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                            idKey = idKey,
+                            emailKey = emailKey,
+                            accountCreatedAtMillis = lookup.createdAtMillis,
+                            tombstoneTimestamps = tombstoneTimes
+                        )
+                        if (!genuinelyDeleted) {
                             withContext(Dispatchers.Main) {
                                 repository.clearDeletedTombstones(tombstoneKeys)
                                 appPreferences.removePendingDeletedTombstones(tombstoneKeys)
                                 repository.mergeRemoteStudents(listOf(remoteStudent))
+                            }
+                            if (tombstoneTimes.isNotEmpty()) {
+                                viewModelScope.launch(Dispatchers.IO) {
+                                    supabaseService.removeDeletedEntityTombstones(tombstoneTimes.keys)
+                                }
                             }
                             if (verifyAccountSecret(secretClean, remoteStudent.securityPin)) {
                                 if (!remoteStudent.isActive) {
@@ -2309,6 +2354,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             } else {
                                 remoteStudentFoundButWrongPin = true
                             }
+                        } else {
+                            remoteAccountRemovedByAdmin = true
                         }
                     }
                     is com.example.data.remote.RemoteAccountLookup.Error -> {
@@ -2399,6 +2446,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val existingStudent = repository.adminStudents.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         if (existingTeacher != null || existingStudent != null || idClean == "admin@linguaquest.edu" || idClean == "admin") {
             return@withContext UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
+        }
+
+        if (remoteAccountRemovedByAdmin) {
+            return@withContext UnifiedLoginResult.Error("This account was previously removed by your administrator. Please contact your school or create a new account.")
         }
 
         if (remoteLookupError != null) {
@@ -2585,14 +2636,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             when (val existingLookup = supabaseService.fetchStudentByIdentifier(cleanEmail)) {
                 is com.example.data.remote.RemoteAccountLookup.Found -> {
                     val existingRemote = existingLookup.account
-                    val tombstoneKeys = buildList {
-                        add(DeletedEntityKeys.student(existingRemote.id))
-                        if (existingRemote.email.isNotBlank()) add(DeletedEntityKeys.studentEmail(existingRemote.email))
-                    }
-                    val cloudDeleted = supabaseService.fetchMatchingDeletedTombstones(tombstoneKeys)
-                    if (cloudDeleted.isEmpty()) {
+                    val idKey = DeletedEntityKeys.student(existingRemote.id)
+                    val emailKey = if (existingRemote.email.isNotBlank()) DeletedEntityKeys.studentEmail(existingRemote.email) else ""
+                    val tombstoneKeys = listOf(idKey, emailKey).filter { it.isNotBlank() }
+                    val tombstoneTimes = supabaseService.fetchMatchingDeletedTombstoneTimestamps(tombstoneKeys)
+                    val genuinelyDeleted = com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                        idKey = idKey,
+                        emailKey = emailKey,
+                        accountCreatedAtMillis = existingLookup.createdAtMillis,
+                        tombstoneTimestamps = tombstoneTimes
+                    )
+                    if (!genuinelyDeleted) {
                         withContext(Dispatchers.Main) {
+                            repository.clearDeletedTombstones(tombstoneKeys)
+                            appPreferences.removePendingDeletedTombstones(tombstoneKeys)
                             repository.mergeRemoteStudents(listOf(existingRemote))
+                        }
+                        if (tombstoneTimes.isNotEmpty()) {
+                            supabaseService.removeDeletedEntityTombstones(tombstoneTimes.keys)
                         }
                         return@withContext UnifiedLoginResult.Error("An account with this email already exists. Please Sign In.")
                     } else {

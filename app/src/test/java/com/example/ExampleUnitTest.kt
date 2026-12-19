@@ -3515,4 +3515,61 @@ class ExampleUnitTest {
         assertTrue(com.example.util.SecurityUtils.verifySecret("1234", "1234"))
         assertFalse(com.example.util.SecurityUtils.verifySecret("1235", "1234"))
     }
+
+    @Test
+    fun testStaleEmailTombstoneDoesNotBlockNewlyCreatedOrReactivatedStudentAccount() {
+        val tOldDelete = com.example.data.remote.SupabaseService.parseIsoTimestampMillis("2026-12-18T10:00:00.123456+00:00")
+        val tNewAccount = com.example.data.remote.SupabaseService.parseIsoTimestampMillis("2026-12-19T04:50:00Z")
+        assertTrue(tOldDelete > 0L)
+        assertTrue(tNewAccount > tOldDelete)
+
+        val oldIdKey = com.example.util.DeletedEntityKeys.student("std_old_1")
+        val newIdKey = com.example.util.DeletedEntityKeys.student("std_new_2")
+        val emailKey = com.example.util.DeletedEntityKeys.studentEmail("momroojali58@gmail.com")
+
+        val staleTombstones = mapOf(
+            oldIdKey to tOldDelete,
+            emailKey to tOldDelete
+        )
+
+        // 1. Old deleted student ID must remain blocked
+        assertTrue(
+            com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                idKey = oldIdKey,
+                emailKey = emailKey,
+                accountCreatedAtMillis = tOldDelete - 60_000L,
+                tombstoneTimestamps = staleTombstones
+            )
+        )
+
+        // 2. Newly created student ID with the same email must NOT be blocked by stale email tombstone
+        assertFalse(
+            com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                idKey = newIdKey,
+                emailKey = emailKey,
+                accountCreatedAtMillis = tNewAccount,
+                tombstoneTimestamps = staleTombstones
+            )
+        )
+
+        // 3. Even if timestamps are missing (0L), a different active student ID must NOT be hidden by an email-only tombstone
+        assertFalse(
+            com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                idKey = newIdKey,
+                emailKey = emailKey,
+                accountCreatedAtMillis = 0L,
+                tombstoneTimestamps = mapOf(emailKey to 0L)
+            )
+        )
+
+        // 4. Reactivated row with same ID whose created_at is newer than the tombstone must be allowed
+        assertFalse(
+            com.example.data.remote.SupabaseService.isAccountDeletedByTombstones(
+                idKey = oldIdKey,
+                emailKey = emailKey,
+                accountCreatedAtMillis = tNewAccount,
+                tombstoneTimestamps = staleTombstones
+            )
+        )
+    }
 }

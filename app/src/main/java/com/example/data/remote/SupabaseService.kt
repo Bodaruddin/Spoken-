@@ -28,7 +28,7 @@ sealed class SupabaseConnectionState {
 }
 
 sealed class RemoteAccountLookup<out T> {
-    data class Found<T>(val account: T) : RemoteAccountLookup<T>()
+    data class Found<T>(val account: T, val createdAtMillis: Long = 0L) : RemoteAccountLookup<T>()
     object NotFound : RemoteAccountLookup<Nothing>()
     data class Error(val message: String) : RemoteAccountLookup<Nothing>()
 }
@@ -350,6 +350,12 @@ class SupabaseService {
         return encodeQueryParam("($joined)")
     }
 
+    internal fun currentIsoUtcTimestamp(): String {
+        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US)
+        sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        return sdf.format(java.util.Date())
+    }
+
     // Helper to safely delete old records from speaking_evaluations sync channel before inserting
     private fun cleanSyncRows(studentId: String, targetPhrase: String): Boolean {
         return try {
@@ -488,6 +494,7 @@ class SupabaseService {
 
     /**
      * Performs a direct targeted student lookup by email or ID without waiting for full-table sync.
+     * Falls back to an exact trimmed case-insensitive match if targeted filters return empty.
      */
     suspend fun fetchStudentByIdentifier(identifier: String): RemoteAccountLookup<StudentManagementInfo> = withContext(Dispatchers.IO) {
         val rawId = identifier.trim()
@@ -510,7 +517,7 @@ class SupabaseService {
         for (query in queries) {
             try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students?$query&select=*&limit=1")
+                    .url("$supabaseUrl/rest/v1/students?$query&select=*&limit=5")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -521,11 +528,26 @@ class SupabaseService {
                         anySuccess = true
                         val arr = JSONArray(body.ifBlank { "[]" })
                         if (arr.length() > 0) {
-                            val obj = arr.getJSONObject(0)
-                            val rowId = obj.optString("id", "").trim()
-                            val rowEmail = obj.optString("email", "").trim().lowercase()
-                            val progress = fetchStudentProgressFor(rowId, rowEmail)
-                            return@withContext RemoteAccountLookup.Found(parseStudentJson(obj, progress))
+                            // Prefer exact normalized match and newest created_at if duplicates ever exist
+                            var bestObj: JSONObject? = null
+                            var bestCreatedAt = -1L
+                            for (i in 0 until arr.length()) {
+                                val candidate = arr.optJSONObject(i) ?: continue
+                                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
+                                if (bestObj == null || candCreated > bestCreatedAt) {
+                                    bestObj = candidate
+                                    bestCreatedAt = candCreated
+                                }
+                            }
+                            if (bestObj != null) {
+                                val rowId = bestObj.optString("id", "").trim()
+                                val rowEmail = bestObj.optString("email", "").trim().lowercase()
+                                val progress = fetchStudentProgressFor(rowId, rowEmail)
+                                return@withContext RemoteAccountLookup.Found(
+                                    account = parseStudentJson(bestObj, progress),
+                                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                                )
+                            }
                         }
                     } else {
                         val errMsg = "fetchStudentByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
@@ -539,7 +561,46 @@ class SupabaseService {
             }
         }
 
+        // Exact trimmed case-insensitive fallback scan in case a database row contains leading/trailing whitespace or special characters
         if (anySuccess) {
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?select=*&limit=1000")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                        var bestObj: JSONObject? = null
+                        var bestCreatedAt = -1L
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            val rowEmail = obj.optString("email", "").trim().lowercase()
+                            val rowId = obj.optString("id", "").trim().lowercase()
+                            if (rowEmail == cleanId || rowId == cleanId) {
+                                val candCreated = parseIsoTimestampMillis(obj.optString("created_at", ""))
+                                if (bestObj == null || candCreated > bestCreatedAt) {
+                                    bestObj = obj
+                                    bestCreatedAt = candCreated
+                                }
+                            }
+                        }
+                        if (bestObj != null) {
+                            val rowId = bestObj.optString("id", "").trim()
+                            val rowEmail = bestObj.optString("email", "").trim().lowercase()
+                            val progress = fetchStudentProgressFor(rowId, rowEmail)
+                            return@withContext RemoteAccountLookup.Found(
+                                account = parseStudentJson(bestObj, progress),
+                                createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                recordException("fetchStudentByIdentifier(fallback)", e)
+            }
             RemoteAccountLookup.NotFound
         } else {
             RemoteAccountLookup.Error(lastError ?: "Unable to verify student account with the server.")
@@ -570,7 +631,7 @@ class SupabaseService {
         for (query in queries) {
             try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/teachers?$query&select=*&limit=1")
+                    .url("$supabaseUrl/rest/v1/teachers?$query&select=*&limit=5")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -581,7 +642,22 @@ class SupabaseService {
                         anySuccess = true
                         val arr = JSONArray(body.ifBlank { "[]" })
                         if (arr.length() > 0) {
-                            return@withContext RemoteAccountLookup.Found(parseTeacherJson(arr.getJSONObject(0)))
+                            var bestObj: JSONObject? = null
+                            var bestCreatedAt = -1L
+                            for (i in 0 until arr.length()) {
+                                val candidate = arr.optJSONObject(i) ?: continue
+                                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
+                                if (bestObj == null || candCreated > bestCreatedAt) {
+                                    bestObj = candidate
+                                    bestCreatedAt = candCreated
+                                }
+                            }
+                            if (bestObj != null) {
+                                return@withContext RemoteAccountLookup.Found(
+                                    account = parseTeacherJson(bestObj),
+                                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                                )
+                            }
                         }
                     } else {
                         val errMsg = "fetchTeacherByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
@@ -596,6 +672,41 @@ class SupabaseService {
         }
 
         if (anySuccess) {
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers?select=*&limit=1000")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                        var bestObj: JSONObject? = null
+                        var bestCreatedAt = -1L
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            val rowEmail = obj.optString("email", "").trim().lowercase()
+                            val rowId = obj.optString("id", "").trim().lowercase()
+                            if (rowEmail == cleanId || rowId == cleanId) {
+                                val candCreated = parseIsoTimestampMillis(obj.optString("created_at", ""))
+                                if (bestObj == null || candCreated > bestCreatedAt) {
+                                    bestObj = obj
+                                    bestCreatedAt = candCreated
+                                }
+                            }
+                        }
+                        if (bestObj != null) {
+                            return@withContext RemoteAccountLookup.Found(
+                                account = parseTeacherJson(bestObj),
+                                createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                            )
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                recordException("fetchTeacherByIdentifier(fallback)", e)
+            }
             RemoteAccountLookup.NotFound
         } else {
             RemoteAccountLookup.Error(lastError ?: "Unable to verify faculty account with the server.")
@@ -704,6 +815,7 @@ class SupabaseService {
         val cleanBatch = batch.trim()
         val cleanPin = securityPin.trim()
 
+        val nowIso = currentIsoUtcTimestamp()
         val fullPayload = JSONObject().apply {
             put("id", cleanId)
             put("name", cleanName)
@@ -714,6 +826,9 @@ class SupabaseService {
             put("xp_points", xpPoints)
             put("coins", coins)
             put("is_active", isActive)
+            if (allowOverwriteExistingEmail) {
+                put("created_at", nowIso)
+            }
         }
         val corePayload = JSONObject().apply {
             put("id", cleanId)
@@ -733,6 +848,24 @@ class SupabaseService {
                 .build()
             return client.newCall(req).execute().use { resp ->
                 resp.code to resp.body?.string().orEmpty()
+            }
+        }
+
+        fun confirmRowExistsById(): Boolean {
+            return try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?id=eq.${encodeQueryParam(cleanId)}&select=id&limit=1")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use false
+                    val body = resp.body?.string().orEmpty().trim()
+                    body.startsWith("[") && body != "[]"
+                }
+            } catch (_: Exception) {
+                false
             }
         }
 
@@ -772,6 +905,12 @@ class SupabaseService {
                     code = retry.first
                     body = retry.second
                     saved = code in 200..299
+                }
+                if (saved) {
+                    val trimmedBody = body.trim()
+                    if (trimmedBody.isEmpty() || trimmedBody == "[]") {
+                        saved = confirmRowExistsById()
+                    }
                 }
                 if (!saved && code == 409 && allowOverwriteExistingEmail) {
                     saved = patchByEmail(fullPayload) || patchByEmail(corePayload)
@@ -1131,11 +1270,15 @@ class SupabaseService {
     }
 
     suspend fun fetchDeletedEntityTombstones(): Set<String> = withContext(Dispatchers.IO) {
-        if (!isConfigured()) return@withContext emptySet()
-        val result = mutableSetOf<String>()
+        fetchDeletedTombstoneTimestamps().keys
+    }
+
+    suspend fun fetchDeletedTombstoneTimestamps(): Map<String, Long> = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext emptyMap()
+        val result = mutableMapOf<String, Long>()
         try {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&select=target_phrase&limit=2000")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&select=target_phrase,created_at&limit=2000")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -1143,27 +1286,38 @@ class SupabaseService {
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
                     val body = resp.body?.string() ?: ""
-                    val arr = JSONArray(body)
+                    val arr = JSONArray(body.ifBlank { "[]" })
                     for (i in 0 until arr.length()) {
-                        val key = arr.getJSONObject(i).optString("target_phrase", "").trim()
-                        if (key.isNotBlank()) result.add(key)
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val key = obj.optString("target_phrase", "").trim()
+                        val ts = parseIsoTimestampMillis(obj.optString("created_at", ""))
+                        if (key.isNotBlank()) {
+                            val existing = result[key]
+                            if (existing == null || ts > existing) {
+                                result[key] = ts
+                            }
+                        }
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.w("SupabaseService", "fetchDeletedEntityTombstones failed: ${e.message}")
+            Log.w("SupabaseService", "fetchDeletedTombstoneTimestamps failed: ${e.message}")
         }
         result
     }
 
     suspend fun fetchMatchingDeletedTombstones(keys: Collection<String>): Set<String> = withContext(Dispatchers.IO) {
+        fetchMatchingDeletedTombstoneTimestamps(keys).keys
+    }
+
+    suspend fun fetchMatchingDeletedTombstoneTimestamps(keys: Collection<String>): Map<String, Long> = withContext(Dispatchers.IO) {
         val cleanKeys = keys.map { it.trim() }.filter { it.isNotBlank() }.distinct()
-        if (!isConfigured() || cleanKeys.isEmpty()) return@withContext emptySet()
-        val result = mutableSetOf<String>()
+        if (!isConfigured() || cleanKeys.isEmpty()) return@withContext emptyMap()
+        val result = mutableMapOf<String, Long>()
         try {
             val inFilter = buildPostgrestInFilter(cleanKeys)
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&target_phrase=in.$inFilter&select=target_phrase&limit=20")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&target_phrase=in.$inFilter&select=target_phrase,created_at&limit=50")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -1173,13 +1327,20 @@ class SupabaseService {
                     val body = resp.body?.string().orEmpty().ifBlank { "[]" }
                     val arr = JSONArray(body)
                     for (i in 0 until arr.length()) {
-                        val key = arr.getJSONObject(i).optString("target_phrase", "").trim()
-                        if (key.isNotBlank()) result.add(key)
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val key = obj.optString("target_phrase", "").trim()
+                        val ts = parseIsoTimestampMillis(obj.optString("created_at", ""))
+                        if (key.isNotBlank()) {
+                            val existing = result[key]
+                            if (existing == null || ts > existing) {
+                                result[key] = ts
+                            }
+                        }
                     }
                 }
             }
         } catch (e: Exception) {
-            Log.w("SupabaseService", "fetchMatchingDeletedTombstones failed: ${e.message}")
+            Log.w("SupabaseService", "fetchMatchingDeletedTombstoneTimestamps failed: ${e.message}")
         }
         result
     }
@@ -3838,6 +3999,75 @@ class SupabaseService {
     }
 
     companion object {
+        /**
+         * Parses an ISO-8601 / Postgres timestamptz string into epoch millis safely across minSdk 24+.
+         */
+        fun parseIsoTimestampMillis(raw: String?): Long {
+            val clean = raw?.trim().orEmpty()
+            if (clean.isBlank()) return 0L
+            var normalized = clean.replace(' ', 'T')
+            if (normalized.endsWith("Z", ignoreCase = true)) {
+                normalized = normalized.dropLast(1) + "+0000"
+            } else {
+                normalized = normalized.replace(Regex("([+-]\\d{2}):(\\d{2})$"), "$1$2")
+                normalized = normalized.replace(Regex("([+-]\\d{2})$"), "$100")
+            }
+            val fracRegex = Regex("\\.(\\d+)")
+            normalized = fracRegex.replace(normalized) { m ->
+                val digits = m.groupValues[1]
+                "." + digits.padEnd(3, '0').take(3)
+            }
+            val patterns = listOf(
+                "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                "yyyy-MM-dd'T'HH:mm:ssZ",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd"
+            )
+            for (pattern in patterns) {
+                try {
+                    val sdf = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+                    sdf.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                    sdf.isLenient = true
+                    val parsed = sdf.parse(normalized)
+                    if (parsed != null) return parsed.time
+                } catch (_: Exception) {
+                }
+            }
+            return 0L
+        }
+
+        /**
+         * Determines whether a live account row is genuinely deleted by cloud tombstones.
+         * Stale email tombstones left behind after re-registration (e.g. when RLS blocks DELETE
+         * on speaking_evaluations) must NOT hide a newly created active account.
+         */
+        fun isAccountDeletedByTombstones(
+            idKey: String,
+            emailKey: String,
+            accountCreatedAtMillis: Long,
+            tombstoneTimestamps: Map<String, Long>
+        ): Boolean {
+            if (tombstoneTimestamps.isEmpty()) return false
+            val idTombstoneTime = tombstoneTimestamps[idKey]
+            if (idTombstoneTime != null) {
+                return if (idTombstoneTime > 0L && accountCreatedAtMillis > 0L) {
+                    idTombstoneTime >= accountCreatedAtMillis - 1_000L
+                } else {
+                    true
+                }
+            }
+            if (emailKey.isNotBlank()) {
+                val emailTombstoneTime = tombstoneTimestamps[emailKey]
+                if (emailTombstoneTime != null) {
+                    return emailTombstoneTime > 0L &&
+                        accountCreatedAtMillis > 0L &&
+                        emailTombstoneTime > accountCreatedAtMillis + 1_000L
+                }
+            }
+            return false
+        }
+
         val SQL_SCHEMA_BLUEPRINT = """
             -- =========================================================
             -- Speakly Supabase PostgreSQL Schema & RLS Permissions
