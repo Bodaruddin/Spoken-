@@ -617,7 +617,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = supabaseService.testConnection(url, key)
             _supabaseStatus.value = result
             if (result is com.example.data.remote.SupabaseConnectionState.Connected) {
-                appPreferences.saveSupabaseConfig(result.url, key.trim())
+                val cleanKey = com.example.data.remote.SupabaseService.stripInvisibleChars(key).trim()
+                appPreferences.saveSupabaseConfig(result.url, cleanKey)
                 syncWithSupabase()
                 val p = studentProfile.value
                 supabaseService.syncStudentProgress(p.userId, p.xpPoints, p.coins, p.speakingScore, p.completedStagesCount)

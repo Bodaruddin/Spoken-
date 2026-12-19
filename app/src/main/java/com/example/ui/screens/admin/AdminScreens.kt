@@ -799,6 +799,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     val academicClasses by viewModel.academicClasses.collectAsState()
     val isSyncingCloud by viewModel.isSyncingCloud.collectAsState()
     val lastCloudSyncError by viewModel.lastCloudSyncError.collectAsState()
+    val supabaseStatus by viewModel.supabaseStatus.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedStudentForEdit by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -932,9 +933,11 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
             }
         }
 
-        if (!viewModel.supabaseService.isConfigured() || lastCloudSyncError != null) {
+        val isCloudConnected = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected &&
+            viewModel.supabaseService.isConfigured()
+        if (!isCloudConnected || lastCloudSyncError != null) {
             item {
-                val bannerText = if (!viewModel.supabaseService.isConfigured()) {
+                val bannerText = if (!isCloudConnected) {
                     "Cloud database is not connected. Connect Supabase in Settings to see newly registered students from other devices."
                 } else {
                     "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
@@ -2507,6 +2510,7 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
     var exportToast by remember { mutableStateOf<String?>(null) }
     var notificationsEnabled by remember { mutableStateOf(true) }
     var offlineSyncEnabled by remember { mutableStateOf(true) }
+    val supabaseStatus by viewModel.supabaseStatus.collectAsState()
 
     LazyColumn(
         modifier = modifier
@@ -2690,6 +2694,9 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
 
                     HorizontalDivider()
 
+                    val isDbConnected = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected
+                    val isDbConnecting = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connecting
+                    val isDbError = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Error
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2697,14 +2704,61 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("Supabase Cloud Database", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("External PostgreSQL tables & student metrics sync", fontSize = 11.sp, color = MutedGray)
+                            Text(
+                                text = when (val status = supabaseStatus) {
+                                    is com.example.data.remote.SupabaseConnectionState.Connected ->
+                                        "Connected • ${status.url.removePrefix("https://").removePrefix("http://")}"
+                                    is com.example.data.remote.SupabaseConnectionState.Connecting ->
+                                        "Testing connection to Supabase..."
+                                    is com.example.data.remote.SupabaseConnectionState.Error ->
+                                        "Connection failed • Tap to retry"
+                                    is com.example.data.remote.SupabaseConnectionState.Disconnected ->
+                                        "External PostgreSQL tables & student metrics sync"
+                                },
+                                fontSize = 11.sp,
+                                color = when {
+                                    isDbConnected -> EmeraldSuccess
+                                    isDbConnecting -> AmberGold
+                                    isDbError -> CoralAccent
+                                    else -> MutedGray
+                                },
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         Button(
                             onClick = { viewModel.toggleSupabaseModal(true) },
                             shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = when {
+                                    isDbConnected -> EmeraldSuccess
+                                    isDbError -> CoralAccent
+                                    else -> MaterialTheme.colorScheme.primary
+                                }
+                            ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text("Connect DB", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            if (isDbConnected) {
+                                Icon(
+                                    Icons.Filled.CloudDone,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            Text(
+                                text = when {
+                                    isDbConnected -> "Connected"
+                                    isDbConnecting -> "Connecting..."
+                                    isDbError -> "Retry DB"
+                                    else -> "Connect DB"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

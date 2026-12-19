@@ -216,19 +216,38 @@ fun SupabaseConnectDialog(
                 )
 
                 if (isAdmin) {
+                    val isDialogConnected = supabaseStatus is SupabaseConnectionState.Connected
+                    val isDialogConnecting = supabaseStatus is SupabaseConnectionState.Connecting
                     Button(
                         onClick = {
                             viewModel.connectSupabase(inputUrl, inputKey)
                         },
+                        enabled = !isDialogConnecting,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("test_connect_supabase_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3ECF8E))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDialogConnected) EmeraldSuccess else Color(0xFF3ECF8E)
+                        )
                     ) {
-                        Icon(Icons.Filled.CloudDone, contentDescription = null, tint = Color.Black)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Test & Connect Supabase", fontWeight = FontWeight.Bold, color = Color.Black)
+                        if (isDialogConnecting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.Black
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Connecting...", fontWeight = FontWeight.Bold, color = Color.Black)
+                        } else {
+                            Icon(Icons.Filled.CloudDone, contentDescription = null, tint = Color.Black)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isDialogConnected) "Connected • Re-test" else "Test & Connect Supabase",
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                        }
                     }
                 } else {
                     Button(

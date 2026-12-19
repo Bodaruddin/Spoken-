@@ -267,11 +267,12 @@ class SupabaseService {
     }
 
     suspend fun testConnection(url: String = supabaseUrl, key: String = supabaseAnonKey): SupabaseConnectionState = withContext(Dispatchers.IO) {
-        val cleanKey = key.trim()
-        if (url.isBlank() || cleanKey.isBlank()) {
+        val cleanKey = stripInvisibleChars(key).trim()
+        val sanitizedUrl = stripInvisibleChars(url).trim()
+        if (sanitizedUrl.isBlank() || cleanKey.isBlank()) {
             return@withContext SupabaseConnectionState.Error("Please provide both Supabase URL and Anon Key.")
         }
-        val cleanUrl = com.example.util.SecurityUtils.validateSupabaseEndpointUrl(url).getOrElse { err ->
+        val cleanUrl = com.example.util.SecurityUtils.validateSupabaseEndpointUrl(sanitizedUrl).getOrElse { err ->
             return@withContext SupabaseConnectionState.Error(err.message ?: "Invalid Supabase URL.")
         }
         val parsedHttpUrl = cleanUrl.toHttpUrlOrNull()
