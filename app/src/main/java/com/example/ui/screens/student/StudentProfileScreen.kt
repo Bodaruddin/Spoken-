@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -79,107 +80,98 @@ fun StudentProfileScreen(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Top Bar: Branding & Executive Utility Actions
+                    // Top Bar: Role Badge / Back to Admin (left) & Logout Button (right)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // VIP Tier Tag
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF2E1065).copy(alpha = 0.8f),
-                            border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.6f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("👑", fontSize = 12.sp)
-                                Text(
-                                    "PREMIUM SCHOLAR",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFFEF08A),
-                                    letterSpacing = 1.sp
-                                )
-                            }
-                        }
-
-                        // Utility Actions (Role Badge / Back to Admin + Logout)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (isAdminSession) {
-                                // If in Admin Session, direct 1-tap return to Admin Panel
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFFF59E0B),
-                                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
-                                    modifier = Modifier
-                                        .testTag("student_profile_back_to_admin_button")
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { viewModel.returnToAdminPanel() }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text("🛡️", fontSize = 12.sp)
-                                        Text("Back to Admin", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
-                                    }
-                                }
-                            } else {
-                                // Student Role Badge
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF1E293B),
-                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.3f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text("🦉", fontSize = 12.sp)
-                                        Text("Student", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
-                                    }
-                                }
-                            }
-
-                            // Prominent, clearly visible Logout Button
+                        if (isAdminSession) {
+                            // If in Admin Session, direct 1-tap return to Admin Panel
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFDC2626).copy(alpha = 0.15f),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
+                                color = Color(0xFFF59E0B),
+                                border = BorderStroke(1.dp, Color(0xFFFDE68A)),
                                 modifier = Modifier
-                                    .testTag("student_profile_logout_button")
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("student_profile_back_to_admin_button")
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { viewModel.logout() }
+                                    .clickable { viewModel.returnToAdminPanel() }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Filled.Logout,
-                                        contentDescription = "Logout",
-                                        tint = Color(0xFFF87171),
-                                        modifier = Modifier.size(14.dp)
-                                    )
+                                    Text("🛡️", fontSize = 12.sp)
                                     Text(
-                                        "Logout",
-                                        fontSize = 11.sp,
+                                        "Back to Admin",
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFFCA5A5),
+                                        color = Color(0xFF0F172A),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        } else {
+                            // Student Role Badge
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF1E293B),
+                                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text("🦉", fontSize = 13.sp)
+                                    Text(
+                                        "Student",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF38BDF8),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
+                            }
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        // Prominent, clearly visible Logout Button
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFDC2626).copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("student_profile_logout_button")
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { viewModel.logout() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = "Logout",
+                                    tint = Color(0xFFF87171),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "Logout",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFCA5A5),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
                         }
                     }
