@@ -41,9 +41,14 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Create temporary debug keystore
+      - name: Configure signing keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ -f "./debug.keystore" ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "Restoring persistent debug keystore from repository secret..."
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ./debug.keystore
+          elif [ -f "./debug.keystore" ]; then
             echo "Keystore ./debug.keystore already exists."
           else
             echo "Generating temporary debug keystore..."
@@ -61,7 +66,23 @@ jobs:
             echo "ERROR: Failed to create ./debug.keystore" >&2
             exit 1
           fi
-          echo "Temporary debug keystore verified."
+          echo "Debug keystore verified."
+
+      - name: Write .env from GitHub Secrets
+        env:
+          SECRET_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SECRET_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SECRET_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          SUPABASE_URL_VAL="${SECRET_SUPABASE_URL:-https://your-project.supabase.co}"
+          SUPABASE_KEY_VAL="${SECRET_SUPABASE_ANON_KEY:-your-supabase-anon-key}"
+          GEMINI_KEY_VAL="${SECRET_GEMINI_API_KEY:-your_gemini_api_key_here}"
+          {
+            printf 'SUPABASE_URL=%s\n' "$SUPABASE_URL_VAL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$SUPABASE_KEY_VAL"
+            printf 'GEMINI_API_KEY=%s\n' "$GEMINI_KEY_VAL"
+          } > .env
+          echo "Configured .env for APK build (SUPABASE_URL set: $( [ -n "$SECRET_SUPABASE_URL" ] && echo yes || echo no ), SUPABASE_ANON_KEY set: $( [ -n "$SECRET_SUPABASE_ANON_KEY" ] && echo yes || echo no ), GEMINI_API_KEY set: $( [ -n "$SECRET_GEMINI_API_KEY" ] && echo yes || echo no ))"
 
       - name: Build debug APK
         env:

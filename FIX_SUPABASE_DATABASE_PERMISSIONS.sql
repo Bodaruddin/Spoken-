@@ -4,25 +4,87 @@
 -- Dashboard -> SQL Editor -> New Query -> Paste & Run
 -- =========================================================================
 
--- 1. Fix RLS on existing tables so Anon/Publishable key has full permissions
-ALTER TABLE IF EXISTS students ENABLE ROW LEVEL SECURITY;
+-- 1. Core Accounts, Progress, Evaluations & Assignments Tables
+CREATE TABLE IF NOT EXISTS students (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    batch TEXT DEFAULT 'Batch Alpha',
+    security_pin TEXT NOT NULL,
+    role TEXT DEFAULT 'STUDENT',
+    xp_points INT DEFAULT 100,
+    coins INT DEFAULT 50,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE students ADD COLUMN IF NOT EXISTS batch TEXT DEFAULT 'Batch Alpha';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'STUDENT';
+ALTER TABLE students ADD COLUMN IF NOT EXISTS xp_points INT DEFAULT 100;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS coins INT DEFAULT 50;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE students ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public students" ON students;
 CREATE POLICY "Allow public students" ON students FOR ALL USING (true) WITH CHECK (true);
 
-ALTER TABLE IF EXISTS teachers ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS teachers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    department TEXT DEFAULT 'Spoken English Dept',
+    security_pin TEXT NOT NULL,
+    role TEXT DEFAULT 'TEACHER',
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE teachers ADD COLUMN IF NOT EXISTS department TEXT DEFAULT 'Spoken English Dept';
+ALTER TABLE teachers ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'TEACHER';
+ALTER TABLE teachers ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+ALTER TABLE teachers ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
+ALTER TABLE teachers ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public teachers" ON teachers;
 CREATE POLICY "Allow public teachers" ON teachers FOR ALL USING (true) WITH CHECK (true);
 
-ALTER TABLE IF EXISTS student_progress ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS student_progress (
+    student_id TEXT PRIMARY KEY,
+    xp_points INT DEFAULT 0,
+    coins INT DEFAULT 0,
+    speaking_score INT DEFAULT 0,
+    completed_stages INT DEFAULT 0,
+    last_active TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE student_progress ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public student_progress" ON student_progress;
 CREATE POLICY "Allow public student_progress" ON student_progress FOR ALL USING (true) WITH CHECK (true);
 
-ALTER TABLE IF EXISTS speaking_evaluations ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS speaking_evaluations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    student_id TEXT,
+    spoken_text TEXT,
+    target_phrase TEXT,
+    pronunciation_score INT,
+    fluency_score INT,
+    grammar_score INT,
+    vocabulary_score INT,
+    overall_score INT,
+    feedback TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE speaking_evaluations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public speaking_evals" ON speaking_evaluations;
 CREATE POLICY "Allow public speaking_evals" ON speaking_evaluations FOR ALL USING (true) WITH CHECK (true);
 
 -- Fix RLS policy on assignments (previously blocked INSERT with 401 error)
-ALTER TABLE IF EXISTS assignments ENABLE ROW LEVEL SECURITY;
+CREATE TABLE IF NOT EXISTS assignments (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    teacher_name TEXT,
+    batch TEXT,
+    due_date TEXT,
+    instructions TEXT,
+    max_points INT DEFAULT 100
+);
+ALTER TABLE assignments ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public assignments" ON assignments;
 CREATE POLICY "Allow public assignments" ON assignments FOR ALL USING (true) WITH CHECK (true);
 
@@ -89,9 +151,17 @@ CREATE TABLE IF NOT EXISTS speaking_prompts (
     follow_up_tip TEXT,
     keywords JSONB,
     min_seconds INT DEFAULT 20,
+    emoji TEXT DEFAULT '💬',
+    difficulty_level TEXT DEFAULT 'Intermediate',
+    milestone_turns INT DEFAULT 0,
+    week_number INT DEFAULT 1,
     created_by TEXT DEFAULT 'Faculty',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE speaking_prompts ADD COLUMN IF NOT EXISTS emoji TEXT DEFAULT '💬';
+ALTER TABLE speaking_prompts ADD COLUMN IF NOT EXISTS difficulty_level TEXT DEFAULT 'Intermediate';
+ALTER TABLE speaking_prompts ADD COLUMN IF NOT EXISTS milestone_turns INT DEFAULT 0;
+ALTER TABLE speaking_prompts ADD COLUMN IF NOT EXISTS week_number INT DEFAULT 1;
 ALTER TABLE speaking_prompts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public speaking_prompts" ON speaking_prompts;
 CREATE POLICY "Allow public speaking_prompts" ON speaking_prompts FOR ALL USING (true) WITH CHECK (true);
@@ -124,8 +194,18 @@ CREATE TABLE IF NOT EXISTS exams (
     questions JSONB,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     due_date TEXT DEFAULT 'Tomorrow, 6 PM',
-    is_published BOOLEAN DEFAULT TRUE
+    is_published BOOLEAN DEFAULT TRUE,
+    available_from_millis BIGINT DEFAULT 0,
+    available_until_millis BIGINT DEFAULT 0,
+    auto_declare_results BOOLEAN DEFAULT TRUE,
+    results_declared BOOLEAN DEFAULT TRUE,
+    results_declared_at_millis BIGINT DEFAULT 0
 );
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS available_from_millis BIGINT DEFAULT 0;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS available_until_millis BIGINT DEFAULT 0;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS auto_declare_results BOOLEAN DEFAULT TRUE;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS results_declared BOOLEAN DEFAULT TRUE;
+ALTER TABLE exams ADD COLUMN IF NOT EXISTS results_declared_at_millis BIGINT DEFAULT 0;
 ALTER TABLE exams ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public exams" ON exams;
 CREATE POLICY "Allow public exams" ON exams FOR ALL USING (true) WITH CHECK (true);
@@ -140,6 +220,10 @@ CREATE TABLE IF NOT EXISTS exam_submissions (
     student_class TEXT DEFAULT 'Class 10',
     student_avatar TEXT DEFAULT '🎓',
     selected_answers JSONB,
+    written_answers JSONB,
+    long_answer_scores JSONB,
+    grading_status TEXT DEFAULT 'AUTO_GRADED',
+    teacher_feedback TEXT DEFAULT '',
     score_obtained INT DEFAULT 0,
     total_marks INT DEFAULT 50,
     percentage INT DEFAULT 0,
@@ -150,6 +234,14 @@ CREATE TABLE IF NOT EXISTS exam_submissions (
     completed_at TIMESTAMPTZ DEFAULT NOW(),
     certificate_id TEXT
 );
+ALTER TABLE exam_submissions ADD COLUMN IF NOT EXISTS written_answers JSONB;
+ALTER TABLE exam_submissions ADD COLUMN IF NOT EXISTS long_answer_scores JSONB;
+ALTER TABLE exam_submissions ADD COLUMN IF NOT EXISTS grading_status TEXT DEFAULT 'AUTO_GRADED';
+ALTER TABLE exam_submissions ADD COLUMN IF NOT EXISTS teacher_feedback TEXT DEFAULT '';
 ALTER TABLE exam_submissions ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow public exam_submissions" ON exam_submissions;
 CREATE POLICY "Allow public exam_submissions" ON exam_submissions FOR ALL USING (true) WITH CHECK (true);
+
+-- 9. Ensure Supabase anon/authenticated roles have table privileges
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;

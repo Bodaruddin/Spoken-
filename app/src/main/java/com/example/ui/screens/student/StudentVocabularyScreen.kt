@@ -38,6 +38,10 @@ fun StudentVocabularyExplorer(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
+    LaunchedEffect(Unit) {
+        viewModel.triggerCloudSync()
+    }
+
     val categories = remember(vocabularyWords) {
         val cats = vocabularyWords.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
         listOf("All", "Teacher Added", "Favorites ❤️") + cats

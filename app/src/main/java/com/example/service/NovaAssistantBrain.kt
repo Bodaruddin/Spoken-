@@ -88,7 +88,7 @@ object NovaAssistantBrain {
                 "1. 🧠 Brain Teaser or Science Fact\n" +
                 "2. 💻 Mini Coding Challenge\n" +
                 "3. 🎭 Interactive Roleplay\n" +
-                "4. 💡 Creative Story Starter\n\nWhich one sounds fun?"
+                "4. 🗣️ Tongue Twister Challenge\n\nWhich one sounds fun?"
         }
 
         if (lower.contains("joke") || lower.contains("laugh") || lower.contains("funny")) {

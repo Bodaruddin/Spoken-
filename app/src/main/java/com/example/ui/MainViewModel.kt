@@ -113,6 +113,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isSyncingVocabulary: StateFlow<Boolean> = _isSyncingVocabulary.asStateFlow()
 
     private val pendingVocabSyncMutex = Mutex()
+    private val cloudSyncMutex = Mutex()
+    @Volatile
+    private var lastCloudSyncMillis: Long = 0L
+
+    private val _isSyncingCloud = MutableStateFlow(false)
+    val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
+
+    private val _lastCloudSyncError = MutableStateFlow<String?>(null)
+    val lastCloudSyncError: StateFlow<String?> = _lastCloudSyncError.asStateFlow()
+
+    private val _lastCloudSyncAtMillis = MutableStateFlow(0L)
+    val lastCloudSyncAtMillis: StateFlow<Long> = _lastCloudSyncAtMillis.asStateFlow()
 
     init {
         appPreferences.getSupabaseUrl()?.let { supabaseService.supabaseUrl = it }
@@ -140,9 +152,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             com.example.service.VoiceSpeedPreset.fromId(appPreferences.getNovaVoiceSpeedPreset())
         )
         ttsManager.setCloudHumanVoiceEnabled(appPreferences.isCloudHumanVoiceEnabled())
-        viewModelScope.launch(Dispatchers.IO) {
-            syncWithSupabase()
-        }
     }
 
     private suspend fun flushPendingDeletedTombstones() {
@@ -180,141 +189,324 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun triggerCloudSync(force: Boolean = false) {
+        if (!supabaseService.isConfigured()) {
+            if (force) {
+                _lastCloudSyncError.value = "Cloud database is not configured."
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastCloudSyncMillis < 4_000L || _isSyncingCloud.value)) {
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            syncWithSupabase()
+        }
+    }
+
+    private suspend fun flushPendingStudentSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pending = appPreferences.getPendingStudentSyncs()
+        for (item in pending) {
+            val ok = if (item.isUpdate) {
+                val local = repository.adminStudents.value.firstOrNull { it.id == item.id }
+                val target = local ?: StudentManagementInfo(
+                    id = item.id,
+                    name = item.name,
+                    email = item.email,
+                    avatarEmoji = "🎓",
+                    batch = item.batch,
+                    level = LearningLevel.BEGINNER,
+                    isActive = item.isActive,
+                    speakingScore = if (item.xpPoints == 0) 0 else 75,
+                    pronunciationScore = if (item.xpPoints == 0) 0 else 75,
+                    fluencyScore = if (item.xpPoints == 0) 0 else 75,
+                    grammarScore = if (item.xpPoints == 0) 0 else 75,
+                    vocabularyScore = if (item.xpPoints == 0) 0 else 75,
+                    listeningScore = if (item.xpPoints == 0) 0 else 75,
+                    streakDays = if (item.xpPoints == 0) 0 else 1,
+                    xpPoints = item.xpPoints,
+                    joinedDate = "Today",
+                    teacherNotes = "",
+                    securityPin = item.securityPin
+                )
+                supabaseService.updateStudentAccount(target, resetProgress = item.resetProgress)
+            } else {
+                supabaseService.saveStudentAccount(
+                    id = item.id,
+                    name = item.name,
+                    email = item.email,
+                    batch = item.batch,
+                    securityPin = item.securityPin,
+                    xpPoints = item.xpPoints,
+                    coins = item.coins,
+                    isActive = item.isActive
+                )
+            }
+            if (ok) {
+                appPreferences.removePendingStudentSyncId(item.id)
+            }
+        }
+    }
+
+    private suspend fun flushPendingTeacherSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pending = appPreferences.getPendingTeacherSyncs()
+        for (item in pending) {
+            val ok = supabaseService.saveTeacherAccount(
+                id = item.id,
+                name = item.name,
+                email = item.email,
+                department = item.department,
+                securityPin = item.securityPin,
+                isActive = item.isActive
+            )
+            if (ok) {
+                appPreferences.removePendingTeacherSyncId(item.id)
+            }
+        }
+    }
+
+    private suspend fun flushPendingAssignmentSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pendingIds = appPreferences.getPendingAssignmentSyncIds()
+        if (pendingIds.isEmpty()) return
+        val byId = repository.assignments.value.associateBy { it.id }
+        for (id in pendingIds) {
+            val item = byId[id]
+            if (item == null) {
+                appPreferences.removePendingAssignmentSyncId(id)
+            } else if (supabaseService.saveAssignment(item)) {
+                appPreferences.removePendingAssignmentSyncId(id)
+            }
+        }
+    }
+
+    private suspend fun flushPendingExamSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pendingIds = appPreferences.getPendingExamSyncIds()
+        if (pendingIds.isEmpty()) return
+        val byId = repository.exams.value.associateBy { it.id }
+        for (id in pendingIds) {
+            val item = byId[id]
+            if (item == null) {
+                appPreferences.removePendingExamSyncId(id)
+            } else if (supabaseService.saveExam(item)) {
+                appPreferences.removePendingExamSyncId(id)
+            }
+        }
+    }
+
+    private suspend fun flushPendingSpeakingPromptSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pendingIds = appPreferences.getPendingSpeakingPromptSyncIds()
+        if (pendingIds.isEmpty()) return
+        val byId = repository.speakingPrompts.value.associateBy { it.id }
+        for (id in pendingIds) {
+            val item = byId[id]
+            if (item == null) {
+                appPreferences.removePendingSpeakingPromptSyncId(id)
+            } else if (supabaseService.saveSpeakingPrompt(item)) {
+                appPreferences.removePendingSpeakingPromptSyncId(id)
+            }
+        }
+    }
+
+    private suspend fun flushPendingDrillSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pendingIds = appPreferences.getPendingDrillSyncIds()
+        if (pendingIds.isEmpty()) return
+        val byId = repository.pronunciationDrills.value.associateBy { it.id }
+        for (id in pendingIds) {
+            val item = byId[id]
+            if (item == null) {
+                appPreferences.removePendingDrillSyncId(id)
+            } else if (supabaseService.savePronunciationDrill(item)) {
+                appPreferences.removePendingDrillSyncId(id)
+            }
+        }
+    }
+
+    private fun pushAiRuntimeConfigToCloud() {
+        if (!supabaseService.isConfigured()) return
+        val config = com.example.data.remote.AiRuntimeConfig(
+            providerType = _aiProviderType.value,
+            activeModel = _activeAiModel.value,
+            customModelName = _customModelName.value
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            supabaseService.saveAiRuntimeConfig(config)
+        }
+    }
+
     suspend fun syncWithSupabase() {
         if (!supabaseService.isConfigured()) return
+        if (!cloudSyncMutex.tryLock()) return
+        _isSyncingCloud.value = true
+        supabaseService.lastSyncError = null
         try {
-            flushPendingDeletedTombstones()
-        } catch (_: Exception) { }
-        try {
-            val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
-            if (remoteDeleted.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.applyDeletedTombstones(remoteDeleted)
-                }
-            }
-        } catch (_: Exception) { }
-        try {
-            flushPendingGameChallengeSyncs()
-        } catch (_: Exception) { }
-        try {
-            flushPendingVocabularySyncs()
-        } catch (_: Exception) { }
-        try {
-            val remoteTeachers = supabaseService.fetchTeachers()
-            if (remoteTeachers.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteTeachers(remoteTeachers)
-                }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteStudents = supabaseService.fetchStudents()
-            if (remoteStudents.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    val activeResets = repository.mergeRemoteStudents(remoteStudents)
-                    if (activeResets.isNotEmpty()) {
-                        resetStudentPanelViewModelState()
+            try { flushPendingDeletedTombstones() } catch (_: Exception) { }
+            try {
+                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                if (remoteDeleted.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.applyDeletedTombstones(remoteDeleted)
                     }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteAssignments = supabaseService.fetchAssignments()
-            if (remoteAssignments.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteAssignments(remoteAssignments)
+            } catch (_: Exception) { }
+            try { flushPendingTeacherSyncs() } catch (_: Exception) { }
+            try { flushPendingStudentSyncs() } catch (_: Exception) { }
+            try { flushPendingAssignmentSyncs() } catch (_: Exception) { }
+            try { flushPendingExamSyncs() } catch (_: Exception) { }
+            try { flushPendingSpeakingPromptSyncs() } catch (_: Exception) { }
+            try { flushPendingDrillSyncs() } catch (_: Exception) { }
+            try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
+            try { flushPendingVocabularySyncs() } catch (_: Exception) { }
+            try {
+                val remoteTeachers = supabaseService.fetchTeachers()
+                if (remoteTeachers.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteTeachers(remoteTeachers)
+                    }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteVocab = supabaseService.fetchVocabularyWords()
-            if (remoteVocab.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteVocabulary(remoteVocab)
-                }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteChallenges = supabaseService.fetchGameChallenges()
-            if (remoteChallenges.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteGameChallenges(remoteChallenges)
-                }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteDrills = supabaseService.fetchPronunciationDrills()
-            if (remoteDrills.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemotePronunciationDrills(remoteDrills)
-                }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remotePrompts = supabaseService.fetchSpeakingPrompts()
-            if (remotePrompts.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    val previousPrompts = repository.speakingPrompts.value
-                    repository.mergeRemoteSpeakingPrompts(remotePrompts)
-                    val updatedPrompts = repository.speakingPrompts.value
-                    updatedPrompts.forEach { updated ->
-                        val prev = previousPrompts.firstOrNull { it.id == updated.id }
-                        if (prev != null && (
-                                !prev.title.trim().equals(updated.title.trim(), ignoreCase = true) ||
-                                    !prev.question.trim().equals(updated.question.trim(), ignoreCase = true)
-                                )
-                        ) {
-                            appPreferences.clearNovaSessionsForTopic(updated.id)
+            } catch (_: Exception) { }
+            try {
+                val remoteStudents = supabaseService.fetchStudents()
+                if (remoteStudents.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        val activeResets = repository.mergeRemoteStudents(remoteStudents)
+                        if (activeResets.isNotEmpty()) {
+                            resetStudentPanelViewModelState()
                         }
                     }
-                    val currentActive = _activeConversationTopic.value
-                    if (currentActive != null) {
-                        val refreshed = updatedPrompts.firstOrNull { it.id == currentActive.id }
-                        if (refreshed != null && refreshed != currentActive) {
-                            _activeConversationTopic.value = refreshed
-                            if (!refreshed.title.trim().equals(currentActive.title.trim(), ignoreCase = true) ||
-                                !refreshed.question.trim().equals(currentActive.question.trim(), ignoreCase = true)
+                }
+            } catch (_: Exception) { }
+            try {
+                val remoteAssignments = supabaseService.fetchAssignments()
+                if (remoteAssignments.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteAssignments(remoteAssignments)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val remoteVocab = supabaseService.fetchVocabularyWords()
+                if (remoteVocab.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteVocabulary(remoteVocab)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val remoteChallenges = supabaseService.fetchGameChallenges()
+                if (remoteChallenges.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteGameChallenges(remoteChallenges)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val remoteDrills = supabaseService.fetchPronunciationDrills()
+                if (remoteDrills.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemotePronunciationDrills(remoteDrills)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val remotePrompts = supabaseService.fetchSpeakingPrompts()
+                if (remotePrompts.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        val previousPrompts = repository.speakingPrompts.value
+                        repository.mergeRemoteSpeakingPrompts(remotePrompts)
+                        val updatedPrompts = repository.speakingPrompts.value
+                        updatedPrompts.forEach { updated ->
+                            val prev = previousPrompts.firstOrNull { it.id == updated.id }
+                            if (prev != null && (
+                                    !prev.title.trim().equals(updated.title.trim(), ignoreCase = true) ||
+                                        !prev.question.trim().equals(updated.question.trim(), ignoreCase = true)
+                                    )
                             ) {
-                                loadNovaSession(refreshed, autoSpeak = false)
+                                appPreferences.clearNovaSessionsForTopic(updated.id)
+                            }
+                        }
+                        val currentActive = _activeConversationTopic.value
+                        if (currentActive != null) {
+                            val refreshed = updatedPrompts.firstOrNull { it.id == currentActive.id }
+                            if (refreshed != null && refreshed != currentActive) {
+                                _activeConversationTopic.value = refreshed
+                                if (!refreshed.title.trim().equals(currentActive.title.trim(), ignoreCase = true) ||
+                                    !refreshed.question.trim().equals(currentActive.question.trim(), ignoreCase = true)
+                                ) {
+                                    loadNovaSession(refreshed, autoSpeak = false)
+                                }
                             }
                         }
                     }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteWeeks = supabaseService.fetchSpeakingWeeks()
-            if (remoteWeeks.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteSpeakingWeeks(remoteWeeks)
+            } catch (_: Exception) { }
+            try {
+                val remoteWeeks = supabaseService.fetchSpeakingWeeks()
+                if (remoteWeeks.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteSpeakingWeeks(remoteWeeks)
+                    }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteMilestone = supabaseService.fetchNovaMilestoneTarget()
-            if (remoteMilestone != null && remoteMilestone in 1..30) {
-                withContext(Dispatchers.Main) {
-                    _novaMilestoneTarget.value = remoteMilestone
-                    appPreferences.setNovaMilestoneTarget(remoteMilestone)
+            } catch (_: Exception) { }
+            try {
+                val remoteMilestone = supabaseService.fetchNovaMilestoneTarget()
+                if (remoteMilestone != null && remoteMilestone in 1..30) {
+                    withContext(Dispatchers.Main) {
+                        _novaMilestoneTarget.value = remoteMilestone
+                        appPreferences.setNovaMilestoneTarget(remoteMilestone)
+                    }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteExams = supabaseService.fetchExams()
-            if (remoteExams.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteExams(remoteExams)
+            } catch (_: Exception) { }
+            try {
+                val remoteAiConfig = supabaseService.fetchAiRuntimeConfig()
+                if (remoteAiConfig != null) {
+                    withContext(Dispatchers.Main) {
+                        if (remoteAiConfig.providerType.isNotBlank()) {
+                            appPreferences.setAiProviderType(remoteAiConfig.providerType)
+                            _aiProviderType.value = remoteAiConfig.providerType
+                        }
+                        if (remoteAiConfig.activeModel.isNotBlank()) {
+                            appPreferences.setSelectedAiModel(remoteAiConfig.activeModel)
+                            _activeAiModel.value = remoteAiConfig.activeModel
+                        }
+                        if (remoteAiConfig.customModelName.isNotBlank()) {
+                            appPreferences.setCustomModelName(remoteAiConfig.customModelName)
+                            _customModelName.value = remoteAiConfig.customModelName
+                        }
+                        _isGeminiConfigured.value = isGeminiApiKeyConfigured()
+                        _apiKeySource.value = getApiKeySourceDescription()
+                    }
                 }
-            }
-        } catch (_: Exception) { }
-        try {
-            val remoteSubmissions = supabaseService.fetchExamSubmissions()
-            if (remoteSubmissions.isNotEmpty()) {
-                withContext(Dispatchers.Main) {
-                    repository.mergeRemoteExamSubmissions(remoteSubmissions)
+            } catch (_: Exception) { }
+            try {
+                val remoteExams = supabaseService.fetchExams()
+                if (remoteExams.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteExams(remoteExams)
+                    }
                 }
-            }
-        } catch (_: Exception) { }
+            } catch (_: Exception) { }
+            try {
+                val remoteSubmissions = supabaseService.fetchExamSubmissions()
+                if (remoteSubmissions.isNotEmpty()) {
+                    withContext(Dispatchers.Main) {
+                        repository.mergeRemoteExamSubmissions(remoteSubmissions)
+                    }
+                }
+            } catch (_: Exception) { }
+            lastCloudSyncMillis = System.currentTimeMillis()
+            _lastCloudSyncAtMillis.value = lastCloudSyncMillis
+            _lastCloudSyncError.value = supabaseService.lastSyncError
+        } finally {
+            _isSyncingCloud.value = false
+            cloudSyncMutex.unlock()
+        }
     }
 
     fun refreshGameChallengesFromCloud() {
@@ -491,15 +683,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (created.email.isNotBlank()) {
             clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.studentEmail(created.email)))
         }
+        val pendingItem = com.example.data.local.AppPreferences.PendingStudentSync(
+            id = created.id,
+            name = created.name,
+            email = created.email,
+            batch = created.batch,
+            securityPin = created.securityPin,
+            isActive = created.isActive,
+            xpPoints = created.xpPoints,
+            coins = 50,
+            isUpdate = false,
+            resetProgress = false
+        )
+        appPreferences.enqueuePendingStudentSync(pendingItem)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
-                supabaseService.saveStudentAccount(
+                val ok = supabaseService.saveStudentAccount(
                     id = created.id,
                     name = created.name,
                     email = created.email,
                     batch = created.batch,
-                    securityPin = created.securityPin
+                    securityPin = created.securityPin,
+                    xpPoints = created.xpPoints,
+                    coins = 50,
+                    isActive = created.isActive
                 )
+                if (ok) appPreferences.removePendingStudentSyncId(created.id)
             }
         }
     }
@@ -508,9 +717,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!hasStaffAuthority()) return
         repository.toggleStudentActive(studentId)
         val updated = repository.adminStudents.value.firstOrNull { it.id == studentId } ?: return
+        appPreferences.enqueuePendingStudentSync(
+            com.example.data.local.AppPreferences.PendingStudentSync(
+                id = updated.id,
+                name = updated.name,
+                email = updated.email,
+                batch = updated.batch,
+                securityPin = updated.securityPin,
+                isActive = updated.isActive,
+                xpPoints = updated.xpPoints,
+                coins = updated.xpPoints / 4,
+                isUpdate = true,
+                resetProgress = false
+            )
+        )
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
-                supabaseService.updateStudentAccount(updated, resetProgress = false)
+                val ok = supabaseService.updateStudentAccount(updated, resetProgress = false)
+                if (ok) appPreferences.removePendingStudentSyncId(updated.id)
             }
         }
     }
@@ -524,13 +748,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (result.classChanged && result.appliedToActivePanel) {
             resetStudentPanelViewModelState()
         }
+        appPreferences.enqueuePendingStudentSync(
+            com.example.data.local.AppPreferences.PendingStudentSync(
+                id = result.updatedStudent.id,
+                name = result.updatedStudent.name,
+                email = result.updatedStudent.email,
+                batch = result.updatedStudent.batch,
+                securityPin = result.updatedStudent.securityPin,
+                isActive = result.updatedStudent.isActive,
+                xpPoints = if (result.classChanged) 0 else result.updatedStudent.xpPoints,
+                coins = if (result.classChanged) 0 else (result.updatedStudent.xpPoints / 4),
+                isUpdate = true,
+                resetProgress = result.classChanged
+            )
+        )
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    supabaseService.updateStudentAccount(
+                    val ok = supabaseService.updateStudentAccount(
                         student = result.updatedStudent,
                         resetProgress = result.classChanged
                     )
+                    if (ok) appPreferences.removePendingStudentSyncId(result.updatedStudent.id)
                     if (result.classChanged) {
                         supabaseService.syncAdventureProgress(
                             studentId = result.updatedStudent.id,
@@ -624,8 +863,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             teacherName = teacherName,
             topicType = topicType
         )
-        viewModelScope.launch(Dispatchers.IO) {
-            supabaseService.saveAssignment(asg)
+        appPreferences.enqueuePendingAssignmentSyncId(asg.id)
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok = supabaseService.saveAssignment(asg)
+                if (ok) appPreferences.removePendingAssignmentSyncId(asg.id)
+            }
         }
         return asg
     }
@@ -659,10 +902,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dueDate = dueDate,
             autoDeclareResults = autoDeclareResults
         )
+        appPreferences.enqueuePendingExamSyncId(created.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    supabaseService.saveExam(created)
+                    val ok = supabaseService.saveExam(created)
+                    if (ok) appPreferences.removePendingExamSyncId(created.id)
                 } catch (_: Exception) {}
             }
         }
@@ -697,11 +942,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dueDate = dueDate,
             autoDeclareResults = autoDeclareResults
         )
-        if (updated != null && supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    supabaseService.saveExam(updated)
-                } catch (_: Exception) {}
+        if (updated != null) {
+            appPreferences.enqueuePendingExamSyncId(updated.id)
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val ok = supabaseService.saveExam(updated)
+                        if (ok) appPreferences.removePendingExamSyncId(updated.id)
+                    } catch (_: Exception) {}
+                }
             }
         }
         return updated
@@ -1749,6 +1998,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _dailyStreakBonusClaimedToday.value = appPreferences.isDailyStreakBonusClaimedToday(studentId, today)
             }
         }
+
+        // 7. Run initial cloud sync only after session, AI status, and active topic are restored
+        triggerCloudSync(force = true)
     }
 
 
@@ -1762,6 +2014,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             loadNovaGeminiSession()
         }
         _currentStudentTab.value = tab
+        triggerCloudSync(force = false)
     }
 
     fun startTopicConversation(topic: SpeakingPrompt) {
@@ -1772,11 +2025,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectTeacherTab(tab: TeacherTab) {
         ttsManager.stop()
         _currentTeacherTab.value = tab
+        triggerCloudSync(force = false)
     }
 
     fun selectAdminTab(tab: AdminTab) {
         ttsManager.stop()
         _currentAdminTab.value = tab
+        triggerCloudSync(force = false)
     }
 
     fun selectSpeakingSubTab(subTab: SpeakingSubTab) {
@@ -2067,6 +2322,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appPreferences.saveSession(adminUser)
             _isLoggedIn.value = true
             _showRoleSwitcher.value = false
+            triggerCloudSync(force = false)
             return UnifiedLoginResult.Success(Role.ADMIN, adminUser)
         }
 
@@ -2085,6 +2341,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appPreferences.saveSession(matchedTeacher)
             _isLoggedIn.value = true
             _showRoleSwitcher.value = false
+            triggerCloudSync(force = false)
             return UnifiedLoginResult.Success(Role.TEACHER, matchedTeacher)
         }
 
@@ -2127,6 +2384,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _isLoggedIn.value = true
             _showRoleSwitcher.value = false
+            triggerCloudSync(force = false)
             return UnifiedLoginResult.Success(Role.STUDENT, studentUser)
         }
 
@@ -2160,6 +2418,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             _isLoggedIn.value = true
             _showRoleSwitcher.value = false
+            triggerCloudSync(force = false)
             return UnifiedLoginResult.Success(Role.STUDENT, studentUser)
         }
 
@@ -2195,15 +2454,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isLoggedIn.value = true
         _showRoleSwitcher.value = false
 
-        // Automatically persist new student account & progress in Supabase PostgreSQL
-        viewModelScope.launch {
-            supabaseService.saveStudentAccount(
+        // Queue persistently so registration always reaches Supabase even on flaky networks
+        appPreferences.enqueuePendingStudentSync(
+            com.example.data.local.AppPreferences.PendingStudentSync(
                 id = user.id,
                 name = user.name,
                 email = user.email,
                 batch = user.batch,
-                securityPin = pin
+                securityPin = pin,
+                isActive = true,
+                xpPoints = 100,
+                coins = 50,
+                isUpdate = false,
+                resetProgress = false
             )
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = supabaseService.saveStudentAccount(
+                id = user.id,
+                name = user.name,
+                email = user.email,
+                batch = user.batch,
+                securityPin = pin,
+                xpPoints = 100,
+                coins = 50,
+                isActive = true
+            )
+            if (ok) appPreferences.removePendingStudentSyncId(user.id)
         }
 
         return UnifiedLoginResult.Success(Role.STUDENT, user)
@@ -2228,15 +2505,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isLoggedIn.value = true
         _showRoleSwitcher.value = false
 
-        // Automatically persist faculty account in Supabase
-        viewModelScope.launch {
-            supabaseService.saveTeacherAccount(
+        appPreferences.enqueuePendingTeacherSync(
+            com.example.data.local.AppPreferences.PendingTeacherSync(
                 id = user.id,
                 name = user.name,
                 email = user.email,
                 department = department,
-                securityPin = pin
+                securityPin = pin,
+                isActive = true
             )
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = supabaseService.saveTeacherAccount(
+                id = user.id,
+                name = user.name,
+                email = user.email,
+                department = department,
+                securityPin = pin,
+                isActive = true
+            )
+            if (ok) appPreferences.removePendingTeacherSyncId(user.id)
         }
 
         return UnifiedLoginResult.Success(Role.TEACHER, user)
@@ -2248,8 +2536,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (teacher.email.isNotBlank()) {
             clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.teacherEmail(teacher.email)))
         }
-        viewModelScope.launch {
-            supabaseService.saveTeacherAccount(
+        appPreferences.enqueuePendingTeacherSync(
+            com.example.data.local.AppPreferences.PendingTeacherSync(
                 id = teacher.id,
                 name = teacher.name,
                 email = teacher.email,
@@ -2257,6 +2545,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 securityPin = securityPin,
                 isActive = true
             )
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = supabaseService.saveTeacherAccount(
+                id = teacher.id,
+                name = teacher.name,
+                email = teacher.email,
+                department = department,
+                securityPin = securityPin,
+                isActive = true
+            )
+            if (ok) appPreferences.removePendingTeacherSyncId(teacher.id)
         }
         return teacher
     }
@@ -2264,8 +2563,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateTeacher(teacher: User) {
         if (!hasAdminAuthority()) return
         repository.updateTeacher(teacher)
-        viewModelScope.launch {
-            supabaseService.saveTeacherAccount(
+        appPreferences.enqueuePendingTeacherSync(
+            com.example.data.local.AppPreferences.PendingTeacherSync(
                 id = teacher.id,
                 name = teacher.name,
                 email = teacher.email,
@@ -2273,6 +2572,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 securityPin = teacher.securityPin,
                 isActive = teacher.isActive
             )
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = supabaseService.saveTeacherAccount(
+                id = teacher.id,
+                name = teacher.name,
+                email = teacher.email,
+                department = teacher.batch,
+                securityPin = teacher.securityPin,
+                isActive = teacher.isActive
+            )
+            if (ok) appPreferences.removePendingTeacherSyncId(teacher.id)
         }
     }
 
@@ -2296,8 +2606,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         repository.toggleTeacherActive(teacherId)
         val updated = repository.adminTeachers.value.find { it.id == teacherId }
         if (updated != null) {
-            viewModelScope.launch {
-                supabaseService.saveTeacherAccount(
+            appPreferences.enqueuePendingTeacherSync(
+                com.example.data.local.AppPreferences.PendingTeacherSync(
                     id = updated.id,
                     name = updated.name,
                     email = updated.email,
@@ -2305,6 +2615,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     securityPin = updated.securityPin,
                     isActive = updated.isActive
                 )
+            )
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok = supabaseService.saveTeacherAccount(
+                    id = updated.id,
+                    name = updated.name,
+                    email = updated.email,
+                    department = updated.batch,
+                    securityPin = updated.securityPin,
+                    isActive = updated.isActive
+                )
+                if (ok) appPreferences.removePendingTeacherSyncId(updated.id)
             }
         }
     }
@@ -2566,6 +2887,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isGeminiConfigured.value = isGeminiApiKeyConfigured()
         _apiKeySource.value = getApiKeySourceDescription()
         ttsManager.refreshCloudVoiceAvailability()
+        pushAiRuntimeConfigToCloud()
     }
 
     fun setCustomEndpointUrl(url: String): Boolean {
@@ -2594,6 +2916,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val clean = model.trim()
         appPreferences.setCustomModelName(clean)
         _customModelName.value = clean
+        pushAiRuntimeConfigToCloud()
     }
 
     fun testGeminiApiKey(keyToTest: String) {
@@ -2664,6 +2987,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appPreferences.setSelectedAiModel(model)
         GeminiSpeechEvaluator.clearModelCooldown(model)
         _activeAiModel.value = model
+        pushAiRuntimeConfigToCloud()
     }
 
     fun setAiVoiceReplyEnabled(enabled: Boolean) {
@@ -3140,18 +3464,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         aiResult.getOrThrow()
                     } else {
                         val errDetail = aiResult.exceptionOrNull()?.message?.take(180) ?: "Connection interrupted"
+                        android.util.Log.w("MainViewModel", "Nova live AI fallback ($activeMode): $errDetail")
+                        val fallbackReply = com.example.service.NovaAssistantBrain.generateSmartReply(
+                            prompt = cleanPrompt,
+                            mode = activeMode,
+                            studentName = studentName,
+                            chatHistory = priorHistory,
+                            persona = ttsManager.voicePersona.value
+                        )
                         val isEnglishSpecializedMode = activeMode in setOf("Roleplay", "Grammar Fix", "Speaking Tutor", "Translator")
-                        if (isEnglishSpecializedMode) {
-                            com.example.service.NovaAssistantBrain.generateSmartReply(
-                                prompt = cleanPrompt,
-                                mode = activeMode,
-                                studentName = studentName,
-                                chatHistory = priorHistory,
-                                persona = ttsManager.voicePersona.value
-                            ) to "${ttsManager.voicePersona.value.displayName} • Offline Backup"
+                        val displayReply = if (isEnglishSpecializedMode) {
+                            fallbackReply
                         } else {
-                            "⚠️ Could not reach the live Gemini AI service right now ($errDetail).\n\nPlease check your internet connection or ask your teacher/admin to verify the Gemini API key & selected model in Admin AI Settings, then send your question again." to "Connection Error"
+                            "$fallbackReply\n\n_(Live AI is temporarily busy — showing an instant backup reply. Please try again in a moment for a full live answer.)_"
                         }
+                        displayReply to "${ttsManager.voicePersona.value.displayName} • Offline Backup"
                     }
                 } else {
                     com.example.service.NovaAssistantBrain.generateSmartReply(
@@ -4416,10 +4743,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             milestoneTurns = milestoneTurns,
             weekNumber = weekNumber
         )
+        appPreferences.enqueuePendingSpeakingPromptSyncId(prompt.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val ok = supabaseService.saveSpeakingPrompt(prompt)
-                if (ok) _cloudSyncNotice.value = "Published conversation topic to Week ${prompt.weekNumber} & student panel!"
+                if (ok) {
+                    appPreferences.removePendingSpeakingPromptSyncId(prompt.id)
+                    _cloudSyncNotice.value = "Published conversation topic to Week ${prompt.weekNumber} & student panel!"
+                }
             }
         }
         return prompt
@@ -4476,10 +4807,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 loadNovaSession(prompt, autoSpeak = false)
             }
         }
+        appPreferences.enqueuePendingSpeakingPromptSyncId(prompt.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val ok = supabaseService.saveSpeakingPrompt(prompt)
-                if (ok) _cloudSyncNotice.value = "Updated prompt in Supabase database!"
+                if (ok) {
+                    appPreferences.removePendingSpeakingPromptSyncId(prompt.id)
+                    _cloudSyncNotice.value = "Updated prompt in Supabase database!"
+                }
             }
         }
     }
@@ -4508,10 +4843,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         tips: String
     ): PronunciationDrill {
         val drill = repository.addPronunciationDrill(wordOrSentence, ipaPhonetic, audioFocus, difficulty, tips)
+        appPreferences.enqueuePendingDrillSyncId(drill.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val ok = supabaseService.savePronunciationDrill(drill)
-                if (ok) _cloudSyncNotice.value = "Saved drill to Supabase cloud & student panel!"
+                if (ok) {
+                    appPreferences.removePendingDrillSyncId(drill.id)
+                    _cloudSyncNotice.value = "Saved drill to Supabase cloud & student panel!"
+                }
             }
         }
         return drill
@@ -4519,10 +4858,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updatePronunciationDrill(drill: PronunciationDrill) {
         repository.updatePronunciationDrill(drill)
+        appPreferences.enqueuePendingDrillSyncId(drill.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 val ok = supabaseService.savePronunciationDrill(drill)
-                if (ok) _cloudSyncNotice.value = "Updated drill in Supabase database!"
+                if (ok) {
+                    appPreferences.removePendingDrillSyncId(drill.id)
+                    _cloudSyncNotice.value = "Updated drill in Supabase database!"
+                }
             }
         }
     }

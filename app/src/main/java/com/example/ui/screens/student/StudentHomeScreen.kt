@@ -51,8 +51,7 @@ fun StudentHomeScreen(
     val examSubmissions by viewModel.examSubmissions.collectAsState()
 
     LaunchedEffect(Unit) {
-        viewModel.refreshGameChallengesFromCloud()
-        viewModel.refreshExamsFromCloud()
+        viewModel.triggerCloudSync()
     }
 
     // Live ticker so expired exam windows hide automatically on Home as well

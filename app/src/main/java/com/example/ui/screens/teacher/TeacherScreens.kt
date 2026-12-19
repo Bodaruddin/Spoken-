@@ -738,10 +738,16 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val students by viewModel.adminStudents.collectAsState()
     val academicClasses by viewModel.academicClasses.collectAsState()
+    val isSyncingCloud by viewModel.isSyncingCloud.collectAsState()
+    val lastCloudSyncError by viewModel.lastCloudSyncError.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var selectedStudentForDetail by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var actionToast by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.triggerCloudSync()
+    }
 
     // Dialog State Controllers
     var showManageClassesDialog by remember { mutableStateOf(false) }
@@ -831,6 +837,59 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Assigned Students Cohort", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
                         Text("Manage student levels, class groups, and enrollments", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                    }
+                    IconButton(
+                        onClick = { viewModel.triggerCloudSync(force = true) },
+                        modifier = Modifier.testTag("teacher_students_refresh_btn")
+                    ) {
+                        if (isSyncingCloud) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF60A5FA)
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.Refresh,
+                                contentDescription = "Refresh students from cloud",
+                                tint = Color(0xFF60A5FA)
+                            )
+                        }
+                    }
+                }
+
+                if (!viewModel.supabaseService.isConfigured() || lastCloudSyncError != null) {
+                    val bannerText = if (!viewModel.supabaseService.isConfigured()) {
+                        "Cloud database is not connected. Newly registered students from other devices require Supabase setup."
+                    } else {
+                        "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF3F2B07),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.CloudOff,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = bannerText,
+                                fontSize = 12.sp,
+                                color = Color(0xFFFDE68A),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 

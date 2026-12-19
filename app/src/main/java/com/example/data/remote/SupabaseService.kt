@@ -36,10 +36,32 @@ data class SupabaseBatchSyncResult(
     val allSucceeded: Boolean get() = totalCount == 0 || (savedCount == totalCount && failedIds.isEmpty())
 }
 
+data class AiRuntimeConfig(
+    val providerType: String,
+    val activeModel: String,
+    val customModelName: String
+)
+
 class SupabaseService {
 
     @Volatile
     internal var preferDoh: Boolean = false
+
+    @Volatile
+    var lastSyncError: String? = null
+
+    private fun recordError(context: String, code: Int, body: String) {
+        val snippet = body.take(220).replace("\n", " ").trim()
+        val msg = "$context (HTTP $code)${if (snippet.isNotBlank()) ": $snippet" else ""}"
+        lastSyncError = msg
+        Log.w("SupabaseService", msg)
+    }
+
+    private fun recordException(context: String, e: Exception) {
+        val msg = "$context: ${e.javaClass.simpleName}: ${e.message ?: "unknown error"}"
+        lastSyncError = msg
+        Log.w("SupabaseService", msg)
+    }
 
     private data class CachedDnsEntry(
         val addresses: List<InetAddress>,
@@ -360,8 +382,33 @@ class SupabaseService {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<StudentManagementInfo>()
         try {
+            // Best-effort fetch of progress records so XP / speaking scores stay accurate across devices
+            val progressByKey = mutableMapOf<String, Pair<Int, Int>>()
+            try {
+                val progReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/student_progress?select=*&limit=1000")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(progReq).execute().use { progResp ->
+                    if (progResp.isSuccessful) {
+                        val progArr = JSONArray(progResp.body?.string().orEmpty().ifBlank { "[]" })
+                        for (i in 0 until progArr.length()) {
+                            val p = progArr.optJSONObject(i) ?: continue
+                            val key = p.optString("student_id", "").trim().lowercase()
+                            if (key.isNotBlank()) {
+                                val xp = if (p.has("xp_points") && !p.isNull("xp_points")) p.optInt("xp_points", 0) else 0
+                                val spk = if (p.has("speaking_score") && !p.isNull("speaking_score")) p.optInt("speaking_score", 0) else 0
+                                progressByKey[key] = xp to spk
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students?select=*")
+                .url("$supabaseUrl/rest/v1/students?select=*&limit=1000")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -369,17 +416,20 @@ class SupabaseService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
+                    val body = response.body?.string().orEmpty().ifBlank { "[]" }
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
                         val obj = jsonArray.getJSONObject(i)
                         val id = obj.optString("id", "std_${System.currentTimeMillis()}_$i")
                         val name = obj.optString("name", "Student")
-                        val email = obj.optString("email", "")
+                        val email = obj.optString("email", "").trim().lowercase()
                         val batch = obj.optString("batch", AcademicClasses.DEFAULT_CLASS)
                         val pin = obj.optString("security_pin", "1234")
-                        val isActive = obj.optBoolean("is_active", true)
-                        val xp = obj.optInt("xp_points", 100)
+                        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
+                        val rowXp = if (obj.has("xp_points") && !obj.isNull("xp_points")) obj.optInt("xp_points", 0) else 100
+                        val progress = progressByKey[id.lowercase()] ?: progressByKey[email]
+                        val xp = progress?.first?.takeIf { it > 0 || rowXp == 0 } ?: rowXp
+                        val speakingScore = progress?.second?.takeIf { it in 0..100 } ?: if (xp == 0) 0 else 75
                         val joined = obj.optString("created_at", "Nov 2026").take(10)
 
                         list.add(
@@ -391,13 +441,13 @@ class SupabaseService {
                                 batch = batch,
                                 level = LearningLevel.INTERMEDIATE,
                                 isActive = isActive,
-                                speakingScore = 75,
-                                pronunciationScore = 75,
-                                fluencyScore = 75,
-                                grammarScore = 75,
-                                vocabularyScore = 75,
-                                listeningScore = 75,
-                                streakDays = 1,
+                                speakingScore = speakingScore,
+                                pronunciationScore = speakingScore,
+                                fluencyScore = speakingScore,
+                                grammarScore = speakingScore,
+                                vocabularyScore = speakingScore,
+                                listeningScore = speakingScore,
+                                streakDays = if (xp == 0) 0 else 1,
                                 xpPoints = xp,
                                 joinedDate = joined,
                                 teacherNotes = "Synced from Supabase database",
@@ -405,10 +455,12 @@ class SupabaseService {
                             )
                         )
                     }
+                } else {
+                    recordError("fetchStudents", response.code, response.body?.string().orEmpty())
                 }
             }
         } catch (e: Exception) {
-            Log.e("SupabaseService", "Error fetching students from Supabase: ${e.message}")
+            recordException("fetchStudents", e)
         }
         list
     }
@@ -418,7 +470,7 @@ class SupabaseService {
         val list = mutableListOf<User>()
         try {
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/teachers?select=*")
+                .url("$supabaseUrl/rest/v1/teachers?select=*&limit=1000")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -426,16 +478,16 @@ class SupabaseService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
+                    val body = response.body?.string().orEmpty().ifBlank { "[]" }
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
                         val obj = jsonArray.getJSONObject(i)
                         val id = obj.optString("id", "tch_${System.currentTimeMillis()}_$i")
                         val name = obj.optString("name", "Faculty Instructor")
-                        val email = obj.optString("email", "")
+                        val email = obj.optString("email", "").trim().lowercase()
                         val dept = obj.optString("department", "Spoken English Dept")
                         val pin = obj.optString("security_pin", "7321")
-                        val isActive = obj.optBoolean("is_active", true)
+                        val isActive = if (obj.has("is_active") && !obj.isNull("is_active")) obj.optBoolean("is_active", true) else true
                         val joined = obj.optString("created_at", "Nov 2026").take(10)
 
                         list.add(
@@ -452,10 +504,12 @@ class SupabaseService {
                             )
                         )
                     }
+                } else {
+                    recordError("fetchTeachers", response.code, response.body?.string().orEmpty())
                 }
             }
         } catch (e: Exception) {
-            Log.e("SupabaseService", "Error fetching teachers from Supabase: ${e.message}")
+            recordException("fetchTeachers", e)
         }
         list
     }
@@ -465,44 +519,94 @@ class SupabaseService {
         name: String,
         email: String,
         batch: String,
-        securityPin: String
+        securityPin: String,
+        xpPoints: Int = 100,
+        coins: Int = 50,
+        isActive: Boolean = true
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
 
         try {
             val cleanEmail = email.trim().lowercase()
-            val studentPayload = JSONObject().apply {
+            val fullPayload = JSONObject().apply {
                 put("id", id)
                 put("name", name.trim())
                 put("email", cleanEmail)
                 put("batch", batch.trim())
                 put("security_pin", securityPin)
                 put("role", "STUDENT")
-                put("xp_points", 100)
-                put("coins", 50)
-                put("is_active", true)
-                put("created_at", "now()")
-            }.toString()
-
-            val studentReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .addHeader("Prefer", "resolution=merge-duplicates")
-                .post(studentPayload.toRequestBody("application/json".toMediaType()))
-                .build()
-
-            var saved = false
-            client.newCall(studentReq).execute().use { resp ->
-                saved = resp.isSuccessful
+                put("xp_points", xpPoints)
+                put("coins", coins)
+                put("is_active", isActive)
+            }
+            val corePayload = JSONObject().apply {
+                put("id", id)
+                put("name", name.trim())
+                put("email", cleanEmail)
+                put("batch", batch.trim())
+                put("security_pin", securityPin)
             }
 
-            syncStudentProgress(id, xp = 100, coins = 50, speakingScore = 75, completedStages = 0)
-            syncStudentProgress(cleanEmail, xp = 100, coins = 50, speakingScore = 75, completedStages = 0)
+            fun postPayload(payload: JSONObject): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "resolution=merge-duplicates")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    resp.code to resp.body?.string().orEmpty()
+                }
+            }
+
+            fun patchByEmail(payload: JSONObject): Boolean {
+                if (cleanEmail.isBlank()) return false
+                val encodedEmail = encodeQueryParam(cleanEmail)
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?email=eq.$encodedEmail")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("saveStudentAccount(patchEmail)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        val body = resp.body?.string().orEmpty().trim()
+                        body.startsWith("[") && body != "[]"
+                    }
+                }
+            }
+
+            var (code, body) = postPayload(fullPayload)
+            var saved = code in 200..299
+            if (!saved && code == 400) {
+                recordError("saveStudentAccount(full)", code, body)
+                val retry = postPayload(corePayload)
+                code = retry.first
+                body = retry.second
+                saved = code in 200..299
+            }
+            if (!saved && code == 409) {
+                saved = patchByEmail(fullPayload) || patchByEmail(corePayload)
+            }
+            if (!saved) {
+                recordError("saveStudentAccount", code, body)
+            }
+
+            if (saved) {
+                syncStudentProgress(id, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
+                if (cleanEmail.isNotBlank()) {
+                    syncStudentProgress(cleanEmail, xp = xpPoints, coins = coins, speakingScore = if (xpPoints == 0) 0 else 75, completedStages = 0)
+                }
+            }
 
             saved
         } catch (e: Exception) {
-            Log.e("SupabaseService", "Error saving student account: ${e.message}")
+            recordException("saveStudentAccount", e)
             false
         }
     }
@@ -514,7 +618,7 @@ class SupabaseService {
         if (!isConfigured()) return@withContext false
         try {
             val cleanEmail = student.email.trim().lowercase()
-            val payload = JSONObject().apply {
+            val fullPayload = JSONObject().apply {
                 put("id", student.id)
                 put("name", student.name.trim())
                 put("email", cleanEmail)
@@ -525,21 +629,69 @@ class SupabaseService {
                 put("coins", if (resetProgress) 0 else (student.xpPoints / 4))
                 put("is_active", student.isActive)
             }
-
-            val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .addHeader("Prefer", "resolution=merge-duplicates")
-                .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                .build()
-
-            var saved = false
-            client.newCall(req).execute().use { resp ->
-                saved = resp.isSuccessful
+            val corePayload = JSONObject().apply {
+                put("id", student.id)
+                put("name", student.name.trim())
+                put("email", cleanEmail)
+                put("batch", student.batch.trim())
+                put("security_pin", student.securityPin.ifBlank { "1234" })
             }
 
-            if (resetProgress) {
+            fun patchByQuery(query: String, payload: JSONObject): Boolean {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students?$query")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("updateStudentAccount(patch)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        val body = resp.body?.string().orEmpty().trim()
+                        body.startsWith("[") && body != "[]"
+                    }
+                }
+            }
+
+            fun postPayload(payload: JSONObject): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/students")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "resolution=merge-duplicates")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    resp.code to resp.body?.string().orEmpty()
+                }
+            }
+
+            var (code, body) = postPayload(fullPayload)
+            var saved = code in 200..299
+            if (!saved && code == 400) {
+                recordError("updateStudentAccount(full)", code, body)
+                val retry = postPayload(corePayload)
+                code = retry.first
+                body = retry.second
+                saved = code in 200..299
+            }
+            if (!saved) {
+                val encId = encodeQueryParam(student.id)
+                saved = patchByQuery("id=eq.$encId", fullPayload) ||
+                    patchByQuery("id=eq.$encId", corePayload) ||
+                    (cleanEmail.isNotBlank() && (
+                        patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", fullPayload) ||
+                            patchByQuery("email=eq.${encodeQueryParam(cleanEmail)}", corePayload)
+                        ))
+            }
+            if (!saved) {
+                recordError("updateStudentAccount", code, body)
+            }
+
+            if (resetProgress && saved) {
                 syncStudentProgress(student.id, xp = 0, coins = 0, speakingScore = 0, completedStages = 0)
                 if (cleanEmail.isNotBlank()) {
                     syncStudentProgress(cleanEmail, xp = 0, coins = 0, speakingScore = 0, completedStages = 0)
@@ -547,7 +699,7 @@ class SupabaseService {
             }
             saved
         } catch (e: Exception) {
-            Log.e("SupabaseService", "Error updating student account: ${e.message}")
+            recordException("updateStudentAccount", e)
             false
         }
     }
@@ -564,7 +716,7 @@ class SupabaseService {
 
         try {
             val cleanEmail = email.trim().lowercase()
-            val teacherPayload = JSONObject().apply {
+            val fullPayload = JSONObject().apply {
                 put("id", id)
                 put("name", name.trim())
                 put("email", cleanEmail)
@@ -572,20 +724,66 @@ class SupabaseService {
                 put("security_pin", securityPin)
                 put("role", "TEACHER")
                 put("is_active", isActive)
-                put("created_at", "now()")
-            }.toString()
+            }
+            val corePayload = JSONObject().apply {
+                put("id", id)
+                put("name", name.trim())
+                put("email", cleanEmail)
+                put("department", department.trim())
+                put("security_pin", securityPin)
+            }
 
-            val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/teachers")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .addHeader("Prefer", "resolution=merge-duplicates")
-                .post(teacherPayload.toRequestBody("application/json".toMediaType()))
-                .build()
+            fun postPayload(payload: JSONObject): Pair<Int, String> {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "resolution=merge-duplicates")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    resp.code to resp.body?.string().orEmpty()
+                }
+            }
 
-            client.newCall(request).execute().use { it.isSuccessful }
+            fun patchByEmail(payload: JSONObject): Boolean {
+                if (cleanEmail.isBlank()) return false
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/teachers?email=eq.${encodeQueryParam(cleanEmail)}")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("saveTeacherAccount(patchEmail)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        val body = resp.body?.string().orEmpty().trim()
+                        body.startsWith("[") && body != "[]"
+                    }
+                }
+            }
+
+            var (code, body) = postPayload(fullPayload)
+            var saved = code in 200..299
+            if (!saved && code == 400) {
+                recordError("saveTeacherAccount(full)", code, body)
+                val retry = postPayload(corePayload)
+                code = retry.first
+                body = retry.second
+                saved = code in 200..299
+            }
+            if (!saved && code == 409) {
+                saved = patchByEmail(fullPayload) || patchByEmail(corePayload)
+            }
+            if (!saved) {
+                recordError("saveTeacherAccount", code, body)
+            }
+            saved
         } catch (e: Exception) {
-            Log.e("SupabaseService", "Error saving teacher account: ${e.message}")
+            recordException("saveTeacherAccount", e)
             false
         }
     }
@@ -2314,9 +2512,14 @@ class SupabaseService {
 
                 client.newCall(request).execute().use { response ->
                     savedInPrimary = response.isSuccessful
+                    if (!savedInPrimary) {
+                        recordError("saveSpeakingPrompt(primary)", response.code, response.body?.string().orEmpty())
+                    }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            recordException("saveSpeakingPrompt(primary)", e)
+        }
 
         // 2. Synchronize with speaking_evaluations
         try {
@@ -2590,6 +2793,109 @@ class SupabaseService {
         null
     }
 
+    /**
+     * Syncs strictly non-secret AI runtime preferences (provider/model selection).
+     * Never stores or transmits API keys through Supabase.
+     */
+    suspend fun saveAiRuntimeConfig(config: AiRuntimeConfig): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        try {
+            val payload = JSONObject().apply {
+                put("providerType", config.providerType.trim())
+                put("activeModel", config.activeModel.trim())
+                put("customModelName", config.customModelName.trim())
+            }.toString()
+
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", "AI Runtime Config")
+                put("feedback", payload)
+                put("overall_score", 1)
+            }
+            val patchReq = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.NOVA_CONFIG_SYNC&target_phrase=eq.ai_runtime_config")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty().trim()
+                    if (body.startsWith("[") && body != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("NOVA_CONFIG_SYNC", "ai_runtime_config")
+            val evalObj = JSONObject().apply {
+                put("student_id", "NOVA_CONFIG_SYNC")
+                put("target_phrase", "ai_runtime_config")
+                put("spoken_text", "AI Runtime Config")
+                put("feedback", payload)
+                put("pronunciation_score", 1)
+                put("fluency_score", 1)
+                put("grammar_score", 1)
+                put("vocabulary_score", 1)
+                put("overall_score", 1)
+            }
+            val postReq = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    recordError("saveAiRuntimeConfig", resp.code, resp.body?.string().orEmpty())
+                }
+                return@withContext resp.isSuccessful
+            }
+        } catch (e: Exception) {
+            recordException("saveAiRuntimeConfig", e)
+            false
+        }
+    }
+
+    suspend fun fetchAiRuntimeConfig(): AiRuntimeConfig? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        try {
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.NOVA_CONFIG_SYNC&target_phrase=eq.ai_runtime_config&select=feedback&limit=1")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                    if (arr.length() > 0) {
+                        val fb = arr.getJSONObject(0).optString("feedback", "")
+                        if (fb.isNotBlank()) {
+                            val obj = JSONObject(fb)
+                            val provider = obj.optString("providerType", "").trim()
+                            val model = obj.optString("activeModel", "").trim()
+                            val customModel = obj.optString("customModelName", "").trim()
+                            if (provider.isNotBlank() || model.isNotBlank() || customModel.isNotBlank()) {
+                                return@withContext AiRuntimeConfig(
+                                    providerType = provider,
+                                    activeModel = model,
+                                    customModelName = customModel
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            recordException("fetchAiRuntimeConfig", e)
+        }
+        null
+    }
+
     suspend fun deleteSpeakingPrompt(promptId: String): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         var success = false
@@ -2646,7 +2952,28 @@ class SupabaseService {
             qArr.put(qObj)
         }
 
-        val examObj = JSONObject().apply {
+        // Clean snake_case payload for primary `exams` table (no camelCase duplicates or invalid TIMESTAMPTZ strings)
+        val primaryExamObj = JSONObject().apply {
+            put("id", exam.id)
+            put("title", exam.title)
+            put("description", exam.description)
+            put("teacher_name", exam.teacherName)
+            put("target_class", exam.targetClass)
+            put("subject_category", exam.subjectCategory)
+            put("duration_minutes", exam.durationMinutes)
+            put("total_marks", exam.totalMarks)
+            put("passing_percentage", exam.passingPercentage)
+            put("due_date", exam.dueDate)
+            put("is_published", exam.isPublished)
+            put("questions", qArr)
+            put("available_from_millis", exam.availableFromMillis)
+            put("available_until_millis", exam.availableUntilMillis)
+            put("auto_declare_results", exam.autoDeclareResults)
+            put("results_declared", exam.resultsDeclared)
+            put("results_declared_at_millis", exam.resultsDeclaredAtMillis)
+        }
+
+        val examSyncObj = JSONObject().apply {
             put("id", exam.id)
             put("title", exam.title)
             put("description", exam.description)
@@ -2669,6 +2996,16 @@ class SupabaseService {
             put("is_published", exam.isPublished)
             put("isPublished", exam.isPublished)
             put("questions", qArr)
+            put("availableFromMillis", exam.availableFromMillis)
+            put("available_from_millis", exam.availableFromMillis)
+            put("availableUntilMillis", exam.availableUntilMillis)
+            put("available_until_millis", exam.availableUntilMillis)
+            put("autoDeclareResults", exam.autoDeclareResults)
+            put("auto_declare_results", exam.autoDeclareResults)
+            put("resultsDeclared", exam.resultsDeclared)
+            put("results_declared", exam.resultsDeclared)
+            put("resultsDeclaredAtMillis", exam.resultsDeclaredAtMillis)
+            put("results_declared_at_millis", exam.resultsDeclaredAtMillis)
         }
 
         // 1. Try primary exams table
@@ -2678,7 +3015,7 @@ class SupabaseService {
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .addHeader("Prefer", "return=representation")
-                .patch(examObj.toString().toRequestBody("application/json".toMediaType()))
+                .patch(primaryExamObj.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
             var patched = false
@@ -2698,26 +3035,19 @@ class SupabaseService {
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "resolution=merge-duplicates")
-                    .post(examObj.toString().toRequestBody("application/json".toMediaType()))
+                    .post(primaryExamObj.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
                 client.newCall(postReq).execute().use { resp ->
-                    if (resp.isSuccessful) savedInPrimary = true
+                    if (resp.isSuccessful) {
+                        savedInPrimary = true
+                    } else {
+                        recordError("saveExam(primary)", resp.code, resp.body?.string().orEmpty())
+                    }
                 }
             }
-        } catch (_: Exception) {}
-
-        val examSyncObj = JSONObject(examObj.toString()).apply {
-            put("availableFromMillis", exam.availableFromMillis)
-            put("available_from_millis", exam.availableFromMillis)
-            put("availableUntilMillis", exam.availableUntilMillis)
-            put("available_until_millis", exam.availableUntilMillis)
-            put("autoDeclareResults", exam.autoDeclareResults)
-            put("auto_declare_results", exam.autoDeclareResults)
-            put("resultsDeclared", exam.resultsDeclared)
-            put("results_declared", exam.resultsDeclared)
-            put("resultsDeclaredAtMillis", exam.resultsDeclaredAtMillis)
-            put("results_declared_at_millis", exam.resultsDeclaredAtMillis)
+        } catch (e: Exception) {
+            recordException("saveExam(primary)", e)
         }
 
         // 2. Always sync to speaking_evaluations
@@ -2955,7 +3285,31 @@ class SupabaseService {
         val longScoresObj = JSONObject()
         submission.longAnswerScores.forEach { (k, v) -> longScoresObj.put(k, v) }
 
-        val subObj = JSONObject().apply {
+        // Clean snake_case payload for primary `exam_submissions` table (no camelCase duplicates or invalid TIMESTAMPTZ strings)
+        val primarySubObj = JSONObject().apply {
+            put("id", submission.id)
+            put("exam_id", submission.examId)
+            put("exam_title", submission.examTitle)
+            put("student_id", submission.studentId)
+            put("student_name", submission.studentName)
+            put("student_class", submission.studentClass)
+            put("student_avatar", submission.studentAvatar)
+            put("selected_answers", answersObj)
+            put("written_answers", writtenObj)
+            put("long_answer_scores", longScoresObj)
+            put("grading_status", submission.gradingStatus)
+            put("teacher_feedback", submission.teacherFeedback)
+            put("score_obtained", submission.scoreObtained)
+            put("total_marks", submission.totalMarks)
+            put("percentage", submission.percentage)
+            put("is_passed", submission.isPassed)
+            put("grade", submission.grade)
+            put("performance_title", submission.performanceTitle)
+            put("time_taken_seconds", submission.timeTakenSeconds)
+            put("certificate_id", submission.certificateId)
+        }
+
+        val subSyncObj = JSONObject().apply {
             put("id", submission.id)
             put("exam_id", submission.examId)
             put("examId", submission.examId)
@@ -2987,9 +3341,6 @@ class SupabaseService {
             put("completedAt", submission.completedAt)
             put("certificate_id", submission.certificateId)
             put("certificateId", submission.certificateId)
-        }
-
-        val subSyncObj = JSONObject(subObj.toString()).apply {
             put("writtenAnswers", writtenObj)
             put("written_answers", writtenObj)
             put("longAnswerScores", longScoresObj)
@@ -3006,7 +3357,7 @@ class SupabaseService {
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .addHeader("Prefer", "return=representation")
-                .patch(subObj.toString().toRequestBody("application/json".toMediaType()))
+                .patch(primarySubObj.toString().toRequestBody("application/json".toMediaType()))
                 .build()
 
             var patched = false
@@ -3026,14 +3377,20 @@ class SupabaseService {
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "resolution=merge-duplicates")
-                    .post(subObj.toString().toRequestBody("application/json".toMediaType()))
+                    .post(primarySubObj.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
                 client.newCall(postReq).execute().use { resp ->
-                    if (resp.isSuccessful) saved = true
+                    if (resp.isSuccessful) {
+                        saved = true
+                    } else {
+                        recordError("saveExamSubmission(primary)", resp.code, resp.body?.string().orEmpty())
+                    }
                 }
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) {
+            recordException("saveExamSubmission(primary)", e)
+        }
 
         try {
             cleanSyncRows("SUBMISSION_SYNC", submission.id)
@@ -3379,6 +3736,10 @@ class SupabaseService {
                 follow_up_tip TEXT,
                 keywords JSONB,
                 min_seconds INT DEFAULT 20,
+                emoji TEXT DEFAULT '💬',
+                difficulty_level TEXT DEFAULT 'Intermediate',
+                milestone_turns INT DEFAULT 0,
+                week_number INT DEFAULT 1,
                 created_by TEXT DEFAULT 'Faculty',
                 created_at TIMESTAMPTZ DEFAULT NOW()
             );
@@ -3394,6 +3755,56 @@ class SupabaseService {
                 last_updated TIMESTAMPTZ DEFAULT NOW()
             );
 
+            -- 11. Online Exams Table
+            CREATE TABLE IF NOT EXISTS exams (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT,
+                teacher_name TEXT,
+                target_class TEXT DEFAULT 'Batch Alpha',
+                subject_category TEXT DEFAULT 'English Grammar',
+                duration_minutes INT DEFAULT 15,
+                total_marks INT DEFAULT 50,
+                passing_percentage INT DEFAULT 60,
+                due_date TEXT,
+                is_published BOOLEAN DEFAULT TRUE,
+                questions JSONB DEFAULT '[]'::jsonb,
+                available_from_millis BIGINT DEFAULT 0,
+                available_until_millis BIGINT DEFAULT 0,
+                auto_declare_results BOOLEAN DEFAULT TRUE,
+                results_declared BOOLEAN DEFAULT TRUE,
+                results_declared_at_millis BIGINT DEFAULT 0,
+                created_at TIMESTAMPTZ DEFAULT NOW()
+            );
+
+            -- 12. Exam Submissions Table
+            CREATE TABLE IF NOT EXISTS exam_submissions (
+                id TEXT PRIMARY KEY,
+                exam_id TEXT NOT NULL,
+                exam_title TEXT,
+                student_id TEXT NOT NULL,
+                student_name TEXT,
+                student_class TEXT,
+                student_avatar TEXT DEFAULT '🎓',
+                selected_answers JSONB DEFAULT '{}'::jsonb,
+                written_answers JSONB DEFAULT '{}'::jsonb,
+                long_answer_scores JSONB DEFAULT '{}'::jsonb,
+                grading_status TEXT DEFAULT 'AUTO_GRADED',
+                teacher_feedback TEXT DEFAULT '',
+                score_obtained INT DEFAULT 0,
+                total_marks INT DEFAULT 50,
+                percentage INT DEFAULT 0,
+                is_passed BOOLEAN DEFAULT FALSE,
+                grade TEXT DEFAULT 'B',
+                performance_title TEXT,
+                time_taken_seconds INT DEFAULT 0,
+                certificate_id TEXT,
+                completed_at TIMESTAMPTZ DEFAULT NOW()
+            );
+
+            GRANT USAGE ON SCHEMA public TO anon, authenticated;
+            GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+
             -- Enable RLS and grant full permissions to public Anon/Publishable key
             ALTER TABLE students ENABLE ROW LEVEL SECURITY;
             ALTER TABLE teachers ENABLE ROW LEVEL SECURITY;
@@ -3405,6 +3816,8 @@ class SupabaseService {
             ALTER TABLE pronunciation_drills ENABLE ROW LEVEL SECURITY;
             ALTER TABLE speaking_prompts ENABLE ROW LEVEL SECURITY;
             ALTER TABLE student_adventure_progress ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE exams ENABLE ROW LEVEL SECURITY;
+            ALTER TABLE exam_submissions ENABLE ROW LEVEL SECURITY;
 
             DROP POLICY IF EXISTS "Allow public students" ON students;
             CREATE POLICY "Allow public students" ON students FOR ALL USING (true) WITH CHECK (true);
@@ -3435,6 +3848,12 @@ class SupabaseService {
 
             DROP POLICY IF EXISTS "Allow public adventure" ON student_adventure_progress;
             CREATE POLICY "Allow public adventure" ON student_adventure_progress FOR ALL USING (true) WITH CHECK (true);
+
+            DROP POLICY IF EXISTS "Allow public exams" ON exams;
+            CREATE POLICY "Allow public exams" ON exams FOR ALL USING (true) WITH CHECK (true);
+
+            DROP POLICY IF EXISTS "Allow public exam_submissions" ON exam_submissions;
+            CREATE POLICY "Allow public exam_submissions" ON exam_submissions FOR ALL USING (true) WITH CHECK (true);
         """.trimIndent()
     }
 }

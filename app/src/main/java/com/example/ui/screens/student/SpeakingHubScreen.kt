@@ -78,6 +78,10 @@ fun SpeakingHubScreen(
     val activeRoleplay by viewModel.activeRoleplay.collectAsState()
     val roleplayTurnIndex by viewModel.roleplayTurnIndex.collectAsState()
     val pronunciationDrills by viewModel.pronunciationDrills.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.triggerCloudSync()
+    }
     val activeDrill by viewModel.activePronunciationDrill.collectAsState()
     val speakingPrompts by viewModel.speakingPrompts.collectAsState()
 

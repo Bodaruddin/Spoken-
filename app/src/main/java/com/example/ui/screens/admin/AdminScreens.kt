@@ -797,11 +797,17 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val students by viewModel.adminStudents.collectAsState()
     val academicClasses by viewModel.academicClasses.collectAsState()
+    val isSyncingCloud by viewModel.isSyncingCloud.collectAsState()
+    val lastCloudSyncError by viewModel.lastCloudSyncError.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedStudentForEdit by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        viewModel.triggerCloudSync()
+    }
 
     val filteredStudents = remember(students, searchQuery, selectedBatchFilter) {
         students.filter { s ->
@@ -876,7 +882,29 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = { viewModel.triggerCloudSync(force = true) },
+                            modifier = Modifier.testTag("admin_students_refresh_btn")
+                        ) {
+                            if (isSyncingCloud) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = RoyalBlue
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Filled.Refresh,
+                                    contentDescription = "Refresh students from cloud",
+                                    tint = RoyalBlue
+                                )
+                            }
+                        }
+
                         FilledTonalButton(
                             onClick = {
                                 viewModel.repository.bulkImportStudents(3)
@@ -899,6 +927,43 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             Spacer(Modifier.width(3.dp))
                             Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         }
+                    }
+                }
+            }
+        }
+
+        if (!viewModel.supabaseService.isConfigured() || lastCloudSyncError != null) {
+            item {
+                val bannerText = if (!viewModel.supabaseService.isConfigured()) {
+                    "Cloud database is not connected. Connect Supabase in Settings to see newly registered students from other devices."
+                } else {
+                    "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.CloudOff,
+                            contentDescription = null,
+                            tint = Color(0xFFB45309),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = bannerText,
+                            fontSize = 12.sp,
+                            color = Color(0xFF78350F),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }

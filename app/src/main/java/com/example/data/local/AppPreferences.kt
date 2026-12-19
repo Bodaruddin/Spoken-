@@ -88,7 +88,35 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_VOCAB_SYNCS = "key_pending_vocab_syncs"
         private const val KEY_DELETED_ENTITY_TOMBSTONES = "key_deleted_entity_tombstones"
         private const val KEY_PENDING_DELETED_TOMBSTONES = "key_pending_deleted_tombstones"
+        private const val KEY_PENDING_STUDENT_SYNCS = "key_pending_student_syncs"
+        private const val KEY_PENDING_TEACHER_SYNCS = "key_pending_teacher_syncs"
+        private const val KEY_PENDING_ASSIGNMENT_SYNCS = "key_pending_assignment_syncs"
+        private const val KEY_PENDING_EXAM_SYNCS = "key_pending_exam_syncs"
+        private const val KEY_PENDING_SPEAKING_PROMPT_SYNCS = "key_pending_speaking_prompt_syncs"
+        private const val KEY_PENDING_DRILL_SYNCS = "key_pending_drill_syncs"
     }
+
+    data class PendingStudentSync(
+        val id: String,
+        val name: String,
+        val email: String,
+        val batch: String,
+        val securityPin: String,
+        val isActive: Boolean = true,
+        val xpPoints: Int = 100,
+        val coins: Int = 50,
+        val isUpdate: Boolean = false,
+        val resetProgress: Boolean = false
+    )
+
+    data class PendingTeacherSync(
+        val id: String,
+        val name: String,
+        val email: String,
+        val department: String,
+        val securityPin: String,
+        val isActive: Boolean = true
+    )
 
 
     fun saveMissingLettersCategories(categories: List<String>) {
@@ -2681,6 +2709,187 @@ class AppPreferences(context: Context) {
         if (updated.removeAll(clean)) {
             prefs.edit().putStringSet(KEY_PENDING_DELETED_TOMBSTONES, updated).apply()
         }
+    }
+
+    // =========================================================================
+    // PENDING STUDENT & TEACHER ACCOUNT SYNC QUEUES
+    // =========================================================================
+
+    fun enqueuePendingStudentSync(item: PendingStudentSync) {
+        if (item.id.isBlank() || item.email.isBlank()) return
+        try {
+            val map = LinkedHashMap<String, PendingStudentSync>()
+            getPendingStudentSyncs().forEach { map[it.id] = it }
+            map[item.id] = item
+            savePendingStudentSyncsList(map.values.toList())
+        } catch (_: Exception) {}
+    }
+
+    fun removePendingStudentSyncId(id: String) {
+        if (id.isBlank()) return
+        try {
+            savePendingStudentSyncsList(getPendingStudentSyncs().filterNot { it.id == id })
+        } catch (_: Exception) {}
+    }
+
+    fun getPendingStudentSyncs(): List<PendingStudentSync> {
+        val raw = prefs.getString(KEY_PENDING_STUDENT_SYNCS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<PendingStudentSync>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = obj.optString("id", "").trim()
+                val email = obj.optString("email", "").trim()
+                if (id.isNotBlank() && email.isNotBlank()) {
+                    list.add(
+                        PendingStudentSync(
+                            id = id,
+                            name = obj.optString("name", "Student"),
+                            email = email,
+                            batch = obj.optString("batch", AcademicClasses.DEFAULT_CLASS),
+                            securityPin = obj.optString("securityPin", "1234"),
+                            isActive = obj.optBoolean("isActive", true),
+                            xpPoints = obj.optInt("xpPoints", 100),
+                            coins = obj.optInt("coins", 50),
+                            isUpdate = obj.optBoolean("isUpdate", false),
+                            resetProgress = obj.optBoolean("resetProgress", false)
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun savePendingStudentSyncsList(items: List<PendingStudentSync>) {
+        val arr = JSONArray()
+        items.forEach { s ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", s.id)
+                    put("name", s.name)
+                    put("email", s.email)
+                    put("batch", s.batch)
+                    put("securityPin", s.securityPin)
+                    put("isActive", s.isActive)
+                    put("xpPoints", s.xpPoints)
+                    put("coins", s.coins)
+                    put("isUpdate", s.isUpdate)
+                    put("resetProgress", s.resetProgress)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_PENDING_STUDENT_SYNCS, arr.toString()).apply()
+    }
+
+    fun enqueuePendingTeacherSync(item: PendingTeacherSync) {
+        if (item.id.isBlank() || item.email.isBlank()) return
+        try {
+            val map = LinkedHashMap<String, PendingTeacherSync>()
+            getPendingTeacherSyncs().forEach { map[it.id] = it }
+            map[item.id] = item
+            savePendingTeacherSyncsList(map.values.toList())
+        } catch (_: Exception) {}
+    }
+
+    fun removePendingTeacherSyncId(id: String) {
+        if (id.isBlank()) return
+        try {
+            savePendingTeacherSyncsList(getPendingTeacherSyncs().filterNot { it.id == id })
+        } catch (_: Exception) {}
+    }
+
+    fun getPendingTeacherSyncs(): List<PendingTeacherSync> {
+        val raw = prefs.getString(KEY_PENDING_TEACHER_SYNCS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<PendingTeacherSync>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = obj.optString("id", "").trim()
+                val email = obj.optString("email", "").trim()
+                if (id.isNotBlank() && email.isNotBlank()) {
+                    list.add(
+                        PendingTeacherSync(
+                            id = id,
+                            name = obj.optString("name", "Faculty Instructor"),
+                            email = email,
+                            department = obj.optString("department", "Spoken English Dept"),
+                            securityPin = obj.optString("securityPin", "7321"),
+                            isActive = obj.optBoolean("isActive", true)
+                        )
+                    )
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun savePendingTeacherSyncsList(items: List<PendingTeacherSync>) {
+        val arr = JSONArray()
+        items.forEach { t ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", t.id)
+                    put("name", t.name)
+                    put("email", t.email)
+                    put("department", t.department)
+                    put("securityPin", t.securityPin)
+                    put("isActive", t.isActive)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_PENDING_TEACHER_SYNCS, arr.toString()).apply()
+    }
+
+    // =========================================================================
+    // PENDING ADMIN CONTENT SYNC ID QUEUES (Assignments, Exams, Prompts, Drills)
+    // =========================================================================
+
+    fun enqueuePendingAssignmentSyncId(id: String) = enqueuePendingId(KEY_PENDING_ASSIGNMENT_SYNCS, id)
+    fun removePendingAssignmentSyncId(id: String) = removePendingId(KEY_PENDING_ASSIGNMENT_SYNCS, id)
+    fun getPendingAssignmentSyncIds(): Set<String> = getPendingIds(KEY_PENDING_ASSIGNMENT_SYNCS)
+
+    fun enqueuePendingExamSyncId(id: String) = enqueuePendingId(KEY_PENDING_EXAM_SYNCS, id)
+    fun removePendingExamSyncId(id: String) = removePendingId(KEY_PENDING_EXAM_SYNCS, id)
+    fun getPendingExamSyncIds(): Set<String> = getPendingIds(KEY_PENDING_EXAM_SYNCS)
+
+    fun enqueuePendingSpeakingPromptSyncId(id: String) = enqueuePendingId(KEY_PENDING_SPEAKING_PROMPT_SYNCS, id)
+    fun removePendingSpeakingPromptSyncId(id: String) = removePendingId(KEY_PENDING_SPEAKING_PROMPT_SYNCS, id)
+    fun getPendingSpeakingPromptSyncIds(): Set<String> = getPendingIds(KEY_PENDING_SPEAKING_PROMPT_SYNCS)
+
+    fun enqueuePendingDrillSyncId(id: String) = enqueuePendingId(KEY_PENDING_DRILL_SYNCS, id)
+    fun removePendingDrillSyncId(id: String) = removePendingId(KEY_PENDING_DRILL_SYNCS, id)
+    fun getPendingDrillSyncIds(): Set<String> = getPendingIds(KEY_PENDING_DRILL_SYNCS)
+
+    private fun enqueuePendingId(key: String, id: String) {
+        val clean = id.trim()
+        if (clean.isBlank()) return
+        val updated = getPendingIds(key).toMutableSet()
+        updated.add(clean)
+        prefs.edit().putStringSet(key, updated).apply()
+    }
+
+    private fun removePendingId(key: String, id: String) {
+        val clean = id.trim()
+        if (clean.isBlank()) return
+        val updated = getPendingIds(key).toMutableSet()
+        if (updated.remove(clean)) {
+            prefs.edit().putStringSet(key, updated).apply()
+        }
+    }
+
+    private fun getPendingIds(key: String): Set<String> {
+        return prefs.getStringSet(key, emptySet())
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
     }
 }
 

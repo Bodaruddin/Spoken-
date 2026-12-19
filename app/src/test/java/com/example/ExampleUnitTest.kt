@@ -623,7 +623,7 @@ class ExampleUnitTest {
 
         packs.forEach { pack ->
             val packQuestions = repository.grammarChallenges.value.filter { it.packId == pack.id }
-            assertEquals("Expected 10 starter questions for ${pack.title}", 10, packQuestions.size)
+            assertEquals("Expected 20 starter questions for ${pack.title}", 20, packQuestions.size)
         }
 
         // 2. Teacher creates a custom Grammar Challenge pack and edits it
@@ -3399,5 +3399,84 @@ class ExampleUnitTest {
             currentTimeMillis = now
         )
         assertTrue("Class 6 student must not see Class 10 exams on Home", noClass6Exams.isEmpty())
+    }
+
+    @Test
+    fun testStudentAndTeacherAccountIdsAreCollisionFreeAndEmailsNormalized() {
+        val repo = com.example.data.repository.LinguaQuestRepository()
+        val s1 = repo.registerStudent("Riya Das", "  Riya.Das@School.EDU  ", "Class 8", "1234")
+        val s2 = repo.registerStudent("Aman Roy", "AMAN.ROY@SCHOOL.EDU", "Class 8", "5678")
+        val s3 = repo.addStudent("Neha Sen", "  NEHA.SEN@School.Edu ", "Class 9")
+        val t1 = repo.registerTeacher("Prof A", "  Prof.A@School.EDU ", "English", "4321")
+        val t2 = repo.addTeacher("Prof B", "PROF.B@School.Edu", "Grammar", "8765")
+
+        val studentIds = setOf(s1.id, s2.id, s3.id)
+        val teacherIds = setOf(t1.id, t2.id)
+        assertEquals(3, studentIds.size)
+        assertEquals(2, teacherIds.size)
+        assertEquals("riya.das@school.edu", s1.email)
+        assertEquals("aman.roy@school.edu", s2.email)
+        assertEquals("neha.sen@school.edu", s3.email)
+        assertEquals("prof.a@school.edu", t1.email)
+        assertEquals("prof.b@school.edu", t2.email)
+        assertTrue(s1.id.startsWith("std_") && s1.id.count { it == '_' } >= 2)
+        assertTrue(t1.id.startsWith("tch_") && t1.id.count { it == '_' } >= 2)
+    }
+
+    @Test
+    fun testMergeRemoteStudentsPreservesLocalDetailsAndAddsNewRemote() {
+        val repo = com.example.data.repository.LinguaQuestRepository()
+        val localStudent = repo.addStudent("Kabir Bora", "kabir@school.edu", "Class 10", com.example.data.model.LearningLevel.ADVANCED, "Top speaker")
+        val customized = localStudent.copy(
+            avatarEmoji = "🦁",
+            speakingScore = 92,
+            pronunciationScore = 90,
+            fluencyScore = 91,
+            grammarScore = 88,
+            vocabularyScore = 94,
+            listeningScore = 89,
+            xpPoints = 850,
+            teacherNotes = "Prepared for debate team"
+        )
+        repo.updateStudent(customized)
+
+        val remoteExistingWithDefaults = customized.copy(
+            avatarEmoji = "🎓",
+            level = com.example.data.model.LearningLevel.INTERMEDIATE,
+            speakingScore = 75,
+            xpPoints = 900,
+            teacherNotes = "Synced from Supabase database"
+        )
+        val remoteNewStudent = com.example.data.model.StudentManagementInfo(
+            id = "std_remote_new_123456",
+            name = "Priya Kalita",
+            email = "priya.kalita@school.edu",
+            avatarEmoji = "🎓",
+            batch = "Class 9",
+            level = com.example.data.model.LearningLevel.INTERMEDIATE,
+            isActive = true,
+            speakingScore = 75,
+            pronunciationScore = 75,
+            fluencyScore = 75,
+            grammarScore = 75,
+            vocabularyScore = 75,
+            listeningScore = 75,
+            streakDays = 1,
+            xpPoints = 100,
+            joinedDate = "2026-12-18",
+            teacherNotes = "Synced from Supabase database",
+            securityPin = "2468"
+        )
+
+        repo.mergeRemoteStudents(listOf(remoteExistingWithDefaults, remoteNewStudent))
+
+        val mergedLocal = repo.adminStudents.value.first { it.id == customized.id }
+        assertEquals("🦁", mergedLocal.avatarEmoji)
+        assertEquals(com.example.data.model.LearningLevel.ADVANCED, mergedLocal.level)
+        assertEquals(92, mergedLocal.speakingScore)
+        assertEquals("Prepared for debate team", mergedLocal.teacherNotes)
+        assertEquals(900, mergedLocal.xpPoints)
+
+        assertTrue(repo.adminStudents.value.any { it.email == "priya.kalita@school.edu" && it.name == "Priya Kalita" })
     }
 }

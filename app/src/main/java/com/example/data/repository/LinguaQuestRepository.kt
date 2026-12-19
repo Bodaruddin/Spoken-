@@ -4174,14 +4174,15 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // --- STUDENT MANAGEMENT METHODS ---
     fun addStudent(name: String, email: String, batch: String, level: LearningLevel = LearningLevel.BEGINNER, notes: String = ""): StudentManagementInfo {
-        val newId = "std_${System.currentTimeMillis() % 10000}"
-        if (email.isNotBlank()) {
-            clearDeletedTombstones(listOf(DeletedEntityKeys.studentEmail(email)))
+        val newId = "std_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
+        val cleanEmail = email.trim().lowercase()
+        if (cleanEmail.isNotBlank()) {
+            clearDeletedTombstones(listOf(DeletedEntityKeys.studentEmail(cleanEmail)))
         }
         val newStudent = StudentManagementInfo(
             id = newId,
-            name = name,
-            email = email,
+            name = name.trim(),
+            email = cleanEmail,
             avatarEmoji = listOf("🎓", "🌟", "🚀", "💡", "🌿", "🦋").random(),
             batch = batch,
             level = level,
@@ -5246,12 +5247,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // Admin: Add Teacher with Security PIN
     fun addTeacher(name: String, email: String, department: String, securityPin: String = "7321"): User {
-        val newId = "tch_${System.currentTimeMillis() % 10000}"
+        val newId = "tch_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
         val pin = if (securityPin.isNotBlank()) securityPin.trim() else "7321"
         val newTeacher = User(
             id = newId,
             name = name.trim(),
-            email = email.trim(),
+            email = email.trim().lowercase(),
             role = Role.TEACHER,
             avatarEmoji = listOf("👩‍🏫", "👨‍🏫", "👩‍💼", "🧑‍🏫").random(),
             batch = department.trim().ifBlank { "Spoken English Dept" },
@@ -5305,12 +5306,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // Self-registration for Teacher
     fun registerTeacher(name: String, email: String, department: String, securityPin: String): User {
-        val newId = "tch_${System.currentTimeMillis() % 10000}"
+        val newId = "tch_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
         val pin = if (securityPin.isNotBlank()) securityPin.trim() else "7321"
         val newTeacher = User(
             id = newId,
             name = name.trim(),
-            email = email.trim(),
+            email = email.trim().lowercase(),
             role = Role.TEACHER,
             avatarEmoji = listOf("👩‍🏫", "👨‍🏫", "👩‍💼", "🧑‍🏫").random(),
             batch = department.trim().ifBlank { "Spoken English Dept" },
@@ -5325,13 +5326,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // Self-registration for Student
     fun registerStudent(name: String, email: String, batch: String, securityPin: String): User {
-        val newId = "std_${System.currentTimeMillis() % 10000}"
+        val newId = "std_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}"
         val pin = if (securityPin.isNotBlank()) securityPin.trim() else "1234"
         val chosenBatch = batch.trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
         val newStudent = StudentManagementInfo(
             id = newId,
             name = name.trim(),
-            email = email.trim(),
+            email = email.trim().lowercase(),
             avatarEmoji = listOf("🎓", "🌟", "🚀", "💡", "🌿", "🦋").random(),
             batch = chosenBatch,
             level = LearningLevel.BEGINNER,
@@ -5814,13 +5815,23 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                     changed = true
                 } else {
                     val adoptRemoteBatchDirectly = remoteClassChanged && !remoteIsResetRecord && !hasLocalStudentHistory
-                    current[existingIndex] = remote.copy(
-                        xpPoints = if (adoptRemoteBatchDirectly) remote.xpPoints else maxOf(existing.xpPoints, remote.xpPoints),
-                        streakDays = if (adoptRemoteBatchDirectly) remote.streakDays else maxOf(existing.streakDays, remote.streakDays),
+                    val hasRemoteScores = remote.speakingScore > 0 || remoteIsResetRecord
+                    val mergedStudent = existing.copy(
+                        id = remote.id.ifBlank { existing.id },
+                        name = remote.name.ifBlank { existing.name },
+                        email = remote.email.ifBlank { existing.email },
+                        isActive = remote.isActive,
+                        xpPoints = if (adoptRemoteBatchDirectly || remoteIsResetRecord) remote.xpPoints else maxOf(existing.xpPoints, remote.xpPoints),
+                        streakDays = if (adoptRemoteBatchDirectly || remoteIsResetRecord) remote.streakDays else maxOf(existing.streakDays, remote.streakDays),
+                        speakingScore = if (remoteIsResetRecord) 0 else if (hasRemoteScores && remote.speakingScore > existing.speakingScore) remote.speakingScore else existing.speakingScore,
                         securityPin = if (remote.securityPin.isNotBlank()) remote.securityPin else existing.securityPin,
-                        batch = if (remoteBatch.isNotBlank() && !remoteBatch.equals("Batch Alpha", ignoreCase = true)) remoteBatch else existing.batch
+                        batch = if (remoteBatch.isNotBlank() && !remoteBatch.equals("Batch Alpha", ignoreCase = true)) remoteBatch else existing.batch,
+                        joinedDate = existing.joinedDate.ifBlank { remote.joinedDate }
                     )
-                    changed = true
+                    if (mergedStudent != existing) {
+                        current[existingIndex] = mergedStudent
+                        changed = true
+                    }
                 }
             } else {
                 current.add(remote)
