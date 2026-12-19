@@ -56,6 +56,9 @@ class SupabaseService {
     @Volatile
     var lastSyncError: String? = null
 
+    @Volatile
+    var lastStudentLookupSawEmptyTable: Boolean = false
+
     private fun recordError(context: String, code: Int, body: String) {
         val snippet = body.take(220).replace("\n", " ").trim()
         val msg = "$context (HTTP $code)${if (snippet.isNotBlank()) ": $snippet" else ""}"
@@ -159,11 +162,30 @@ class SupabaseService {
     } catch (_: Exception) { "" }
 
     fun isConfigured(): Boolean {
-        return supabaseUrl.isNotBlank() && supabaseAnonKey.isNotBlank() && !supabaseUrl.contains("your-project")
+        val cleanUrl = supabaseUrl.trim()
+        val cleanKey = supabaseAnonKey.trim()
+        return cleanUrl.isNotBlank() &&
+            cleanKey.isNotBlank() &&
+            !cleanUrl.contains("your-project", ignoreCase = true) &&
+            !cleanUrl.contains("your-supabase", ignoreCase = true) &&
+            !cleanKey.contains("your-supabase", ignoreCase = true) &&
+            !cleanKey.contains("your-anon-key", ignoreCase = true)
     }
 
     internal fun normalizeSupabaseUrl(raw: String): String {
         return com.example.util.SecurityUtils.validateSupabaseEndpointUrl(raw).getOrDefault("")
+    }
+
+    private fun cleanRestBaseUrl(): String {
+        val trimmed = supabaseUrl.trim()
+        if (trimmed.isBlank()) return ""
+        return normalizeSupabaseUrl(trimmed).ifBlank {
+            trimmed
+                .removeSuffix("/")
+                .removeSuffix("/rest/v1")
+                .removeSuffix("/auth/v1")
+                .removeSuffix("/")
+        }
     }
 
     private fun isLocalHost(host: String): Boolean {
@@ -497,19 +519,51 @@ class SupabaseService {
      * Falls back to an exact trimmed case-insensitive match if targeted filters return empty.
      */
     suspend fun fetchStudentByIdentifier(identifier: String): RemoteAccountLookup<StudentManagementInfo> = withContext(Dispatchers.IO) {
-        val rawId = identifier.trim()
-        val cleanId = rawId.lowercase()
+        lastStudentLookupSawEmptyTable = false
+        val rawId = stripInvisibleChars(identifier).trim()
+        val cleanId = normalizeIdentifier(identifier)
         if (cleanId.isBlank()) return@withContext RemoteAccountLookup.NotFound
         if (!isConfigured()) return@withContext RemoteAccountLookup.Error("Cloud database is not configured.")
+        val baseUrl = cleanRestBaseUrl()
+        val anonKey = supabaseAnonKey.trim()
 
         val queries = buildList {
-            add("email=eq.${encodeQueryParam(cleanId)}")
+            // Query case-insensitively first so mixed-case duplicate rows are all evaluated together
             add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanId))}")
+            add("email=eq.${encodeQueryParam(cleanId)}")
             add("id=eq.${encodeQueryParam(rawId)}")
             if (rawId != cleanId) {
                 add("id=eq.${encodeQueryParam(cleanId)}")
             }
         }.distinct()
+
+        fun pickBestMatch(arr: JSONArray, requireIdentifierMatch: Boolean): Pair<JSONObject, Long>? {
+            var bestObj: JSONObject? = null
+            var bestExactMatch = false
+            var bestHasPin = false
+            var bestCreatedAt = -1L
+            for (i in 0 until arr.length()) {
+                val candidate = arr.optJSONObject(i) ?: continue
+                val rowEmail = normalizeIdentifier(candidate.optString("email", ""))
+                val rowId = normalizeIdentifier(candidate.optString("id", ""))
+                val matches = rowEmail == cleanId || rowId == cleanId
+                if (requireIdentifierMatch && !matches) continue
+                val exactMatch = matches
+                val hasPin = !candidate.isNull("security_pin") && candidate.optString("security_pin", "").trim().isNotBlank()
+                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
+                val isBetter = bestObj == null ||
+                    (exactMatch && !bestExactMatch) ||
+                    (exactMatch == bestExactMatch && hasPin && !bestHasPin) ||
+                    (exactMatch == bestExactMatch && hasPin == bestHasPin && candCreated > bestCreatedAt)
+                if (isBetter) {
+                    bestObj = candidate
+                    bestExactMatch = exactMatch
+                    bestHasPin = hasPin
+                    bestCreatedAt = candCreated
+                }
+            }
+            return bestObj?.let { it to bestCreatedAt.coerceAtLeast(0L) }
+        }
 
         var lastError: String? = null
         var anySuccess = false
@@ -517,9 +571,9 @@ class SupabaseService {
         for (query in queries) {
             try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students?$query&select=*&limit=5")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .url("$baseUrl/rest/v1/students?$query&select=*&limit=50")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Authorization", "Bearer $anonKey")
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -527,27 +581,16 @@ class SupabaseService {
                     if (resp.isSuccessful) {
                         anySuccess = true
                         val arr = JSONArray(body.ifBlank { "[]" })
-                        if (arr.length() > 0) {
-                            // Prefer exact normalized match and newest created_at if duplicates ever exist
-                            var bestObj: JSONObject? = null
-                            var bestCreatedAt = -1L
-                            for (i in 0 until arr.length()) {
-                                val candidate = arr.optJSONObject(i) ?: continue
-                                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
-                                if (bestObj == null || candCreated > bestCreatedAt) {
-                                    bestObj = candidate
-                                    bestCreatedAt = candCreated
-                                }
-                            }
-                            if (bestObj != null) {
-                                val rowId = bestObj.optString("id", "").trim()
-                                val rowEmail = bestObj.optString("email", "").trim().lowercase()
-                                val progress = fetchStudentProgressFor(rowId, rowEmail)
-                                return@withContext RemoteAccountLookup.Found(
-                                    account = parseStudentJson(bestObj, progress),
-                                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
-                                )
-                            }
+                        val best = pickBestMatch(arr, requireIdentifierMatch = false)
+                        if (best != null) {
+                            val (bestObj, bestCreatedAt) = best
+                            val rowId = stripInvisibleChars(bestObj.optString("id", "")).trim()
+                            val rowEmail = normalizeIdentifier(bestObj.optString("email", ""))
+                            val progress = fetchStudentProgressFor(rowId, rowEmail)
+                            return@withContext RemoteAccountLookup.Found(
+                                account = parseStudentJson(bestObj, progress),
+                                createdAtMillis = bestCreatedAt
+                            )
                         }
                     } else {
                         val errMsg = "fetchStudentByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
@@ -561,45 +604,73 @@ class SupabaseService {
             }
         }
 
-        // Exact trimmed case-insensitive fallback scan in case a database row contains leading/trailing whitespace or special characters
+        // Paginated normalized fallback scan in case a row has leading/trailing whitespace, hidden chars, or >1000 rows
         if (anySuccess) {
-            try {
-                val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students?select=*&limit=1000")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .get()
-                    .build()
-                client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
-                        var bestObj: JSONObject? = null
-                        var bestCreatedAt = -1L
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.optJSONObject(i) ?: continue
-                            val rowEmail = obj.optString("email", "").trim().lowercase()
-                            val rowId = obj.optString("id", "").trim().lowercase()
-                            if (rowEmail == cleanId || rowId == cleanId) {
-                                val candCreated = parseIsoTimestampMillis(obj.optString("created_at", ""))
-                                if (bestObj == null || candCreated > bestCreatedAt) {
-                                    bestObj = obj
+            val pageSize = 1000
+            var totalRowsSeen = 0
+            var scanFailed = false
+            var bestFallback: JSONObject? = null
+            var bestHasPin = false
+            var bestCreatedAt = -1L
+
+            for (page in 0 until 10) {
+                val offset = page * pageSize
+                try {
+                    val req = Request.Builder()
+                        .url("$baseUrl/rest/v1/students?select=*&limit=$pageSize&offset=$offset")
+                        .addHeader("apikey", anonKey)
+                        .addHeader("Authorization", "Bearer $anonKey")
+                        .get()
+                        .build()
+                    var fetchedCount = 0
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                            fetchedCount = arr.length()
+                            totalRowsSeen += fetchedCount
+                            val candidate = pickBestMatch(arr, requireIdentifierMatch = true)
+                            if (candidate != null) {
+                                val (candObj, candCreated) = candidate
+                                val candHasPin = !candObj.isNull("security_pin") && candObj.optString("security_pin", "").trim().isNotBlank()
+                                if (bestFallback == null ||
+                                    (candHasPin && !bestHasPin) ||
+                                    (candHasPin == bestHasPin && candCreated > bestCreatedAt)
+                                ) {
+                                    bestFallback = candObj
+                                    bestHasPin = candHasPin
                                     bestCreatedAt = candCreated
                                 }
                             }
-                        }
-                        if (bestObj != null) {
-                            val rowId = bestObj.optString("id", "").trim()
-                            val rowEmail = bestObj.optString("email", "").trim().lowercase()
-                            val progress = fetchStudentProgressFor(rowId, rowEmail)
-                            return@withContext RemoteAccountLookup.Found(
-                                account = parseStudentJson(bestObj, progress),
-                                createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
-                            )
+                        } else {
+                            scanFailed = true
+                            lastError = "fetchStudentByIdentifier(fallback HTTP ${resp.code}): ${resp.body?.string().orEmpty().take(180)}"
+                            recordError("fetchStudentByIdentifier(fallback)", resp.code, lastError.orEmpty())
                         }
                     }
+                    if (scanFailed || fetchedCount < pageSize) break
+                } catch (e: Exception) {
+                    scanFailed = true
+                    lastError = e.message ?: e.javaClass.simpleName
+                    recordException("fetchStudentByIdentifier(fallback)", e)
+                    break
                 }
-            } catch (e: Exception) {
-                recordException("fetchStudentByIdentifier(fallback)", e)
+            }
+
+            if (bestFallback != null) {
+                val rowObj = bestFallback!!
+                val rowId = stripInvisibleChars(rowObj.optString("id", "")).trim()
+                val rowEmail = normalizeIdentifier(rowObj.optString("email", ""))
+                val progress = fetchStudentProgressFor(rowId, rowEmail)
+                return@withContext RemoteAccountLookup.Found(
+                    account = parseStudentJson(rowObj, progress),
+                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                )
+            }
+            if (scanFailed && totalRowsSeen == 0) {
+                return@withContext RemoteAccountLookup.Error(lastError ?: "Unable to scan student accounts from the server.")
+            }
+            if (!scanFailed && totalRowsSeen == 0) {
+                lastStudentLookupSawEmptyTable = true
             }
             RemoteAccountLookup.NotFound
         } else {
@@ -611,19 +682,48 @@ class SupabaseService {
      * Performs a direct targeted teacher lookup by email or ID without waiting for full-table sync.
      */
     suspend fun fetchTeacherByIdentifier(identifier: String): RemoteAccountLookup<User> = withContext(Dispatchers.IO) {
-        val rawId = identifier.trim()
-        val cleanId = rawId.lowercase()
+        val rawId = stripInvisibleChars(identifier).trim()
+        val cleanId = normalizeIdentifier(identifier)
         if (cleanId.isBlank()) return@withContext RemoteAccountLookup.NotFound
         if (!isConfigured()) return@withContext RemoteAccountLookup.Error("Cloud database is not configured.")
+        val baseUrl = cleanRestBaseUrl()
+        val anonKey = supabaseAnonKey.trim()
 
         val queries = buildList {
-            add("email=eq.${encodeQueryParam(cleanId)}")
             add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanId))}")
+            add("email=eq.${encodeQueryParam(cleanId)}")
             add("id=eq.${encodeQueryParam(rawId)}")
             if (rawId != cleanId) {
                 add("id=eq.${encodeQueryParam(cleanId)}")
             }
         }.distinct()
+
+        fun pickBestMatch(arr: JSONArray, requireIdentifierMatch: Boolean): Pair<JSONObject, Long>? {
+            var bestObj: JSONObject? = null
+            var bestExactMatch = false
+            var bestHasPin = false
+            var bestCreatedAt = -1L
+            for (i in 0 until arr.length()) {
+                val candidate = arr.optJSONObject(i) ?: continue
+                val rowEmail = normalizeIdentifier(candidate.optString("email", ""))
+                val rowId = normalizeIdentifier(candidate.optString("id", ""))
+                val matches = rowEmail == cleanId || rowId == cleanId
+                if (requireIdentifierMatch && !matches) continue
+                val hasPin = !candidate.isNull("security_pin") && candidate.optString("security_pin", "").trim().isNotBlank()
+                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
+                val isBetter = bestObj == null ||
+                    (matches && !bestExactMatch) ||
+                    (matches == bestExactMatch && hasPin && !bestHasPin) ||
+                    (matches == bestExactMatch && hasPin == bestHasPin && candCreated > bestCreatedAt)
+                if (isBetter) {
+                    bestObj = candidate
+                    bestExactMatch = matches
+                    bestHasPin = hasPin
+                    bestCreatedAt = candCreated
+                }
+            }
+            return bestObj?.let { it to bestCreatedAt.coerceAtLeast(0L) }
+        }
 
         var lastError: String? = null
         var anySuccess = false
@@ -631,9 +731,9 @@ class SupabaseService {
         for (query in queries) {
             try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/teachers?$query&select=*&limit=5")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .url("$baseUrl/rest/v1/teachers?$query&select=*&limit=50")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Authorization", "Bearer $anonKey")
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -641,23 +741,12 @@ class SupabaseService {
                     if (resp.isSuccessful) {
                         anySuccess = true
                         val arr = JSONArray(body.ifBlank { "[]" })
-                        if (arr.length() > 0) {
-                            var bestObj: JSONObject? = null
-                            var bestCreatedAt = -1L
-                            for (i in 0 until arr.length()) {
-                                val candidate = arr.optJSONObject(i) ?: continue
-                                val candCreated = parseIsoTimestampMillis(candidate.optString("created_at", ""))
-                                if (bestObj == null || candCreated > bestCreatedAt) {
-                                    bestObj = candidate
-                                    bestCreatedAt = candCreated
-                                }
-                            }
-                            if (bestObj != null) {
-                                return@withContext RemoteAccountLookup.Found(
-                                    account = parseTeacherJson(bestObj),
-                                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
-                                )
-                            }
+                        val best = pickBestMatch(arr, requireIdentifierMatch = false)
+                        if (best != null) {
+                            return@withContext RemoteAccountLookup.Found(
+                                account = parseTeacherJson(best.first),
+                                createdAtMillis = best.second
+                            )
                         }
                     } else {
                         val errMsg = "fetchTeacherByIdentifier (HTTP ${resp.code}): ${body.take(180)}"
@@ -672,40 +761,64 @@ class SupabaseService {
         }
 
         if (anySuccess) {
-            try {
-                val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/teachers?select=*&limit=1000")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .get()
-                    .build()
-                client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful) {
-                        val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
-                        var bestObj: JSONObject? = null
-                        var bestCreatedAt = -1L
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.optJSONObject(i) ?: continue
-                            val rowEmail = obj.optString("email", "").trim().lowercase()
-                            val rowId = obj.optString("id", "").trim().lowercase()
-                            if (rowEmail == cleanId || rowId == cleanId) {
-                                val candCreated = parseIsoTimestampMillis(obj.optString("created_at", ""))
-                                if (bestObj == null || candCreated > bestCreatedAt) {
-                                    bestObj = obj
+            val pageSize = 1000
+            var totalRowsSeen = 0
+            var scanFailed = false
+            var bestFallback: JSONObject? = null
+            var bestHasPin = false
+            var bestCreatedAt = -1L
+
+            for (page in 0 until 10) {
+                val offset = page * pageSize
+                try {
+                    val req = Request.Builder()
+                        .url("$baseUrl/rest/v1/teachers?select=*&limit=$pageSize&offset=$offset")
+                        .addHeader("apikey", anonKey)
+                        .addHeader("Authorization", "Bearer $anonKey")
+                        .get()
+                        .build()
+                    var fetchedCount = 0
+                    client.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) {
+                            val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                            fetchedCount = arr.length()
+                            totalRowsSeen += fetchedCount
+                            val candidate = pickBestMatch(arr, requireIdentifierMatch = true)
+                            if (candidate != null) {
+                                val (candObj, candCreated) = candidate
+                                val candHasPin = !candObj.isNull("security_pin") && candObj.optString("security_pin", "").trim().isNotBlank()
+                                if (bestFallback == null ||
+                                    (candHasPin && !bestHasPin) ||
+                                    (candHasPin == bestHasPin && candCreated > bestCreatedAt)
+                                ) {
+                                    bestFallback = candObj
+                                    bestHasPin = candHasPin
                                     bestCreatedAt = candCreated
                                 }
                             }
-                        }
-                        if (bestObj != null) {
-                            return@withContext RemoteAccountLookup.Found(
-                                account = parseTeacherJson(bestObj),
-                                createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
-                            )
+                        } else {
+                            scanFailed = true
+                            lastError = "fetchTeacherByIdentifier(fallback HTTP ${resp.code}): ${resp.body?.string().orEmpty().take(180)}"
+                            recordError("fetchTeacherByIdentifier(fallback)", resp.code, lastError.orEmpty())
                         }
                     }
+                    if (scanFailed || fetchedCount < pageSize) break
+                } catch (e: Exception) {
+                    scanFailed = true
+                    lastError = e.message ?: e.javaClass.simpleName
+                    recordException("fetchTeacherByIdentifier(fallback)", e)
+                    break
                 }
-            } catch (e: Exception) {
-                recordException("fetchTeacherByIdentifier(fallback)", e)
+            }
+
+            if (bestFallback != null) {
+                return@withContext RemoteAccountLookup.Found(
+                    account = parseTeacherJson(bestFallback!!),
+                    createdAtMillis = bestCreatedAt.coerceAtLeast(0L)
+                )
+            }
+            if (scanFailed && totalRowsSeen == 0) {
+                return@withContext RemoteAccountLookup.Error(lastError ?: "Unable to scan faculty accounts from the server.")
             }
             RemoteAccountLookup.NotFound
         } else {
@@ -809,11 +922,13 @@ class SupabaseService {
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
 
-        val cleanId = id.trim()
+        val cleanId = stripInvisibleChars(id).trim()
         val cleanName = name.trim()
-        val cleanEmail = email.trim().lowercase()
+        val cleanEmail = normalizeIdentifier(email)
         val cleanBatch = batch.trim()
-        val cleanPin = securityPin.trim()
+        val cleanPin = pinOrTrim(securityPin)
+        val baseUrl = cleanRestBaseUrl()
+        val anonKey = supabaseAnonKey.trim()
 
         val nowIso = currentIsoUtcTimestamp()
         val fullPayload = JSONObject().apply {
@@ -840,9 +955,9 @@ class SupabaseService {
 
         fun postPayload(payload: JSONObject): Pair<Int, String> {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students?on_conflict=id")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .url("$baseUrl/rest/v1/students?on_conflict=id")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $anonKey")
                 .addHeader("Prefer", "resolution=merge-duplicates,return=representation")
                 .post(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
@@ -854,9 +969,9 @@ class SupabaseService {
         fun confirmRowExistsById(): Boolean {
             return try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/students?id=eq.${encodeQueryParam(cleanId)}&select=id&limit=1")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .url("$baseUrl/rest/v1/students?id=eq.${encodeQueryParam(cleanId)}&select=id&limit=1")
+                    .addHeader("apikey", anonKey)
+                    .addHeader("Authorization", "Bearer $anonKey")
                     .get()
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -871,9 +986,9 @@ class SupabaseService {
 
         fun patchByQuery(query: String, payload: JSONObject): Boolean {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students?$query")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .url("$baseUrl/rest/v1/students?$query")
+                .addHeader("apikey", anonKey)
+                .addHeader("Authorization", "Bearer $anonKey")
                 .addHeader("Prefer", "return=representation")
                 .patch(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
@@ -3999,6 +4114,19 @@ class SupabaseService {
     }
 
     companion object {
+        private val INVISIBLE_CHARS_REGEX = Regex("[\\u200B-\\u200D\\uFEFF]")
+
+        fun stripInvisibleChars(raw: String?): String {
+            if (raw.isNullOrEmpty()) return ""
+            return raw.replace('\u00A0', ' ').replace(INVISIBLE_CHARS_REGEX, "")
+        }
+
+        fun normalizeIdentifier(raw: String?): String {
+            return stripInvisibleChars(raw).trim().lowercase()
+        }
+
+        private fun pinOrTrim(raw: String): String = stripInvisibleChars(raw).trim()
+
         /**
          * Parses an ISO-8601 / Postgres timestamptz string into epoch millis safely across minSdk 24+.
          */

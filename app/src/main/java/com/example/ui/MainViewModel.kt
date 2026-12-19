@@ -130,8 +130,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val lastCloudSyncAtMillis: StateFlow<Long> = _lastCloudSyncAtMillis.asStateFlow()
 
     init {
-        appPreferences.getSupabaseUrl()?.let { supabaseService.supabaseUrl = it }
-        appPreferences.getSupabaseAnonKey()?.let { supabaseService.supabaseAnonKey = it }
+        appPreferences.getSupabaseUrl()?.let { savedUrl ->
+            supabaseService.supabaseUrl = supabaseService.normalizeSupabaseUrl(savedUrl).ifBlank {
+                savedUrl.trim().removeSuffix("/")
+            }
+        }
+        appPreferences.getSupabaseAnonKey()?.let { supabaseService.supabaseAnonKey = it.trim() }
         if (supabaseService.isConfigured()) {
             _supabaseStatus.value = com.example.data.remote.SupabaseConnectionState.Connected(
                 supabaseService.supabaseUrl,
@@ -2228,8 +2232,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pinOrPassword: String,
         preferredRole: Role? = null
     ): UnifiedLoginResult = withContext(Dispatchers.IO) {
-        val idClean = identifier.trim().lowercase()
-        val secretClean = pinOrPassword.trim()
+        val idClean = com.example.data.remote.SupabaseService.normalizeIdentifier(identifier)
+        val secretClean = com.example.data.remote.SupabaseService.stripInvisibleChars(pinOrPassword).trim()
 
         if (idClean.isBlank() || secretClean.isBlank()) {
             return@withContext UnifiedLoginResult.Error("Please enter both email/ID and security PIN.")
@@ -2452,16 +2456,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Error("This account was previously removed by your administrator. Please contact your school or create a new account.")
         }
 
+        if (!supabaseService.isConfigured()) {
+            return@withContext UnifiedLoginResult.Error("Cloud database is not connected on this device, so accounts created on another device cannot be verified. Ask your administrator to set SUPABASE_URL and SUPABASE_ANON_KEY in Secrets (or connect Supabase in the Admin panel) and try again.")
+        }
+
         if (remoteLookupError != null) {
             return@withContext UnifiedLoginResult.Error("Could not reach the server to verify your account. Please check your internet connection and try again.")
+        }
+
+        if (supabaseService.lastStudentLookupSawEmptyTable) {
+            return@withContext UnifiedLoginResult.Error("Could not verify your account because the cloud database returned no readable student records. Ask your administrator to run FIX_SUPABASE_DATABASE_PERMISSIONS.sql in Supabase to enable SELECT access.")
         }
 
         return@withContext UnifiedLoginResult.Error("No registered account found with email/ID: $idClean. Please check spelling or create an account.")
     }
 
     fun unifiedLogin(identifier: String, pinOrPassword: String): UnifiedLoginResult {
-        val idClean = identifier.trim().lowercase()
-        val secretClean = pinOrPassword.trim()
+        val idClean = com.example.data.remote.SupabaseService.normalizeIdentifier(identifier)
+        val secretClean = com.example.data.remote.SupabaseService.stripInvisibleChars(pinOrPassword).trim()
 
         if (idClean.isBlank() || secretClean.isBlank()) {
             return UnifiedLoginResult.Error("Please enter both email/ID and security PIN.")
@@ -2611,9 +2623,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Error("Student self-registration is currently restricted by Administrator.")
         }
         val cleanName = name.trim()
-        val cleanEmail = email.trim().lowercase()
+        val cleanEmail = com.example.data.remote.SupabaseService.normalizeIdentifier(email)
         val cleanBatch = batch.trim().ifBlank { AcademicClasses.DEFAULT_CLASS }
-        val cleanPin = pin.trim()
+        val cleanPin = com.example.data.remote.SupabaseService.stripInvisibleChars(pin).trim()
         if (cleanName.isBlank() || cleanEmail.isBlank() || cleanPin.isBlank()) {
             return@withContext UnifiedLoginResult.Error("All fields and security PIN are required.")
         }

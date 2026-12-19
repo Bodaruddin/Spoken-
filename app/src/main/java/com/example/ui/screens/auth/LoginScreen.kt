@@ -133,6 +133,8 @@ fun LoginScreen(
     var isRegistering by remember { mutableStateOf(false) }
 
     val allowStudentReg by viewModel.allowStudentRegistration.collectAsState()
+    val supabaseStatus by viewModel.supabaseStatus.collectAsState()
+    val isSupabaseReady = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected
 
     Box(
         modifier = modifier
@@ -588,7 +590,7 @@ fun LoginScreen(
                                             strokeWidth = 2.dp
                                         )
                                         Text(
-                                            text = "Connecting to Supabase Database...",
+                                            text = if (isSupabaseReady) "Connecting to Supabase Database..." else "Signing in...",
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White

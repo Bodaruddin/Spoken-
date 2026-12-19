@@ -3572,4 +3572,136 @@ class ExampleUnitTest {
             )
         )
     }
+
+    @Test
+    fun testCrossDeviceStudentLookupHandlesNormalizationDuplicatesPaginationAndEmptyTable() = kotlinx.coroutines.runBlocking {
+        // 1. Identifier normalization strips zero-width chars, BOM, NBSP, whitespace, and lowercases
+        assertEquals(
+            "momroojali58@gmail.com",
+            com.example.data.remote.SupabaseService.normalizeIdentifier(" \uFEFF\u00A0MomroojAli58\u200B@Gmail.com\u200D ")
+        )
+
+        // 2. Placeholder Supabase credentials must report not configured
+        val service = com.example.data.remote.SupabaseService()
+        service.supabaseUrl = "https://your-project.supabase.co"
+        service.supabaseAnonKey = "valid-key"
+        assertFalse(service.isConfigured())
+        service.supabaseUrl = "https://realproject.supabase.co"
+        service.supabaseAnonKey = "your-supabase-anon-key"
+        assertFalse(service.isConfigured())
+
+        // 3. Mock PostgREST server testing trailing slash, mixed-case duplicates, pagination (>1000 rows), and empty/RLS response
+        val mode = java.util.concurrent.atomic.AtomicInteger(0) // 0 = duplicates, 1 = paginated fallback, 2 = empty/RLS
+        val capturedPaths = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val server = java.net.ServerSocket(0)
+        val port = server.localPort
+        val keepRunning = java.util.concurrent.atomic.AtomicBoolean(true)
+        val serverThread = Thread {
+            while (keepRunning.get()) {
+                try {
+                    val socket = server.accept()
+                    socket.use { client ->
+                        val rawIn = client.getInputStream()
+                        val byteBuf = java.io.ByteArrayOutputStream()
+                        while (true) {
+                            val b = rawIn.read()
+                            if (b == -1) break
+                            byteBuf.write(b)
+                            if (byteBuf.toString("UTF-8").endsWith("\r\n\r\n")) break
+                        }
+                        val requestLine = byteBuf.toString("UTF-8").split("\r\n").firstOrNull().orEmpty()
+                        val path = requestLine.split(" ").getOrNull(1).orEmpty()
+                        capturedPaths.add(path)
+
+                        val respBody = when {
+                            path.contains("/student_progress") -> "[]"
+                            mode.get() == 0 && path.contains("email=ilike.") -> {
+                                org.json.JSONArray().apply {
+                                    // Blank PIN newer ghost row
+                                    put(org.json.JSONObject().apply {
+                                        put("id", "std_blank")
+                                        put("name", "Ghost")
+                                        put("email", "momroojali58@gmail.com")
+                                        put("security_pin", "")
+                                        put("created_at", "2026-12-19T10:00:00Z")
+                                    })
+                                    // Valid mixed-case row with real PIN
+                                    put(org.json.JSONObject().apply {
+                                        put("id", "std_valid")
+                                        put("name", "Momrooj Ali")
+                                        put("email", "MomroojAli58@gmail.com")
+                                        put("security_pin", "123456")
+                                        put("created_at", "2026-12-18T10:00:00Z")
+                                    })
+                                }.toString()
+                            }
+                            mode.get() == 1 && path.contains("offset=0") -> {
+                                org.json.JSONArray().apply {
+                                    for (i in 0 until 1000) {
+                                        put(org.json.JSONObject().apply {
+                                            put("id", "std_p1_$i")
+                                            put("name", "Student $i")
+                                            put("email", "student$i@school.edu")
+                                            put("security_pin", "1111")
+                                        })
+                                    }
+                                }.toString()
+                            }
+                            mode.get() == 1 && path.contains("offset=1000") -> {
+                                org.json.JSONArray().apply {
+                                    put(org.json.JSONObject().apply {
+                                        put("id", "std_page2")
+                                        put("name", "Momrooj Page2")
+                                        put("email", " \u00A0MomroojAli58@gmail.com ")
+                                        put("security_pin", "654321")
+                                        put("created_at", "2026-12-19T05:00:00Z")
+                                    })
+                                }.toString()
+                            }
+                            else -> "[]"
+                        }
+                        val bytes = respBody.toByteArray(Charsets.UTF_8)
+                        val headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        client.getOutputStream().write(headers.toByteArray(Charsets.UTF_8))
+                        client.getOutputStream().write(bytes)
+                        client.getOutputStream().flush()
+                    }
+                } catch (_: Exception) {
+                    if (!keepRunning.get()) break
+                }
+            }
+        }
+        serverThread.isDaemon = true
+        serverThread.start()
+
+        try {
+            service.supabaseUrl = "http://127.0.0.1:$port/"
+            service.supabaseAnonKey = "test-anon-key"
+            assertTrue(service.isConfigured())
+
+            // Duplicate selection prefers valid non-blank PIN row and avoids double slash
+            mode.set(0)
+            val dupResult = service.fetchStudentByIdentifier("\u200BMomroojAli58@gmail.com ")
+            assertTrue(dupResult is com.example.data.remote.RemoteAccountLookup.Found)
+            assertEquals("std_valid", (dupResult as com.example.data.remote.RemoteAccountLookup.Found).account.id)
+            assertFalse(service.lastStudentLookupSawEmptyTable)
+            assertTrue(capturedPaths.none { it.startsWith("//rest/") })
+
+            // Paginated fallback scan finds account beyond row 1000 even with NBSP/spaces
+            mode.set(1)
+            val pageResult = service.fetchStudentByIdentifier("momroojali58@gmail.com")
+            assertTrue(pageResult is com.example.data.remote.RemoteAccountLookup.Found)
+            assertEquals("std_page2", (pageResult as com.example.data.remote.RemoteAccountLookup.Found).account.id)
+            assertFalse(service.lastStudentLookupSawEmptyTable)
+
+            // Empty/RLS-blocked table sets diagnostic flag without throwing
+            mode.set(2)
+            val emptyResult = service.fetchStudentByIdentifier("momroojali58@gmail.com")
+            assertTrue(emptyResult is com.example.data.remote.RemoteAccountLookup.NotFound)
+            assertTrue(service.lastStudentLookupSawEmptyTable)
+        } finally {
+            keepRunning.set(false)
+            try { server.close() } catch (_: Exception) {}
+        }
+    }
 }
