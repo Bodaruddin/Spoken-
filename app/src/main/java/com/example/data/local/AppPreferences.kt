@@ -2486,6 +2486,20 @@ class AppPreferences(context: Context) {
         }
     }
 
+    fun getAllStudentAvatarIds(): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        prefs.all.forEach { (key, value) ->
+            if (key.startsWith(KEY_STUDENT_AVATAR_PREFIX)) {
+                val studentId = key.removePrefix(KEY_STUDENT_AVATAR_PREFIX).trim()
+                val avatarId = (value as? String)?.trim().orEmpty()
+                if (studentId.isNotBlank() && avatarId.isNotBlank()) {
+                    result[studentId] = avatarId
+                }
+            }
+        }
+        return result
+    }
+
     fun isCloudHumanVoiceEnabled(): Boolean {
         return prefs.getBoolean(KEY_CLOUD_HUMAN_VOICE, true)
     }

@@ -3294,6 +3294,105 @@ class SupabaseService {
         null
     }
 
+    suspend fun syncStudentAvatar(studentId: String, avatarId: String): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val cleanStudentId = studentId.trim()
+        val cleanAvatarId = avatarId.trim()
+        if (cleanStudentId.isBlank() || cleanAvatarId.isBlank()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val encodedStudentId = encodeQueryParam(cleanStudentId)
+        val payloadJson = JSONObject().apply { put("avatarId", cleanAvatarId) }.toString()
+        try {
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", "Student Avatar")
+                put("feedback", payloadJson)
+            }
+            val patchReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.AVATAR_SYNC&target_phrase=eq.$encodedStudentId")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    if (body.trim().startsWith("[") && body.trim() != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("AVATAR_SYNC", cleanStudentId)
+            val evalObj = JSONObject().apply {
+                put("student_id", "AVATAR_SYNC")
+                put("target_phrase", cleanStudentId)
+                put("spoken_text", "Student Avatar")
+                put("feedback", payloadJson)
+                put("pronunciation_score", 0)
+                put("fluency_score", 0)
+                put("grammar_score", 0)
+                put("vocabulary_score", 0)
+                put("overall_score", 0)
+            }
+            val postReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                return@withContext resp.isSuccessful
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun fetchStudentAvatars(): Map<String, String> = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext emptyMap()
+        val baseUrl = cleanRestBaseUrl()
+        val result = mutableMapOf<String, String>()
+        val newestTimestamp = mutableMapOf<String, String>()
+        try {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.AVATAR_SYNC&select=target_phrase,feedback,created_at&limit=1000")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    val arr = JSONArray(body)
+                    for (i in 0 until arr.length()) {
+                        val row = arr.optJSONObject(i) ?: continue
+                        val studentId = row.optString("target_phrase", "").trim()
+                        if (studentId.isBlank()) continue
+                        val fb = row.optString("feedback", "").trim()
+                        if (fb.isBlank()) continue
+                        val avatarId = try {
+                            JSONObject(fb).optString("avatarId", "").trim()
+                        } catch (_: Exception) {
+                            ""
+                        }
+                        if (avatarId.isBlank()) continue
+                        val createdAt = row.optString("created_at", "")
+                        val prevTs = newestTimestamp[studentId]
+                        if (prevTs == null || createdAt >= prevTs) {
+                            newestTimestamp[studentId] = createdAt
+                            result[studentId] = avatarId
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        result
+    }
+
     /**
      * Syncs strictly non-secret AI runtime preferences (provider/model selection).
      * Never stores or transmits API keys through Supabase.

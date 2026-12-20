@@ -109,6 +109,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedStudentAvatarId = MutableStateFlow<String?>(null)
     val selectedStudentAvatarId: StateFlow<String?> = _selectedStudentAvatarId.asStateFlow()
 
+    private val _studentAvatarsById = MutableStateFlow<Map<String, String>>(appPreferences.getAllStudentAvatarIds())
+    val studentAvatarsById: StateFlow<Map<String, String>> = _studentAvatarsById.asStateFlow()
+
+    private val pendingAvatarSyncIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     private val _pendingVocabularySyncCount = MutableStateFlow(0)
     val pendingVocabularySyncCount: StateFlow<Int> = _pendingVocabularySyncCount.asStateFlow()
 
@@ -494,6 +499,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     withContext(Dispatchers.Main) {
                         _novaMilestoneTarget.value = remoteMilestone
                         appPreferences.setNovaMilestoneTarget(remoteMilestone)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val remoteAvatars = supabaseService.fetchStudentAvatars()
+                val curStudentId = repository.currentUser.value.id.trim()
+                val curLocalAvatar = if (curStudentId.isNotBlank()) {
+                    appPreferences.getStudentAvatarId(curStudentId)
+                } else {
+                    null
+                }
+                if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank()) {
+                    val needsUpload = pendingAvatarSyncIds.contains(curStudentId) || !remoteAvatars.containsKey(curStudentId)
+                    if (needsUpload && supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
+                        pendingAvatarSyncIds.remove(curStudentId)
+                    }
+                }
+                if (remoteAvatars.isNotEmpty()) {
+                    remoteAvatars.forEach { (studentId, avatarId) ->
+                        if (studentId.isNotBlank() && avatarId.isNotBlank() && !pendingAvatarSyncIds.contains(studentId)) {
+                            appPreferences.setStudentAvatarId(studentId, avatarId)
+                        }
+                    }
+                    val mergedAvatars = appPreferences.getAllStudentAvatarIds()
+                    withContext(Dispatchers.Main) {
+                        _studentAvatarsById.value = mergedAvatars
+                        if (curStudentId.isNotBlank() && !pendingAvatarSyncIds.contains(curStudentId)) {
+                            mergedAvatars[curStudentId]?.let { remoteOwnAvatar ->
+                                _selectedStudentAvatarId.value = remoteOwnAvatar
+                            }
+                        }
                     }
                 }
             } catch (_: Exception) { }
@@ -3361,9 +3397,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateOwnStudentAvatar(avatarId: String) {
         val cleanId = avatarId.trim()
         if (cleanId.isBlank()) return
-        val studentId = repository.currentUser.value.id
+        val studentId = repository.currentUser.value.id.trim()
         if (studentId.isNotBlank()) {
             appPreferences.setStudentAvatarId(studentId, cleanId)
+            _studentAvatarsById.value = _studentAvatarsById.value + (studentId to cleanId)
+            pendingAvatarSyncIds.add(studentId)
+            viewModelScope.launch {
+                if (supabaseService.isConfigured() && supabaseService.syncStudentAvatar(studentId, cleanId)) {
+                    pendingAvatarSyncIds.remove(studentId)
+                }
+            }
         }
         _selectedStudentAvatarId.value = cleanId
     }

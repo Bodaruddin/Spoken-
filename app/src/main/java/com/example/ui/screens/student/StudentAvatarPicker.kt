@@ -68,6 +68,13 @@ fun resolveStudentAvatarDrawable(avatarId: String?): Int {
         ?: R.drawable.img_profile_student_avatar_1797657722148
 }
 
+@DrawableRes
+fun findStudentAvatarDrawable(avatarId: String?): Int? {
+    val cleanId = avatarId?.trim()
+    if (cleanId.isNullOrEmpty()) return null
+    return StudentAvatarCatalog.firstOrNull { it.id == cleanId }?.drawableRes
+}
+
 private enum class AvatarFilter(val label: String) {
     ALL("All"),
     GIRLS("Girls"),

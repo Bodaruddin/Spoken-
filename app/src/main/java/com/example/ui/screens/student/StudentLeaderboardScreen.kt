@@ -1,7 +1,9 @@
 package com.example.ui.screens.student
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +43,19 @@ fun StudentLeaderboardScreen(
     val currentUser by viewModel.currentUser.collectAsState()
     val leaderboard by viewModel.leaderboard.collectAsState()
     val academicClasses by viewModel.academicClasses.collectAsState()
+    val selectedStudentAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
+    val studentAvatarsById by viewModel.studentAvatarsById.collectAsState()
     var selectedCohort by remember { mutableStateOf("All Classes") }
     var searchQuery by remember { mutableStateOf("") }
+
+    fun resolveLeaderboardAvatar(entry: LeaderboardUser): Int? {
+        val chosenId = if (entry.isCurrentUser) {
+            selectedStudentAvatarId ?: studentAvatarsById[entry.studentId]
+        } else {
+            studentAvatarsById[entry.studentId]
+        }
+        return findStudentAvatarDrawable(chosenId)
+    }
 
     val cohortTabs = remember(academicClasses) {
         listOf("All Classes") + academicClasses
@@ -237,6 +252,7 @@ fun StudentLeaderboardScreen(
                                     rank = 2,
                                     name = top2.name,
                                     emoji = top2.avatarEmoji,
+                                    avatarRes = resolveLeaderboardAvatar(top2),
                                     xp = "${top2.xp} XP",
                                     streak = "${top2.streak}d",
                                     medal = "🥈",
@@ -257,6 +273,7 @@ fun StudentLeaderboardScreen(
                                     rank = 1,
                                     name = top1.name,
                                     emoji = top1.avatarEmoji,
+                                    avatarRes = resolveLeaderboardAvatar(top1),
                                     xp = "${top1.xp} XP",
                                     streak = "${top1.streak}d",
                                     medal = "👑",
@@ -276,6 +293,7 @@ fun StudentLeaderboardScreen(
                                     rank = 3,
                                     name = top3.name,
                                     emoji = top3.avatarEmoji,
+                                    avatarRes = resolveLeaderboardAvatar(top3),
                                     xp = "${top3.xp} XP",
                                     streak = "${top3.streak}d",
                                     medal = "🥉",
@@ -500,14 +518,33 @@ fun StudentLeaderboardScreen(
                         }
 
                         // Avatar
+                        val studentAvatarRes = resolveLeaderboardAvatar(student)
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E293B)),
+                                .background(Color(0xFF1E293B))
+                                .then(
+                                    if (isUser && studentAvatarRes != null) {
+                                        Modifier.border(1.5.dp, RoyalBlue, CircleShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(student.avatarEmoji, fontSize = 22.sp)
+                            if (studentAvatarRes != null) {
+                                Image(
+                                    painter = painterResource(id = studentAvatarRes),
+                                    contentDescription = "${student.name.replace(" (You)", "").replace("(You)", "").trim()} avatar",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
+                                )
+                            } else {
+                                Text(student.avatarEmoji, fontSize = 22.sp)
+                            }
                         }
 
                         // Info
@@ -599,9 +636,11 @@ fun LeaderboardPodiumPillar(
     containerColor: Color,
     borderColor: Color,
     modifier: Modifier = Modifier,
+    @DrawableRes avatarRes: Int? = null,
     isFirst: Boolean = false,
     isCurrentUser: Boolean = false
 ) {
+    val cleanName = name.replace(" (You)", "").replace("(You)", "").trim()
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
@@ -628,11 +667,21 @@ fun LeaderboardPodiumPillar(
                     .border(2.dp, borderColor, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(emoji, fontSize = if (isFirst) 28.sp else 22.sp)
+                if (avatarRes != null) {
+                    Image(
+                        painter = painterResource(id = avatarRes),
+                        contentDescription = "$cleanName avatar",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Text(emoji, fontSize = if (isFirst) 28.sp else 22.sp)
+                }
             }
 
             // Name
-            val cleanName = name.replace(" (You)", "").replace("(You)", "").trim()
             Text(
                 text = if (isCurrentUser) "$cleanName (You)" else cleanName,
                 fontSize = if (isFirst) 12.sp else 11.sp,
