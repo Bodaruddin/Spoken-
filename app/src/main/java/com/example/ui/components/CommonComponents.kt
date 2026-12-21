@@ -55,16 +55,18 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .width(4.dp)
-                .height(18.dp)
+                .width(3.dp)
+                .height(16.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFFA855F7), Color(0xFF4F46E5))))
+                .background(Brush.verticalGradient(listOf(AccentCobalt, AccentMint)))
         )
         Text(
             text = title,
-            fontWeight = FontWeight.Bold,
+            fontFamily = DisplayFontFamily,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 17.sp,
-            color = Color.White
+            letterSpacing = (-0.2).sp,
+            color = TextPrimaryColor
         )
     }
 }
@@ -86,12 +88,12 @@ fun AppTopBar(
 ) {
     val isPillTopBar = role == Role.ADMIN || role == Role.TEACHER
     Surface(
-        color = if (isPillTopBar) Color(0xFF0B1033).copy(alpha = 0.95f) else Color(0xFF0C1434).copy(alpha = 0.95f),
-        shape = if (isPillTopBar) RoundedCornerShape(26.dp) else RoundedCornerShape(0.dp),
+        color = Color(0xFF10131C).copy(alpha = 0.92f),
+        shape = if (isPillTopBar) RoundedCornerShape(22.dp) else RoundedCornerShape(0.dp),
         tonalElevation = 0.dp,
         border = BorderStroke(
-            1.2.dp,
-            if (isPillTopBar) Color(0xFF6366F1).copy(alpha = 0.65f) else Color(0xFF283B70).copy(alpha = 0.5f)
+            1.dp,
+            Color.White.copy(alpha = 0.09f)
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -113,31 +115,41 @@ fun AppTopBar(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
                         .background(
-                            Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF6366F1)))
-                        ),
+                            Brush.linearGradient(listOf(AccentCobalt, AccentIndigo))
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("SP", color = Color.White, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                    Text(
+                        "S",
+                        fontFamily = DisplayFontFamily,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp
+                    )
                 }
                 Column {
                     Text(
                         text = "Speakly",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = Color.White
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 17.sp,
+                        letterSpacing = (-0.3).sp,
+                        color = TextPrimaryColor
                     )
                     Text(
                         text = when (role) {
-                            Role.STUDENT -> "Student Portal"
-                            Role.TEACHER -> "Teacher Portal"
+                            Role.STUDENT -> "Student Studio"
+                            Role.TEACHER -> "Faculty Console"
                             Role.ADMIN -> "Admin Control"
                         },
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
-                        fontWeight = FontWeight.SemiBold
+                        fontFamily = BodyFontFamily,
+                        fontSize = 10.5.sp,
+                        color = TextSecondaryColor,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -1057,15 +1069,8 @@ fun CelebrationDialog(
                 shape = RoundedCornerShape(30.dp),
                 color = Color.Transparent,
                 border = BorderStroke(
-                    width = 1.8.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color(0xFFC084FC).copy(alpha = 0.85f),
-                            Color(0xFF7C3AED).copy(alpha = 0.70f),
-                            Color(0xFF38BDF8).copy(alpha = 0.65f),
-                            Color(0xFFE879F9).copy(alpha = 0.85f)
-                        )
-                    )
+                    width = 1.dp,
+                    brush = LiquidGlassBorderBrush
                 ),
                 shadowElevation = 24.dp,
                 modifier = Modifier

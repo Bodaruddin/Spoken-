@@ -1,27 +1,32 @@
 package com.example.ui.screens.student
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -30,9 +35,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.LeaderboardUser
 import com.example.ui.MainViewModel
+import com.example.ui.StudentTab
 import com.example.ui.theme.*
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun StudentLeaderboardScreen(
@@ -85,362 +94,321 @@ fun StudentLeaderboardScreen(
     val top3 = filteredLeaderboard.getOrNull(2)
 
     val myIndex = filteredLeaderboard.indexOfFirst { it.isCurrentUser }
-    val myEntry = if (myIndex >= 0) filteredLeaderboard[myIndex] else null
     val myRank = if (myIndex >= 0) myIndex + 1 else null
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 14.dp)
             .testTag("student_leaderboard_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Leaderboard Championship Banner
+        // 0. Shared Brand Header
         item {
-            Card(
+            StudentBrandHeader(
+                xpPoints = profile.xpPoints,
+                notificationCount = 0,
+                lightTextOnDarkHeader = false,
+                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
+                onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+            )
+        }
+
+        // 1. Pastel Trophy Hero Banner Card
+        item {
+            PastelGlassCard(
                 shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                backgroundBrush = Brush.horizontalGradient(
+                    listOf(Color(0xFFFFFFFF).copy(alpha = 0.96f), Color(0xFFF3E7FF).copy(alpha = 0.96f))
+                ),
+                borderColor = PastelTokens.CardBorderStrong,
+                elevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF0F172A), // Deep Navy
-                                Color(0xFF1E1B4B), // Royal Violet
-                                Color(0xFF312E81)  // Luxury Indigo
-                            )
-                        )
-                    )
                     .testTag("leaderboard_hero_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Image(
+                        painter = painterResource(id = R.drawable.trophy_laurel_3d_1797765877626),
+                        contentDescription = "Championship Trophy",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(64.dp)
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF2E1065).copy(alpha = 0.85f),
-                            border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.6f)),
-                            modifier = Modifier.weight(1f, fill = false)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("🏆", fontSize = 14.sp)
-                                Text(
-                                    "ACADEMY FLUENCY LEADERBOARD",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFFEF08A),
-                                    letterSpacing = 0.5.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E293B),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.3f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text("⚡", fontSize = 12.sp)
-                                Text(
-                                    "${filteredLeaderboard.size} Scholars",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF38BDF8),
-                                    softWrap = false,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "Fluency & Practice Leaderboard",
+                            text = "Leaderboard",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 22.sp,
-                            color = Color.White
+                            fontSize = 21.sp,
+                            color = PastelTokens.DeepIndigoText,
+                            maxLines = 1
                         )
                         Text(
-                            text = "Real-time rankings by XP and daily practice streaks across academic classes.",
-                            fontSize = 13.sp,
-                            color = Color(0xFF94A3B8)
+                            text = "Compete • Improve • Be the Best!",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PastelTokens.MidVioletText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Dynamic Class Switcher Tabs
-                    androidx.compose.foundation.lazy.LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    // Glossy Purple "Your Rank #X" Pill
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.4.dp, Color.White.copy(alpha = 0.78f)),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(PastelTokens.PrimaryPurpleVerticalGrad)
                     ) {
-                        items(cohortTabs) { cohort ->
-                            val isSelected = selectedCohort == cohort
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) RoyalBlue else Color(0xFF1E293B),
-                                border = if (isSelected) null else BorderStroke(1.dp, Color(0xFF334155)),
-                                modifier = Modifier
-                                    .clickable { selectedCohort = cohort }
-                                    .testTag("cohort_tab_${cohort.lowercase().replace(" ", "_")}")
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                ) {
-                                    Text(
-                                        text = cohort,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else Color(0xFF94A3B8)
-                                    )
-                                }
+                                Text("👑", fontSize = 10.sp)
+                                Text(
+                                    text = "Your Rank",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White.copy(alpha = 0.92f)
+                                )
                             }
+                            Text(
+                                text = if (myRank != null) "#$myRank" else "--",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
                         }
                     }
                 }
             }
         }
 
-        // 2. Top 3 Champions Podium
+        // 2. 3D Stepped Glossy Purple Champions Podium with Sunburst Rays & Selected Avatars
         if (filteredLeaderboard.isNotEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    // Soft pastel sunburst rays behind top 3
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(210.dp)
+                            .align(Alignment.BottomCenter)
                     ) {
-                        Text(
-                            text = "👑 Champions Podium ($selectedCohort)",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            // 2nd Place: Silver
-                            if (top2 != null) {
-                                LeaderboardPodiumPillar(
-                                    rank = 2,
-                                    name = top2.name,
-                                    emoji = top2.avatarEmoji,
-                                    avatarRes = resolveLeaderboardAvatar(top2),
-                                    xp = "${top2.xp} XP",
-                                    streak = "${top2.streak}d",
-                                    medal = "🥈",
-                                    league = top2.league,
-                                    badgeColor = Color(0xFFE2E8F0),
-                                    containerColor = Color(0xFF0F172A),
-                                    borderColor = Color(0xFF94A3B8),
-                                    isCurrentUser = top2.isCurrentUser,
-                                    modifier = Modifier.weight(1f)
+                        val center = Offset(size.width / 2f, size.height * 0.45f)
+                        val radius = size.width * 0.75f
+                        val rayCount = 14
+                        for (i in 0 until rayCount) {
+                            val angle1 = (i * (360f / rayCount)) * (Math.PI / 180.0)
+                            val angle2 = angle1 + (12.0 * Math.PI / 180.0)
+                            val path = Path().apply {
+                                moveTo(center.x, center.y)
+                                lineTo(
+                                    (center.x + radius * cos(angle1)).toFloat(),
+                                    (center.y + radius * sin(angle1)).toFloat()
                                 )
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
-
-                            // 1st Place: Gold (Elevated)
-                            if (top1 != null) {
-                                LeaderboardPodiumPillar(
-                                    rank = 1,
-                                    name = top1.name,
-                                    emoji = top1.avatarEmoji,
-                                    avatarRes = resolveLeaderboardAvatar(top1),
-                                    xp = "${top1.xp} XP",
-                                    streak = "${top1.streak}d",
-                                    medal = "👑",
-                                    league = top1.league,
-                                    badgeColor = Color(0xFFFDE047),
-                                    containerColor = Color(0xFF1E1B4B),
-                                    borderColor = Color(0xFFFACC15),
-                                    isFirst = true,
-                                    isCurrentUser = top1.isCurrentUser,
-                                    modifier = Modifier.weight(1.15f)
+                                lineTo(
+                                    (center.x + radius * cos(angle2)).toFloat(),
+                                    (center.y + radius * sin(angle2)).toFloat()
                                 )
+                                close()
                             }
-
-                            // 3rd Place: Bronze
-                            if (top3 != null) {
-                                LeaderboardPodiumPillar(
-                                    rank = 3,
-                                    name = top3.name,
-                                    emoji = top3.avatarEmoji,
-                                    avatarRes = resolveLeaderboardAvatar(top3),
-                                    xp = "${top3.xp} XP",
-                                    streak = "${top3.streak}d",
-                                    medal = "🥉",
-                                    league = top3.league,
-                                    badgeColor = Color(0xFFFED7AA),
-                                    containerColor = Color(0xFF0F172A),
-                                    borderColor = Color(0xFFFB923C),
-                                    isCurrentUser = top3.isCurrentUser,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. User's Personal Standing Alert Card (Dynamic to logged-in student)
-        item {
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF0F172A),
-                border = BorderStroke(1.2.dp, Color(0xFF3B82F6).copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF1E3A8A)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("⭐", fontSize = 20.sp)
-                            }
-                            Column {
-                                if (myRank != null && myEntry != null) {
-                                    Text(
-                                        text = "Your Standing: Rank #$myRank in $selectedCohort",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                    if (myRank == 1) {
-                                        Text(
-                                            text = "🏆 You are leading this cohort! Keep practicing to stay #1.",
-                                            fontSize = 11.sp,
-                                            color = EmeraldSuccess
-                                        )
-                                    } else {
-                                        val studentAbove = filteredLeaderboard[myIndex - 1]
-                                        val diff = maxOf(10, (studentAbove.xp - myEntry.xp) + 10)
-                                        Text(
-                                            text = "Only $diff XP needed to overtake #${studentAbove.rank} ${studentAbove.name.replace(" (You)", "")}",
-                                            fontSize = 11.sp,
-                                            color = Color(0xFF93C5FD)
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        text = "Your Cohort: ${currentUser.studentClass}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "Select '${currentUser.studentClass}' or 'All Classes' to view your standing",
-                                        fontSize = 11.sp,
-                                        color = Color(0xFF93C5FD)
-                                    )
-                                }
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = RoyalBlue
-                        ) {
-                            Text(
-                                text = if (myRank != null) "Rank #$myRank" else profile.league,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            drawPath(
+                                path = path,
+                                color = Color(0xFFFFFFFF).copy(alpha = 0.36f)
                             )
                         }
                     }
 
-                    // Progress Track toward Rank Progress
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Current Score: ${profile.xpPoints} XP • 🔥 ${profile.streakDays}d Streak", fontSize = 11.sp, color = Color(0xFF94A3B8))
-                            Text(profile.league, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        // 2nd Place (Left, Silver)
+                        if (top2 != null) {
+                            LeaderboardPodiumPillar(
+                                rank = 2,
+                                name = top2.name,
+                                emoji = top2.avatarEmoji,
+                                avatarRes = resolveLeaderboardAvatar(top2),
+                                xp = "${top2.xp} XP",
+                                streak = "${top2.streak}d",
+                                medal = "2nd",
+                                league = top2.league,
+                                badgeColor = Color(0xFF94A3B8),
+                                containerColor = Color(0xFFA064FF),
+                                borderColor = Color(0xFFCBD5E1),
+                                isCurrentUser = top2.isCurrentUser,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
                         }
-                        val xpProgress = (profile.xpPoints % 1000) / 1000f
-                        LinearProgressIndicator(
-                            progress = { xpProgress.coerceIn(0.1f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = RoyalBlue,
-                            trackColor = Color(0xFF1E293B)
-                        )
+
+                        // 1st Place (Center, Elevated Gold + Crown)
+                        if (top1 != null) {
+                            LeaderboardPodiumPillar(
+                                rank = 1,
+                                name = top1.name,
+                                emoji = top1.avatarEmoji,
+                                avatarRes = resolveLeaderboardAvatar(top1),
+                                xp = "${top1.xp} XP",
+                                streak = "${top1.streak}d",
+                                medal = "1st",
+                                league = top1.league,
+                                badgeColor = PastelTokens.SunnyGold,
+                                containerColor = PastelTokens.VibrantViolet,
+                                borderColor = PastelTokens.SunnyGold,
+                                isFirst = true,
+                                isCurrentUser = top1.isCurrentUser,
+                                modifier = Modifier.weight(1.18f)
+                            )
+                        }
+
+                        // 3rd Place (Right, Bronze)
+                        if (top3 != null) {
+                            LeaderboardPodiumPillar(
+                                rank = 3,
+                                name = top3.name,
+                                emoji = top3.avatarEmoji,
+                                avatarRes = resolveLeaderboardAvatar(top3),
+                                xp = "${top3.xp} XP",
+                                streak = "${top3.streak}d",
+                                medal = "3rd",
+                                league = top3.league,
+                                badgeColor = Color(0xFFEA8B4F),
+                                containerColor = Color(0xFFA064FF),
+                                borderColor = Color(0xFFEA8B4F),
+                                isCurrentUser = top3.isCurrentUser,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
 
-        // 4. Search Filter for Classmates
+        // 3. Filter Pills Row (Top Players / Dynamic Classes)
+        item {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(cohortTabs) { cohort ->
+                    val isSelected = selectedCohort == cohort
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isSelected) Color.Transparent else Color.White.copy(alpha = 0.94f),
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (isSelected) Color.White.copy(alpha = 0.78f) else PastelTokens.CardBorder
+                        ),
+                        shadowElevation = if (isSelected) 6.dp else 2.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .then(
+                                if (isSelected) Modifier.background(PastelTokens.PrimaryPurpleGrad)
+                                else Modifier
+                            )
+                            .clickable { selectedCohort = cohort }
+                            .testTag("cohort_tab_${cohort.lowercase().replace(" ", "_")}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (cohort == "All Classes") Icons.Rounded.EmojiEvents else Icons.Rounded.Groups,
+                                contentDescription = null,
+                                tint = if (isSelected) Color.White else PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (cohort == "All Classes") "Top Players" else cohort,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Compact Search Bar
         item {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search classmates by name or class...", fontSize = 13.sp) },
+                placeholder = {
+                    Text(
+                        "Search classmates by name or class...",
+                        fontSize = 12.5.sp,
+                        color = PastelTokens.MutedLavenderText
+                    )
+                },
                 leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = PastelTokens.RoyalPurple,
+                        modifier = Modifier.size(19.dp)
+                    )
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Clear",
+                                tint = PastelTokens.MidVioletText,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = RoyalBlue,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.94f),
+                    focusedBorderColor = PastelTokens.VibrantViolet,
+                    unfocusedBorderColor = PastelTokens.CardBorder,
+                    focusedTextColor = PastelTokens.DeepIndigoText,
+                    unfocusedTextColor = PastelTokens.DeepIndigoText,
+                    cursorColor = PastelTokens.RoyalPurple
                 ),
                 singleLine = true,
                 modifier = Modifier
@@ -449,28 +417,22 @@ fun StudentLeaderboardScreen(
             )
         }
 
-        // 5. Full Ranks List
-        item {
-            Text(
-                text = "All Academy Ranks (${filteredLeaderboard.size} scholars)",
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                softWrap = false,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
+        // 5. Rank List Rows (showing every student's selected portrait avatar!)
         items(filteredLeaderboard) { student ->
             val isUser = student.isCurrentUser
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (isUser) Color(0xFF1E3A8A).copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (isUser) 1.5.dp else 1.dp,
-                    if (isUser) RoyalBlue else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                ),
+            val cleanName = student.name.replace(" (You)", "").replace("(You)", "").trim()
+            val studentAvatarRes = resolveLeaderboardAvatar(student)
+
+            PastelGlassCard(
+                shape = RoundedCornerShape(50),
+                backgroundBrush = if (isUser) {
+                    Brush.horizontalGradient(listOf(Color(0xFFFCDDF5), Color(0xFFF3D0FE)))
+                } else {
+                    Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF6EEFF).copy(alpha = 0.95f)))
+                },
+                borderColor = if (isUser) PastelTokens.CandyPink else PastelTokens.CardBorder,
+                borderWidth = if (isUser) 1.6.dp else 1.2.dp,
+                elevation = if (isUser) 6.dp else 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("student_rank_${student.rank}")
@@ -478,7 +440,7 @@ fun StudentLeaderboardScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -487,56 +449,45 @@ fun StudentLeaderboardScreen(
                             .weight(1f)
                             .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Rank Icon
+                        // Circular Lavender Rank Badge
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    when (student.rank) {
-                                        1 -> Color(0xFFFEF08A)
-                                        2 -> Color(0xFFE2E8F0)
-                                        3 -> Color(0xFFFFEDD5)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    }
+                                    if (isUser) PastelTokens.PrimaryPurpleVerticalGrad
+                                    else Brush.verticalGradient(listOf(PastelTokens.TintLavenderBg, Color(0xFFDFD1FF)))
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = when (student.rank) {
-                                    1 -> "🥇"
-                                    2 -> "🥈"
-                                    3 -> "🥉"
-                                    else -> "#${student.rank}"
-                                },
-                                fontSize = if (student.rank <= 3) 16.sp else 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (student.rank <= 3) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "${student.rank}",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isUser) Color.White else PastelTokens.DeepIndigoText
                             )
                         }
 
-                        // Avatar
-                        val studentAvatarRes = resolveLeaderboardAvatar(student)
+                        // Student Selected Portrait Avatar (with emoji fallback)
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF1E293B))
-                                .then(
-                                    if (isUser && studentAvatarRes != null) {
-                                        Modifier.border(1.5.dp, RoyalBlue, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
+                                .background(PastelTokens.TintLavenderBg)
+                                .border(
+                                    width = if (isUser) 2.dp else 1.5.dp,
+                                    color = if (isUser) PastelTokens.CandyPinkDeep else Color.White,
+                                    shape = CircleShape
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             if (studentAvatarRes != null) {
                                 Image(
                                     painter = painterResource(id = studentAvatarRes),
-                                    contentDescription = "${student.name.replace(" (You)", "").replace("(You)", "").trim()} avatar",
+                                    contentDescription = "$cleanName avatar",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -547,45 +498,23 @@ fun StudentLeaderboardScreen(
                             }
                         }
 
-                        // Info
+                        // Name & Subtitle
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                val cleanName = student.name.replace(" (You)", "").replace("(You)", "").trim()
-                                Text(
-                                    text = cleanName,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = if (isUser) RoyalBlue else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
-                                if (isUser) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = RoyalBlue.copy(alpha = 0.2f)
-                                    ) {
-                                        Text(
-                                            "YOU",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = RoyalBlue,
-                                            softWrap = false,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
                             Text(
-                                text = "🔥 ${student.streak}d streak • ${student.studentClass} • CEFR: ${student.cefrLevel}",
-                                fontSize = 11.sp,
-                                color = MutedGray,
+                                text = if (isUser) "You ($cleanName)" else cleanName,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                color = PastelTokens.DeepIndigoText,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${student.studentClass} • 🔥 ${student.streak}d",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 10.5.sp,
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
@@ -593,28 +522,58 @@ fun StudentLeaderboardScreen(
                         }
                     }
 
-                    // XP Score Badge
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    // Golden Star + XP
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(end = 6.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = AmberGold.copy(alpha = 0.15f)
-                        ) {
-                            Text(
-                                text = "${student.xp} XP",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AmberGold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = PastelTokens.SunnyGold,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Text(
-                            text = student.league,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MutedGray
+                            text = "${student.xp} XP",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PastelTokens.DeepIndigoText,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+
+        if (filteredLeaderboard.isEmpty()) {
+            item {
+                PastelGlassCard(
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("🏆", fontSize = 32.sp)
+                        Text(
+                            text = "No matching students",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                        Text(
+                            text = "Try switching cohort to ${currentUser.studentClass} or All Classes.",
+                            fontSize = 12.sp,
+                            color = PastelTokens.MidVioletText,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -641,30 +600,47 @@ fun LeaderboardPodiumPillar(
     isCurrentUser: Boolean = false
 ) {
     val cleanName = name.replace(" (You)", "").replace("(You)", "").trim()
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        border = BorderStroke(if (isFirst || isCurrentUser) 2.dp else 1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isFirst) 6.dp else 2.dp),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = if (isFirst) 14.dp else 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            // Medal Banner
-            Text(medal, fontSize = if (isFirst) 24.sp else 18.sp)
+    val avatarSize = if (isFirst) 80.dp else 64.dp
+    val blockHeight = if (isFirst) 84.dp else 64.dp
+    val ribbonBg = when (rank) {
+        1 -> Brush.horizontalGradient(listOf(Color(0xFFFFD94A), Color(0xFFFFA51F)))
+        2 -> Brush.horizontalGradient(listOf(Color(0xFFCBD5E1), Color(0xFF94A3B8)))
+        else -> Brush.horizontalGradient(listOf(Color(0xFFF5A362), Color(0xFFD96E26)))
+    }
 
-            // Avatar Box
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        if (isFirst) {
+            Text(
+                text = "👑",
+                fontSize = 26.sp,
+                modifier = Modifier.offset(y = 8.dp)
+            )
+        } else {
+            Spacer(Modifier.height(14.dp))
+        }
+
+        // Circular Avatar + Metallic Ring + Ribbon Label
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier.padding(bottom = 2.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(if (isFirst) 54.dp else 44.dp)
+                    .padding(bottom = 10.dp)
+                    .size(avatarSize)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = CircleShape,
+                        ambientColor = borderColor.copy(alpha = 0.55f),
+                        spotColor = borderColor.copy(alpha = 0.55f)
+                    )
                     .clip(CircleShape)
-                    .background(Color(0xFF1E293B))
-                    .border(2.dp, borderColor, CircleShape),
+                    .background(Color.White)
+                    .border(3.5.dp, borderColor, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 if (avatarRes != null) {
@@ -677,45 +653,87 @@ fun LeaderboardPodiumPillar(
                             .clip(CircleShape)
                     )
                 } else {
-                    Text(emoji, fontSize = if (isFirst) 28.sp else 22.sp)
+                    Text(emoji, fontSize = if (isFirst) 34.sp else 28.sp)
                 }
             }
 
-            // Name
-            Text(
-                text = if (isCurrentUser) "$cleanName (You)" else cleanName,
-                fontSize = if (isFirst) 12.sp else 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isCurrentUser) Color(0xFF93C5FD) else Color.White,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            // XP Badge
+            // Rank Ribbon Pill ("1st", "2nd", "3rd")
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = badgeColor.copy(alpha = 0.25f)
+                shape = RoundedCornerShape(50),
+                color = Color.Transparent,
+                border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.9f)),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(ribbonBg)
             ) {
                 Text(
-                    text = xp,
-                    fontSize = 10.sp,
+                    text = medal,
+                    fontFamily = DisplayFontFamily,
+                    fontSize = if (isFirst) 12.sp else 10.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = badgeColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    color = if (rank == 1) Color(0xFF4B2800) else Color.White,
+                    modifier = Modifier.padding(horizontal = if (isFirst) 14.dp else 11.dp, vertical = 2.dp)
                 )
             }
+        }
 
-            // Streak & League
-            Text(
-                text = "🔥 $streak",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF94A3B8),
-                maxLines = 1
-            )
+        // 3D Stepped Glossy Violet Podium Block
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = if (rank == 1) 16.dp else 12.dp,
+                topEnd = if (rank == 1) 16.dp else 12.dp,
+                bottomStart = 6.dp,
+                bottomEnd = 6.dp
+            ),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+            shadowElevation = if (isFirst) 10.dp else 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(blockHeight)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (isFirst) PastelTokens.PodiumPurpleGrad else PastelTokens.PodiumSideGrad)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = cleanName,
+                    fontFamily = DisplayFontFamily,
+                    fontSize = if (isFirst) 12.5.sp else 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = PastelTokens.SunnyGold,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = xp,
+                        fontFamily = BodyFontFamily,
+                        fontSize = if (isFirst) 11.sp else 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.96f),
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
+

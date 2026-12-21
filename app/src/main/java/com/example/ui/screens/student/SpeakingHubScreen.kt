@@ -121,125 +121,164 @@ fun SpeakingHubScreen(
             modifier = modifier.fillMaxSize()
         )
     } else {
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .testTag("speaking_hub_screen")
         ) {
-        // 1. Top Bar exactly matching screenshot
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    if (currentSubTab != SpeakingSubTab.TOPICS_ROADMAP) {
-                        viewModel.selectSpeakingSubTab(SpeakingSubTab.TOPICS_ROADMAP)
-                    } else {
-                        viewModel.selectStudentTab(StudentTab.HOME)
-                    }
-                },
-                modifier = Modifier
-                    .size(38.dp)
-                    .testTag("speaking_hub_back_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(Modifier.width(2.dp))
-
-            // Glowing microphone icon badge
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0x334F46E5),
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Mic,
-                        contentDescription = null,
-                        tint = Color(0xFF60A5FA),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.width(8.dp))
+            SpeakingCoachBackdrop(modifier = Modifier.fillMaxSize())
 
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxSize()
             ) {
-                Text(
-                    text = "Speaking Practice & AI Coach",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    text = if (currentSubTab == SpeakingSubTab.PRONUNCIATION_COACH) "Pronounce • Practice • Perfect" else "Practice • Get Feedback • Improve Fluency",
-                    fontSize = 10.5.sp,
-                    color = Color(0xFFCBD5E1),
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            // PRO Badge in golden pill
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF4A148C).copy(alpha = 0.85f),
-                border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
-                modifier = Modifier.padding(start = 4.dp)
-            ) {
+                // 1. Glossy Top Bar matching screenshot
                 Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("👑", fontSize = 11.sp)
-                    Text(
-                        text = "PRO",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.sp,
-                        color = Color(0xFFFDE68A)
-                    )
-                }
-            }
-
-            val isAiConfigured by viewModel.isGeminiConfigured.collectAsState()
-            if (isAiConfigured) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF0369A1).copy(alpha = 0.85f),
-                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
-                    modifier = Modifier.padding(start = 5.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                if (currentSubTab != SpeakingSubTab.TOPICS_ROADMAP) {
+                                    viewModel.selectSpeakingSubTab(SpeakingSubTab.TOPICS_ROADMAP)
+                                } else {
+                                    viewModel.selectStudentTab(StudentTab.HOME)
+                                }
+                            }
+                            .testTag("speaking_hub_back_btn"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("⚡", fontSize = 11.sp)
-                        Text(
-                            text = "AI Online",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.5.sp,
-                            color = Color(0xFFE0F2FE)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA25BFF), Color(0xFF6B21E8))
+                                    )
+                                )
+                                .border(1.4.dp, Color.White.copy(alpha = 0.82f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(4.dp))
+
+                    // Glossy circular microphone icon badge
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF8B5CF6), Color(0xFF5B21B6))
+                                )
+                            )
+                            .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
+
+                    Spacer(Modifier.width(9.dp))
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "Speaking Practice & AI Coach",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (currentSubTab == SpeakingSubTab.PRONUNCIATION_COACH) "Pronounce • Practice • Perfect" else "Practice • Get Feedback • Improve Fluency",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 10.5.sp,
+                            color = Color(0xFFF3EBFF),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // PRO Badge glossy magenta-purple capsule with gold border
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0xFF9333EA), Color(0xFF581C87))
+                                )
+                            )
+                            .border(1.4.dp, Color(0xFFFFB703), CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("👑", fontSize = 11.sp)
+                            Text(
+                                text = "PRO",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                color = Color(0xFFFFE57F)
+                            )
+                        }
+                    }
+
+                    val isAiConfigured by viewModel.isGeminiConfigured.collectAsState()
+                    if (isAiConfigured) {
+                        Box(
+                            modifier = Modifier
+                                .padding(start = 5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFF0EA5E9), Color(0xFF1D4ED8))
+                                    )
+                                )
+                                .border(1.3.dp, Color(0xFFBAE6FD), CircleShape)
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text("⚡", fontSize = 10.5.sp)
+                                Text(
+                                    text = "AI Online",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.5.sp,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        }
 
 
 
@@ -305,8 +344,9 @@ fun SpeakingHubScreen(
                 }
             }
         }
+            }
+        }
     }
-}
 }
 
 /**
@@ -1302,7 +1342,12 @@ fun PronunciationSection(
         Card(
             shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            border = BorderStroke(1.5.dp, Color(0xFFC084FC).copy(alpha = 0.9f)),
+            border = BorderStroke(
+                1.6.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.85f), Color(0xFFD8B4FE), Color(0xFF93C5FD))
+                )
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("ai_phonetics_search_card")
@@ -1311,64 +1356,97 @@ fun PronunciationSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        Brush.verticalGradient(
+                        Brush.linearGradient(
                             listOf(
-                                Color(0xFF0F1B4E).copy(alpha = 0.95f),
-                                Color(0xFF161146).copy(alpha = 0.95f),
-                                Color(0xFF0A1032).copy(alpha = 0.98f)
+                                Color(0xFF632BD4).copy(alpha = 0.92f),
+                                Color(0xFF4518A8).copy(alpha = 0.94f),
+                                Color(0xFF2B1070).copy(alpha = 0.96f)
                             )
                         )
                     )
-                    .padding(16.dp)
+                    .padding(horizontal = 14.dp, vertical = 14.dp)
             ) {
+                // Soft glowing studio microphone illustration floating on right
+                StudioMic3DIllustration(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .offset(x = 6.dp)
+                        .size(width = 76.dp, height = 88.dp)
+                )
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Robot Avatar with glowing cyber ring
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF1E265C),
-                        border = BorderStroke(2.dp, Color(0xFF38BDF8)),
-                        modifier = Modifier.size(64.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_nova_ai_robot),
-                            contentDescription = "Nova AI",
-                            contentScale = ContentScale.Crop,
+                    // Glowing AI Mascot Avatar with golden spark streaks
+                    Box(contentAlignment = Alignment.Center) {
+                        Canvas(modifier = Modifier.size(78.dp)) {
+                            drawLine(
+                                color = Color(0xFFFFD54F),
+                                start = Offset(4.dp.toPx(), 10.dp.toPx()),
+                                end = Offset(12.dp.toPx(), 16.dp.toPx()),
+                                strokeWidth = 3.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = Color(0xFFFFE57F),
+                                start = Offset(12.dp.toPx(), 2.dp.toPx()),
+                                end = Offset(16.dp.toPx(), 10.dp.toPx()),
+                                strokeWidth = 2.6.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                        Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .size(68.dp)
                                 .clip(CircleShape)
-                        )
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF38BDF8), Color(0xFFC084FC), Color(0xFFF472B6))
+                                    )
+                                )
+                                .padding(2.5.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_nova_ai_robot),
+                                contentDescription = "Nova AI",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                                    .border(1.4.dp, Color.White, CircleShape)
+                            )
+                        }
                     }
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        // Clickable Nova AI • Indian Female Voice Selector Pill
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isTtsSpeaking) Color(0xFF831843).copy(alpha = 0.9f) else Color(0xFF311B6B).copy(alpha = 0.9f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isTtsSpeaking) Color(0xFFF472B6) else Color(0xFFEC4899).copy(alpha = 0.7f)
-                            ),
+                        // Clickable Nova AI • Female Voice Selector Pill
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(CircleShape)
+                                .background(
+                                    if (isTtsSpeaking) Brush.horizontalGradient(listOf(Color(0xFFEC4899), Color(0xFF9333EA)))
+                                    else Brush.horizontalGradient(listOf(Color(0xFF9F4BF9), Color(0xFF6B21E8)))
+                                )
+                                .border(1.1.dp, Color.White.copy(alpha = 0.72f), CircleShape)
                                 .clickable { showVoiceStudio = true }
                                 .testTag("phonetics_voice_selector_btn")
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.RecordVoiceOver,
                                     contentDescription = "Change Female Voice",
-                                    tint = Color(0xFFF472B6),
+                                    tint = Color.White,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
@@ -1377,7 +1455,8 @@ fun PronunciationSection(
                                     } else {
                                         "Nova AI • ${selectedPersona.displayName} (${selectedPersona.shortAccentLabel}) ▾"
                                     },
-                                    fontSize = 11.sp,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -1388,16 +1467,20 @@ fun PronunciationSection(
 
                         Text(
                             text = "AI Phonetics Word Search",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
-                            color = Color.White
+                            fontSize = 17.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
                         Text(
                             text = "Type any word for IPA, syllables & clear female voice coaching",
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = Color(0xFFCBD5E1)
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = Color(0xFFEDE2FF)
                         )
                     }
                 }
@@ -1412,9 +1495,9 @@ fun PronunciationSection(
         ) {
             // Search Input Pill
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF0C1738).copy(alpha = 0.95f),
-                border = BorderStroke(1.2.dp, Color(0xFF0284C7)),
+                shape = CircleShape,
+                color = Color(0xFF1D2470).copy(alpha = 0.90f),
+                border = BorderStroke(1.4.dp, Color(0xFF93C5FD).copy(alpha = 0.85f)),
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
@@ -1429,17 +1512,19 @@ fun PronunciationSection(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = Color(0xFF38BDF8),
+                        tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
 
                     Box(modifier = Modifier.weight(1f)) {
                         if (queryInput.isEmpty()) {
                             Text(
-                                "Search word (e.g. comfortable, though)...",
-                                fontSize = 12.sp,
-                                color = Color(0xFF64748B),
-                                maxLines = 1
+                                "Search word (e.g. comfortable)...",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = Color(0xFFD8D0F5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         androidx.compose.foundation.text.BasicTextField(
@@ -1461,17 +1546,20 @@ fun PronunciationSection(
                     }
 
                     if (queryInput.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                queryInput = ""
-                                viewModel.clearPhoneticsSearch()
-                            },
-                            modifier = Modifier.size(20.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    queryInput = ""
+                                    viewModel.clearPhoneticsSearch()
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Rounded.Close,
                                 contentDescription = "Clear",
-                                tint = Color(0xFF94A3B8),
+                                tint = Color(0xFFEDE2FF),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -1479,14 +1567,15 @@ fun PronunciationSection(
                 }
             }
 
-            // Analyze Button Pill with Gradient
+            // Analyze Button Pill with radiant Magenta-Pink Gradient
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = CircleShape,
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, Color(0xFFFF77E9)),
+                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.90f)),
+                shadowElevation = 8.dp,
                 modifier = Modifier
                     .height(48.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(CircleShape)
                     .clickable {
                         if (queryInput.isNotBlank()) {
                             viewModel.searchPhonetics(queryInput)
@@ -1499,10 +1588,10 @@ fun PronunciationSection(
                         .fillMaxHeight()
                         .background(
                             Brush.horizontalGradient(
-                                listOf(Color(0xFF8B1FA9), Color(0xFFD926A9))
+                                listOf(Color(0xFFFF70DB), Color(0xFFEC2FB8), Color(0xFFB5179E))
                             )
                         )
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSearching) {
@@ -1514,13 +1603,14 @@ fun PronunciationSection(
                     } else {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text("✨", fontSize = 12.sp)
+                            Text("✨", fontSize = 13.sp)
                             Text(
                                 "Analyze",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
                                 color = Color.White
                             )
                         }
@@ -1529,29 +1619,39 @@ fun PronunciationSection(
             }
         }
 
-        // 3. Quick Category Chips
+        // 3. Vibrant Glossy Quick Category Chips
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             val categories = listOf("🔥 Trending", "🤫 Silent Letters", "🌷 Tricky 'TH'", "💼 More")
-            items(categories) { cat ->
+            itemsIndexed(categories) { index, cat ->
                 val isSel = selectedCategory == cat
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isSel) Color(0xFF9333EA) else Color(0xFF0F1E44).copy(alpha = 0.85f),
-                    border = BorderStroke(
-                        1.2.dp,
-                        if (isSel) Color(0xFFD8B4FE) else Color(0xFF2563EB).copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier.clickable { selectedCategory = cat }
+                val chipBrush = when {
+                    isSel -> Brush.horizontalGradient(listOf(Color(0xFFFF5CD1), Color(0xFFC026D3)))
+                    index == 1 -> Brush.horizontalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8)))
+                    index == 2 -> Brush.horizontalGradient(listOf(Color(0xFF6D28D9), Color(0xFF3B0F8C)))
+                    else -> Brush.horizontalGradient(listOf(Color(0xFF5B21B6), Color(0xFF311170)))
+                }
+                val chipBorder = when {
+                    isSel -> Color.White
+                    index == 1 -> Color(0xFFBAE6FD)
+                    else -> Color(0xFFE9D5FF).copy(alpha = 0.72f)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(chipBrush)
+                        .border(1.4.dp, chipBorder, CircleShape)
+                        .clickable { selectedCategory = cat }
+                        .padding(horizontal = 15.dp, vertical = 9.dp)
                 ) {
                     Text(
                         cat,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
                     )
                 }
             }
@@ -1559,25 +1659,29 @@ fun PronunciationSection(
 
         // 4. Trending Words Container Card
         Card(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+            border = BorderStroke(
+                1.4.dp,
+                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.85f), Color(0xFF93C5FD)))
+            ),
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        Brush.verticalGradient(
+                        Brush.linearGradient(
                             listOf(
-                                Color(0xFF0F1738).copy(alpha = 0.95f),
-                                Color(0xFF090E26).copy(alpha = 0.95f)
+                                Color(0xFF4C28A8).copy(alpha = 0.90f),
+                                Color(0xFF361882).copy(alpha = 0.92f),
+                                Color(0xFF28126E).copy(alpha = 0.94f)
                             )
                         )
                     )
-                    .padding(14.dp)
+                    .padding(horizontal = 14.dp, vertical = 13.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1587,20 +1691,22 @@ fun PronunciationSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("🔥", fontSize = 16.sp)
+                            Text("🔥", fontSize = 17.sp)
                             Text(
                                 "Trending Words",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 color = Color.White
                             )
                         }
 
                         Text(
                             "View All →",
-                            fontSize = 12.sp,
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF60A5FA),
+                            color = Color(0xFFBAE6FD),
                             modifier = Modifier
                                 .clickable {
                                     queryInput = "Entrepreneur"
@@ -1610,7 +1716,7 @@ fun PronunciationSection(
                         )
                     }
 
-                    // Trending & Teacher Vocabulary Words Capsules - Horizontally swipable
+                    // Trending & Teacher Vocabulary Words Capsules - glossy emerald-teal pills
                     val vocabularyWords by viewModel.vocabularyWords.collectAsState()
                     val displayWords = remember(vocabularyWords) {
                         val teacherWords = vocabularyWords.map { it.word }
@@ -1637,30 +1743,32 @@ fun PronunciationSection(
                         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 2.dp)
                     ) {
                         items(displayWords) { word ->
-                            val isTeacherAdded = vocabularyWords.any { it.word.equals(word, ignoreCase = true) }
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isTeacherAdded) Color(0xFF064E3B).copy(alpha = 0.85f) else Color(0xFF4C1D95).copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, if (isTeacherAdded) Color(0xFF10B981) else Color(0xFFA855F7).copy(alpha = 0.8f)),
+                            Box(
                                 modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF0FB599), Color(0xFF047857))
+                                        )
+                                    )
+                                    .border(1.3.dp, Color(0xFF99F6E4), RoundedCornerShape(14.dp))
                                     .clickable {
                                         queryInput = word
                                         viewModel.searchPhonetics(word)
                                     }
+                                    .padding(horizontal = 13.dp, vertical = 8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    if (isTeacherAdded) {
-                                        Text("📖", fontSize = 11.sp)
-                                    }
+                                    Text("📖", fontSize = 12.sp)
                                     Text(
                                         text = word,
-                                        fontSize = 12.sp,
+                                        fontFamily = DisplayFontFamily,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isTeacherAdded) Color(0xFFFEF08A) else Color.White,
+                                        color = Color.White,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -2217,32 +2325,42 @@ fun PronunciationSection(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Text("📚", fontSize = 18.sp)
                 Text(
                     "Practice Drills & Accent Coach",
+                    fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     color = Color.White,
                     maxLines = 1,
-                    softWrap = false
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF1E144E).copy(alpha = 0.9f),
-                border = BorderStroke(1.2.dp, Color(0xFF8B5CF6))
+            Spacer(Modifier.width(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF5D21B6), Color(0xFF311170))
+                        )
+                    )
+                    .border(1.3.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Text("🎧", fontSize = 12.sp)
                     Text(
-                        "${drills.size} drills available",
+                        "${drills.size} drills avail",
+                        fontFamily = DisplayFontFamily,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
@@ -2253,35 +2371,35 @@ fun PronunciationSection(
             }
         }
 
-        // 7. Practice Drill Cards - Horizontally Swipable LazyRow for all drills!
+        // 7. Practice Drill Cards - Horizontally Swipable LazyRow with glowing 3D illustrations
         val drillGradients = listOf(
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFF0284C7), Color(0xFF0369A1), Color(0xFF075985))),
-                Color(0xFF38BDF8)
+                Brush.linearGradient(listOf(Color(0xFF29B6F6), Color(0xFF0284C7), Color(0xFF1D4ED8))),
+                Color(0xFFE0F2FE)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9), Color(0xFF581C87))),
-                Color(0xFFC084FC)
+                Brush.linearGradient(listOf(Color(0xFFE879F9), Color(0xFF9333EA), Color(0xFF6B21A8))),
+                Color(0xFFFCE7F3)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFFF97316), Color(0xFFEA580C), Color(0xFFC2410C))),
-                Color(0xFFFDBA74)
+                Brush.linearGradient(listOf(Color(0xFFFB923C), Color(0xFFEA580C), Color(0xFFC2410C))),
+                Color(0xFFFED7AA)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFF059669), Color(0xFF047857), Color(0xFF065F46))),
-                Color(0xFF34D399)
+                Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF059669), Color(0xFF065F46))),
+                Color(0xFFA7F3D0)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFF4F46E5), Color(0xFF4338CA), Color(0xFF3730A3))),
-                Color(0xFF818CF8)
+                Brush.linearGradient(listOf(Color(0xFF818CF8), Color(0xFF4F46E5), Color(0xFF3730A3))),
+                Color(0xFFE0E7FF)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFFE11D48), Color(0xFFBE123C), Color(0xFF9F1239))),
-                Color(0xFFFB7185)
+                Brush.linearGradient(listOf(Color(0xFFFB7185), Color(0xFFE11D48), Color(0xFF9F1239))),
+                Color(0xFFFFE4E6)
             ),
             Pair(
-                Brush.verticalGradient(listOf(Color(0xFF0891B2), Color(0xFF0E7490), Color(0xFF155E75))),
-                Color(0xFF22D3EE)
+                Brush.linearGradient(listOf(Color(0xFF22D3EE), Color(0xFF0891B2), Color(0xFF155E75))),
+                Color(0xFFCFFAFE)
             )
         )
 
@@ -2301,7 +2419,8 @@ fun PronunciationSection(
                     difficulty = drill.difficulty,
                     gradient = grad,
                     borderColor = border,
-                    modifier = Modifier.width(168.dp),
+                    useHeadphonesArt = index % 2 == 1,
+                    modifier = Modifier.width(174.dp),
                     onPlay = { viewModel.speakAudio(drill.wordOrSentence) },
                     onClick = {
                         viewModel.startPronunciationDrill(drill)
@@ -2396,27 +2515,55 @@ fun PhoneticsDrillScreenshotCard(
     difficulty: String = "",
     gradient: Brush,
     borderColor: Color,
+    useHeadphonesArt: Boolean = false,
     modifier: Modifier = Modifier,
     onPlay: () -> Unit,
     onClick: () -> Unit = onPlay
 ) {
+    val shape = RoundedCornerShape(24.dp)
     Card(
-        shape = RoundedCornerShape(22.dp),
+        shape = shape,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.2.dp, borderColor.copy(alpha = 0.75f)),
+        border = BorderStroke(1.5.dp, borderColor.copy(alpha = 0.88f)),
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .height(150.dp)
+            .clip(shape)
             .clickable { onClick() }
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .background(gradient)
-                .padding(14.dp)
+                .padding(horizontal = 13.dp, vertical = 12.dp)
         ) {
+            // Bottom-right glossy 3D illustration + mini waveform bars
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 4.dp, y = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                DrillWaveformMiniBars(
+                    colorTop = Color.White.copy(alpha = 0.90f),
+                    colorBottom = if (useHeadphonesArt) Color(0xFFF9A8D4) else Color(0xFFBAE6FD),
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .size(width = 28.dp, height = 30.dp)
+                )
+                if (useHeadphonesArt) {
+                    Headphones3DIllustration(modifier = Modifier.size(56.dp))
+                } else {
+                    StudioMic3DIllustration(
+                        withSoundArcs = false,
+                        modifier = Modifier.size(width = 48.dp, height = 58.dp)
+                    )
+                }
+            }
+
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 // Top row with difficulty badge and circular Speaker button
                 Row(
@@ -2425,17 +2572,19 @@ fun PhoneticsDrillScreenshotCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (difficulty.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color.Black.copy(alpha = 0.28f),
-                            border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.35f))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f))
+                                .border(1.dp, Color.White.copy(alpha = 0.52f), CircleShape)
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = difficulty,
-                                fontSize = 9.5.sp,
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.95f),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                color = Color.White,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -2444,29 +2593,29 @@ fun PhoneticsDrillScreenshotCard(
                         Spacer(Modifier.width(1.dp))
                     }
 
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.28f),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.45f)),
+                    Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clickable { onPlay() }
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .border(1.1.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                            .clickable { onPlay() },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.VolumeUp,
-                                contentDescription = "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.VolumeUp,
+                            contentDescription = "Play",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
 
                 Text(
                     text = word,
+                    fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.5.sp,
+                    fontSize = 17.sp,
                     color = Color.White,
                     maxLines = 1,
                     softWrap = false,
@@ -2475,20 +2624,12 @@ fun PhoneticsDrillScreenshotCard(
 
                 Text(
                     text = ipa,
+                    fontFamily = BodyFontFamily,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = Color.White.copy(alpha = 0.94f),
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = focus,
-                    fontSize = 10.5.sp,
-                    color = Color.White.copy(alpha = 0.85f),
-                    lineHeight = 14.sp,
-                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }

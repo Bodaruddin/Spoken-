@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,14 +29,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +54,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.model.ExamSubmission
+import com.example.ui.theme.BodyFontFamily
+import com.example.ui.theme.DisplayFontFamily
 import com.example.util.CertificatePdfGenerator
 
 // Custom font families loaded from res/font/
@@ -256,154 +267,380 @@ fun SpeaklyCertificatePreviewDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF030712)),
-            color = Color(0xFF030712)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0xFF8A38F2),
+                            0.18f to Color(0xFFAB62FF),
+                            0.46f to Color(0xFFD6A8FF),
+                            0.74f to Color(0xFFB36CFF),
+                            1.0f to Color(0xFF7D2BE6)
+                        )
+                    )
+                )
         ) {
-            Column(
+            // Silky translucent lavender waves across backdrop
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val upperGlow = Path().apply {
+                    moveTo(0f, h * 0.14f)
+                    cubicTo(w * 0.30f, h * 0.06f, w * 0.68f, h * 0.24f, w, h * 0.12f)
+                    lineTo(w, h * 0.42f)
+                    cubicTo(w * 0.65f, h * 0.50f, w * 0.30f, h * 0.36f, 0f, h * 0.46f)
+                    close()
+                }
+                drawPath(
+                    upperGlow,
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFFFFFFFF).copy(alpha = 0.24f),
+                            Color(0xFFE9C9FF).copy(alpha = 0.18f),
+                            Color(0xFFD39CFF).copy(alpha = 0.28f)
+                        )
+                    )
+                )
+            }
+
+            // Bottom deep-violet wave with golden trophy & motto
+            CertificateFooterWave(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(12.dp)
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+            )
+
+            Column(
+                modifier = Modifier.fillMaxSize()
             ) {
-                // Top Action Bar
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Glossy Curved Top Header Glass Bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                            ambientColor = Color(0xFF471299).copy(alpha = 0.30f)
+                        )
+                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFFA254FF).copy(alpha = 0.85f),
+                                    Color(0xFF7B2AE3).copy(alpha = 0.88f),
+                                    Color(0xFF631CCF).copy(alpha = 0.90f)
+                                )
+                            )
+                        )
+                        .border(
+                            width = 1.2.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.72f))
+                            ),
+                            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+                        )
+                        .statusBarsPadding()
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF1E293B))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
-                        }
-                        Column {
-                            Text(
-                                "Official Certificate",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                color = Color.White
-                            )
-                            Text(
-                                "Speakly Academic & Exam Portal",
-                                fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                    }
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onDismiss),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF8C46F2), Color(0xFF5A1BC4))
+                                            )
+                                        )
+                                        .border(1.5.dp, Color.White.copy(alpha = 0.80f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                            }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // QR Verification Button
-                        IconButton(
-                            onClick = { showQrVerificationModal = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF1E293B))
-                        ) {
-                            Icon(Icons.Rounded.QrCode, contentDescription = "Verify", tint = Color(0xFFFBBF24))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Official Certificate",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Speakly Academic & Exam Portal",
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFFEDE2FF),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
-                        // Download PDF Button
-                        Button(
-                            onClick = { onDownloadPdf(currentSub) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4338CA)),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("PDF", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                            // QR Verification Button
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showQrVerificationModal = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF471696), Color(0xFF2D0D66))
+                                            )
+                                        )
+                                        .border(1.3.dp, Color(0xFFD8B4FE).copy(alpha = 0.85f), RoundedCornerShape(14.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCode2,
+                                        contentDescription = "Verify",
+                                        tint = Color(0xFFFFD84D),
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+
+                            // Download PDF Pill Button
+                            Surface(
+                                onClick = { onDownloadPdf(currentSub) },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.88f)),
+                                shadowElevation = 8.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF9F5BFF), Color(0xFF6B21E8))
+                                            )
+                                        )
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Text(
+                                        text = "PDF",
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.5.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                // Scrollable Container for Certificate & Student Details
+                // Scrollable Certificate & Student Record Content
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp)
+                        .padding(top = 12.dp, bottom = 78.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Orientation / Zoom Notice Bar
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF0F172A),
-                        border = BorderStroke(1.dp, Color(0xFF334155)),
-                        modifier = Modifier.fillMaxWidth()
+                    // Verified Credential & Expand View Pill Bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(6.dp, CircleShape, ambientColor = Color(0xFF471299).copy(alpha = 0.25f))
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF7B2AE3).copy(alpha = 0.86f),
+                                        Color(0xFF5E1DC4).copy(alpha = 0.88f)
+                                    )
+                                )
+                            )
+                            .border(1.3.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(16.dp))
-                                Text("Verified Credential • Anti-Counterfeit Seal", fontSize = 11.sp, color = Color(0xFFE2E8F0), fontWeight = FontWeight.Medium)
-                            }
-                            TextButton(
-                                onClick = { isLandscapeMode = !isLandscapeMode },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Icon(
-                                    if (isLandscapeMode) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
-                                    contentDescription = null,
-                                    tint = Color(0xFF60A5FA),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isLandscapeMode) "Fit View" else "Expand View", fontSize = 11.sp, color = Color(0xFF60A5FA))
-                            }
-                        }
-                    }
-
-                    // Certificate Display Viewport (Scrollable in horizontal mode if expanded)
-                    if (isLandscapeMode) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(vertical = 4.dp)
-                        ) {
-                            OfficialSpeaklyCertificateCard(
-                                submission = currentSub,
-                                modifier = Modifier.width(680.dp)
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = Color(0xFF34D399),
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Text(
+                                text = "Verified Credential • Anti-Counterfeit Seal",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.2.sp,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    } else {
-                        OfficialSpeaklyCertificateCard(
-                            submission = currentSub,
-                            modifier = Modifier.fillMaxWidth()
+
+                        Box(
+                            modifier = Modifier
+                                .padding(horizontal = 8.dp)
+                                .width(1.dp)
+                                .height(20.dp)
+                                .background(Color.White.copy(alpha = 0.42f))
                         )
+
+                        Row(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { isLandscapeMode = !isLandscapeMode }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isLandscapeMode) Icons.Rounded.ZoomOut else Icons.Rounded.ZoomIn,
+                                contentDescription = null,
+                                tint = Color(0xFF67E8F9),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (isLandscapeMode) "Fit View" else "Expand View",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF67E8F9),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
 
-                    // Fetched Student Details Card
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                        border = BorderStroke(1.dp, Color(0xFF1E293B)),
-                        modifier = Modifier.fillMaxWidth()
+                    // Certificate Frame with crisp white/gold glowing outer rim
+                    val certFrameShape = RoundedCornerShape(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 14.dp,
+                                shape = certFrameShape,
+                                ambientColor = Color(0xFF471299).copy(alpha = 0.35f),
+                                spotColor = Color(0xFF471299).copy(alpha = 0.35f)
+                            )
+                            .clip(certFrameShape)
+                            .background(Color.White)
+                            .border(
+                                width = 3.dp,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFE58F),
+                                        Color.White,
+                                        Color(0xFFD8B4FE),
+                                        Color(0xFFFFD54F)
+                                    )
+                                ),
+                                shape = certFrameShape
+                            )
+                            .padding(3.dp)
+                    ) {
+                        if (isLandscapeMode) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .clip(RoundedCornerShape(14.dp))
+                            ) {
+                                OfficialSpeaklyCertificateCard(
+                                    submission = currentSub,
+                                    modifier = Modifier.width(680.dp)
+                                )
+                            }
+                        } else {
+                            OfficialSpeaklyCertificateCard(
+                                submission = currentSub,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                            )
+                        }
+                    }
+
+                    // Fetched Student Record Glass Card
+                    val recordShape = RoundedCornerShape(26.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = recordShape,
+                                ambientColor = Color(0xFF340B82).copy(alpha = 0.36f)
+                            )
+                            .clip(recordShape)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7D34EE).copy(alpha = 0.88f),
+                                        Color(0xFF561CB8).copy(alpha = 0.92f),
+                                        Color(0xFF3E128C).copy(alpha = 0.94f)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.6.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.88f), Color(0xFFD8B4FE).copy(alpha = 0.65f))
+                                ),
+                                shape = recordShape
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp)
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -412,71 +649,140 @@ fun SpeaklyCertificatePreviewDialog(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(44.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF312E81)),
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFF9F5BFF), Color(0xFF5B1BC4))
+                                                )
+                                            )
+                                            .border(1.4.dp, Color.White.copy(alpha = 0.72f), CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Rounded.School, contentDescription = null, tint = Color(0xFFA5B4FC), modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.School,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(23.dp)
+                                        )
                                     }
                                     Column {
-                                        Text("Fetched Student Record", fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = Color.White)
-                                        Text("Live database verification", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                                        Text(
+                                            text = "Fetched Student Record",
+                                            fontFamily = DisplayFontFamily,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 15.sp,
+                                            color = Color.White
+                                        )
+                                        Text(
+                                            text = "Live database verification",
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 11.5.sp,
+                                            color = Color(0xFFEDE2FF)
+                                        )
                                     }
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF14532D)
+
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF10B981), Color(0xFF047857))
+                                            )
+                                        )
+                                        .border(1.4.dp, Color(0xFFA7F3D0), CircleShape)
+                                        .padding(horizontal = 13.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = "GRADE ${currentSub.displayGrade}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF86EFAC),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        fontFamily = DisplayFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
                                     )
                                 }
                             }
 
-                            HorizontalDivider(color = Color(0xFF1E293B))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(Color.White.copy(alpha = 0.28f))
+                            )
 
-                            // Grid of Student Details
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column {
                                 StudentDetailRow(icon = Icons.Rounded.Person, label = "Student Name", value = currentSub.studentName)
+                                StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.AutoMirrored.Rounded.MenuBook, label = "Test Title", value = currentSub.examTitle)
+                                StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.School, label = "Class / Standard", value = currentSub.studentClass)
+                                StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.CalendarMonth, label = "Test Date", value = currentSub.completedAt)
+                                StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.Assessment, label = "Result Summary", value = "${currentSub.scoreObtained}/${currentSub.totalMarks} Marks (${currentSub.percentage}%)")
-                                StudentDetailRow(icon = Icons.Rounded.WorkspacePremium, label = "Achievement Level", value = currentSub.performanceTitle)
+                                StudentDetailDivider()
+                                StudentDetailRow(icon = Icons.Rounded.EmojiEvents, label = "Achievement Level", value = currentSub.performanceTitle)
+                                StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.Shield, label = "Certificate ID", value = currentSub.certificateId)
                             }
                         }
                     }
 
-                    // Action Buttons (Download & Share)
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    // Action Buttons (Download PDF & Share)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Surface(
                             onClick = { onDownloadPdf(currentSub) },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF4F46E5)
-                            ),
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.90f)),
+                            shadowElevation = 10.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(50.dp)
+                                .heightIn(min = 52.dp)
                         ) {
-                            Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Download Certificate PDF", fontWeight = FontWeight.Bold, fontSize = 14.5.sp, color = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color(0xFFD946EF),
+                                                Color(0xFF7C3AED),
+                                                Color(0xFF3B82F6)
+                                            )
+                                        )
+                                    )
+                                    .padding(vertical = 13.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                    Text(
+                                        text = "Download Certificate PDF",
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
 
-                        OutlinedButton(
+                        Surface(
                             onClick = {
-                                val file = CertificatePdfGenerator.generateCertificatePdf(
+                                CertificatePdfGenerator.generateCertificatePdf(
                                     context = context,
                                     submission = currentSub,
                                     onSuccess = { f ->
@@ -487,20 +793,46 @@ fun SpeaklyCertificatePreviewDialog(
                                     }
                                 )
                             },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF374151)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            border = BorderStroke(1.3.dp, Color.White.copy(alpha = 0.72f)),
+                            shadowElevation = 6.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Rounded.Share, contentDescription = null, tint = Color(0xFF93C5FD))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Share / Save Certificate File", fontSize = 13.5.sp, color = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color(0xFF6B28BF).copy(alpha = 0.88f),
+                                                Color(0xFF3E1382).copy(alpha = 0.92f)
+                                            )
+                                        )
+                                    )
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        text = "Share / Save Certificate File",
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(6.dp))
                 }
             }
         }
@@ -510,10 +842,12 @@ fun SpeaklyCertificatePreviewDialog(
     if (showQrVerificationModal) {
         AlertDialog(
             onDismissRequest = { showQrVerificationModal = false },
+            containerColor = Color(0xFFFAF5FF),
+            titleContentColor = Color(0xFF1F1147),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Verified, contentDescription = null, tint = Color(0xFF10B981))
-                    Text("Certificate Verification", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Certificate Verification", fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color(0xFF1F1147))
                 }
             },
             text = {
@@ -541,25 +875,37 @@ fun SpeaklyCertificatePreviewDialog(
 
                     Text(
                         "Certificate ID: ${currentSub.certificateId}",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = Color(0xFF1E293B)
+                        color = Color(0xFF1F1147)
                     )
                     Text(
                         "Issued to: ${currentSub.studentName}\nExam: ${currentSub.examTitle}\nGrade: ${currentSub.displayGrade} (${currentSub.percentage}%)\nAuthorized by Speakly Academic Board",
+                        fontFamily = BodyFontFamily,
                         fontSize = 11.5.sp,
-                        color = Color(0xFF64748B),
+                        color = Color(0xFF4C3A78),
                         textAlign = TextAlign.Center
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showQrVerificationModal = false }) {
-                    Text("Done", fontWeight = FontWeight.Bold)
+                    Text("Done", fontFamily = DisplayFontFamily, fontWeight = FontWeight.Bold, color = Color(0xFF6D28D9))
                 }
             }
         )
     }
+}
+
+@Composable
+private fun StudentDetailDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(0.8.dp)
+            .background(Color.White.copy(alpha = 0.16f))
+    )
 }
 
 @Composable
@@ -569,25 +915,200 @@ private fun StudentDetailRow(
     value: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
             modifier = Modifier.weight(1f)
         ) {
-            Icon(icon, contentDescription = null, tint = Color(0xFF818CF8), modifier = Modifier.size(14.dp))
-            Text(label, fontSize = 11.5.sp, color = Color(0xFF94A3B8))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color(0xFFEDE2FF),
+                modifier = Modifier.size(17.dp)
+            )
+            Text(
+                text = label,
+                fontFamily = BodyFontFamily,
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.5.sp,
+                color = Color(0xFFF3EBFF)
+            )
         }
         Text(
             text = value,
-            fontSize = 12.sp,
+            fontFamily = DisplayFontFamily,
+            fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFF1F5F9),
+            color = Color.White,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.3f)
+            modifier = Modifier.weight(1.25f)
+        )
+    }
+}
+
+@Composable
+private fun CertificateFooterWave(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.height(92.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            val outerWave = Path().apply {
+                moveTo(0f, h * 0.44f)
+                cubicTo(w * 0.28f, h * 0.10f, w * 0.72f, h * 0.56f, w, h * 0.16f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(
+                outerWave,
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF9F4BF9).copy(alpha = 0.55f), Color(0xFFD680FF).copy(alpha = 0.48f))
+                )
+            )
+
+            val innerWave = Path().apply {
+                moveTo(0f, h * 0.54f)
+                cubicTo(w * 0.32f, h * 0.26f, w * 0.68f, h * 0.52f, w, h * 0.30f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(
+                innerWave,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF5A16C4), Color(0xFF340B82)),
+                    startY = h * 0.28f,
+                    endY = h
+                )
+            )
+
+            drawCertSparkleStar(Offset(w * 0.19f, h * 0.52f), 8.dp.toPx(), Color(0xFFFFD84D))
+        }
+
+        // Golden 3D Trophy peeking on bottom-left
+        GoldenTrophyIllustration(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, bottom = 0.dp)
+                .size(width = 58.dp, height = 62.dp)
+        )
+
+        // Centered decorative motto above system bar
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(1.2.dp)
+                    .background(Color.White.copy(alpha = 0.72f))
+            )
+            Text(
+                text = "Keep Learning, Keep Growing!",
+                fontFamily = FontFamily.Serif,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = Color.White
+            )
+            Box(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(1.2.dp)
+                    .background(Color.White.copy(alpha = 0.72f))
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawCertSparkleStar(center: Offset, radius: Float, color: Color) {
+    val inner = radius * 0.34f
+    val path = Path().apply {
+        moveTo(center.x, center.y - radius)
+        quadraticTo(center.x + inner * 0.45f, center.y - inner * 0.45f, center.x + radius, center.y)
+        quadraticTo(center.x + inner * 0.45f, center.y + inner * 0.45f, center.x, center.y + radius)
+        quadraticTo(center.x - inner * 0.45f, center.y + inner * 0.45f, center.x - radius, center.y)
+        quadraticTo(center.x - inner * 0.45f, center.y - inner * 0.45f, center.x, center.y - radius)
+        close()
+    }
+    drawPath(path, color = color)
+}
+
+@Composable
+private fun GoldenTrophyIllustration(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        // Left handle
+        drawArc(
+            brush = Brush.verticalGradient(listOf(Color(0xFFFFE566), Color(0xFFF59E0B))),
+            startAngle = 90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.04f, h * 0.22f),
+            size = Size(w * 0.28f, h * 0.30f),
+            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round)
+        )
+        // Right handle
+        drawArc(
+            brush = Brush.verticalGradient(listOf(Color(0xFFFFE566), Color(0xFFF59E0B))),
+            startAngle = -90f,
+            sweepAngle = 180f,
+            useCenter = false,
+            topLeft = Offset(w * 0.68f, h * 0.22f),
+            size = Size(w * 0.28f, h * 0.30f),
+            style = Stroke(width = 3.8.dp.toPx(), cap = StrokeCap.Round)
+        )
+        // Cup body
+        val cup = Path().apply {
+            moveTo(w * 0.18f, h * 0.14f)
+            lineTo(w * 0.82f, h * 0.14f)
+            cubicTo(w * 0.80f, h * 0.56f, w * 0.62f, h * 0.66f, w * 0.50f, h * 0.66f)
+            cubicTo(w * 0.38f, h * 0.66f, w * 0.20f, h * 0.56f, w * 0.18f, h * 0.14f)
+            close()
+        }
+        drawPath(
+            cup,
+            brush = Brush.linearGradient(
+                listOf(Color(0xFFFFF176), Color(0xFFFFCA28), Color(0xFFEA580C)),
+                start = Offset(w * 0.2f, h * 0.1f),
+                end = Offset(w * 0.8f, h * 0.65f)
+            )
+        )
+        // Rim highlight
+        drawRoundRect(
+            color = Color(0xFFFFF9C4),
+            topLeft = Offset(w * 0.16f, h * 0.10f),
+            size = Size(w * 0.68f, h * 0.08f),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+        )
+        // Stem & pedestal
+        drawRect(
+            brush = Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFFFE066), Color(0xFFD97706))),
+            topLeft = Offset(w * 0.42f, h * 0.65f),
+            size = Size(w * 0.16f, h * 0.14f)
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(listOf(Color(0xFFFFB703), Color(0xFFB45309))),
+            topLeft = Offset(w * 0.26f, h * 0.78f),
+            size = Size(w * 0.48f, h * 0.16f),
+            cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
         )
     }
 }

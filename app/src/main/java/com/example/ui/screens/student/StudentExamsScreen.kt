@@ -151,198 +151,373 @@ fun StudentExamsScreen(
         }
     }
 
+    val studentProfile by viewModel.studentProfile.collectAsState()
+    var showClassMenu by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(CyberMidnightBg)
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp)
+            .padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 104.dp)
     ) {
+        // --- Shared Brand Header ---
+        item {
+            StudentBrandHeader(
+                xpPoints = studentProfile.xpPoints,
+                notificationCount = pendingCount,
+                lightTextOnDarkHeader = false,
+                onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) },
+                onBellClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.EXAMS) }
+            )
+        }
+
         // --- Header Banner Section ---
         item {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberNavySurface),
-                border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF8B5CF6)))),
+            PastelGlassCard(
+                shape = RoundedCornerShape(24.dp),
+                backgroundBrush = Brush.horizontalGradient(
+                    listOf(Color(0xFFFFFFFF).copy(alpha = 0.96f), Color(0xFFF0E4FF).copy(alpha = 0.95f))
+                ),
+                borderColor = PastelTokens.CardBorderStrong,
+                elevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("student_exams_header_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // 3D glossy purple clipboard badge
+                    Box(
+                        modifier = Modifier
+                            .size(62.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(PastelTokens.PrimaryPurpleVerticalGrad)
+                            .border(2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("🎓", fontSize = 18.sp)
-                                Text(
-                                    text = "Online Examination Center",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    color = Color.White
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = "Enrolled in $studentClass • Timed assessments with verified certificates",
-                                fontSize = 12.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF0F172A),
-                            border = BorderStroke(1.dp, Color(0xFF0284C7))
-                        ) {
-                            Text(
-                                text = studentClass,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF38BDF8),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.AssignmentTurnedIn,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
                     }
 
-                    // 3 Metric Pills
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        MetricPill(
-                            title = "Available",
-                            value = "$pendingCount",
-                            icon = Icons.Rounded.PendingActions,
-                            color = Color(0xFF38BDF8),
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricPill(
-                            title = "Completed",
-                            value = "$completedCount",
-                            icon = Icons.Rounded.TaskAlt,
-                            color = EmeraldSuccess,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MetricPill(
-                            title = "Certificates",
-                            value = "$certCount",
-                            icon = Icons.Rounded.WorkspacePremium,
-                            color = AmberGold,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { selectedStatusFilter = "Certificates" }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Online Examination\nCenter",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.5.sp,
+                                lineHeight = 19.sp,
+                                color = PastelTokens.DeepIndigoText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color.Transparent,
+                                    border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.8f)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(PastelTokens.PrimaryPurpleGrad)
+                                        .clickable { showClassMenu = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (selectedClassFilter == "All Classes") studentClass else selectedClassFilter,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            maxLines = 1
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = "Filter class",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showClassMenu,
+                                    onDismissRequest = { showClassMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("All Classes") },
+                                        onClick = {
+                                            selectedClassFilter = "All Classes"
+                                            showClassMenu = false
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(studentClass) },
+                                        onClick = {
+                                            selectedClassFilter = studentClass
+                                            showClassMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = "Enrolled in $studentClass • Timed assessments with verified certificates",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = PastelTokens.MidVioletText
                         )
                     }
                 }
             }
         }
 
+        // --- 3 Pastel Gradient Stat Tiles ---
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MetricPill(
+                    title = "Available",
+                    value = "$pendingCount",
+                    icon = Icons.Rounded.CalendarMonth,
+                    color = PastelTokens.SkyBlueDeep,
+                    bgStart = PastelTokens.TintBlueBg,
+                    bgEnd = PastelTokens.TintBlueEnd,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricPill(
+                    title = "Completed",
+                    value = "$completedCount",
+                    icon = Icons.Rounded.TaskAlt,
+                    color = PastelTokens.MintGreenDeep,
+                    bgStart = PastelTokens.TintGreenBg,
+                    bgEnd = PastelTokens.TintGreenEnd,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricPill(
+                    title = "Certificates",
+                    value = "$certCount",
+                    icon = Icons.Rounded.WorkspacePremium,
+                    color = PastelTokens.SunnyOrange,
+                    bgStart = PastelTokens.TintPeachBg,
+                    bgEnd = PastelTokens.TintPeachEnd,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { selectedStatusFilter = "Certificates" }
+                )
+            }
+        }
+
         // --- Search & Filter Bar ---
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Search Input
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by exam title, grammar topic...", fontSize = 13.sp, color = Color(0xFF64748B)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp)) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = {
+                            Text(
+                                "Search by exam title, grammar topic...",
+                                fontSize = 12.5.sp,
+                                color = PastelTokens.MutedLavenderText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Clear",
+                                        tint = PastelTokens.MidVioletText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFF0B132B),
-                        unfocusedContainerColor = Color(0xFF0B132B),
-                        focusedBorderColor = Color(0xFF38BDF8),
-                        unfocusedBorderColor = Color(0xFF1E293B),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(50),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White.copy(alpha = 0.94f),
+                            focusedBorderColor = PastelTokens.VibrantViolet,
+                            unfocusedBorderColor = PastelTokens.CardBorder,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
 
-                // Status Filter Chips (horizontally scrollable so labels stay on one clean line)
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.95f),
+                        border = BorderStroke(1.3.dp, PastelTokens.CardBorder),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                selectedStatusFilter = "All"
+                                selectedCategoryFilter = "All Categories"
+                                searchQuery = ""
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = "Reset filters",
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Status Filter Chips
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val statusOptions = listOf(
-                        "All" to "All Exams",
-                        "Pending" to "Pending ($pendingCount)",
-                        "Completed" to "Done ($completedCount)",
-                        "Certificates" to "Certificates 🏆 ($certCount)"
+                        Triple("All", "All Exams", Icons.Rounded.Star),
+                        Triple("Pending", "Pending ($pendingCount)", Icons.Rounded.Schedule),
+                        Triple("Completed", "Done ($completedCount)", Icons.Rounded.CheckCircle),
+                        Triple("Certificates", "Certificates", Icons.Rounded.EmojiEvents)
                     )
-                    items(statusOptions) { (statusKey, label) ->
+                    items(statusOptions) { (statusKey, label, chipIcon) ->
                         val isSelected = selectedStatusFilter == statusKey
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { selectedStatusFilter = statusKey },
-                            label = {
+                        val iconTint = when {
+                            isSelected -> Color.White
+                            statusKey == "Completed" -> PastelTokens.MintGreenDeep
+                            statusKey == "Certificates" -> PastelTokens.SunnyGold
+                            else -> PastelTokens.RoyalPurple
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) Color.Transparent else Color.White.copy(alpha = 0.92f),
+                            border = BorderStroke(
+                                1.2.dp,
+                                if (isSelected) Color.White.copy(alpha = 0.7f) else PastelTokens.CardBorder
+                            ),
+                            shadowElevation = if (isSelected) 6.dp else 2.dp,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (isSelected) Modifier.background(PastelTokens.PrimaryPurpleGrad)
+                                    else Modifier
+                                )
+                                .clickable { selectedStatusFilter = statusKey }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = chipIcon,
+                                    contentDescription = null,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(15.dp)
+                                )
                                 Text(
                                     text = label,
+                                    fontFamily = BodyFontFamily,
                                     fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color(0xFF0F172A),
-                                labelColor = Color(0xFF94A3B8),
-                                selectedContainerColor = RoyalBlue,
-                                selectedLabelColor = Color.White
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = isSelected,
-                                borderColor = Color(0xFF1E293B),
-                                selectedBorderColor = Color(0xFF38BDF8)
-                            )
-                        )
+                            }
+                        }
                     }
                 }
 
                 // Category Chips
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     contentPadding = PaddingValues(vertical = 2.dp)
                 ) {
                     val categories = listOf(
-                        "All Categories",
-                        "English Grammar",
-                        "Phonetics & Pronunciation",
-                        "Vocabulary & Idioms",
-                        "Spoken English & Fluency"
+                        "All Categories" to Icons.Rounded.MenuBook,
+                        "English Grammar" to Icons.Rounded.AutoStories,
+                        "Phonetics & Pronunciation" to Icons.Rounded.Headphones,
+                        "Vocabulary & Idioms" to Icons.Rounded.Translate,
+                        "Spoken English & Fluency" to Icons.Rounded.RecordVoiceOver
                     )
-                    items(categories) { cat ->
+                    items(categories) { (cat, icon) ->
                         val isSelected = selectedCategoryFilter == cat
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (isSelected) Color(0xFF8B5CF6).copy(alpha = 0.35f) else Color(0xFF0A0F29),
-                            border = BorderStroke(1.dp, if (isSelected) Color(0xFFA78BFA) else Color(0xFF1E293B)),
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) Color.Transparent else Color.White.copy(alpha = 0.90f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) Color.White.copy(alpha = 0.6f) else PastelTokens.CardBorder
+                            ),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(50))
+                                .then(
+                                    if (isSelected) Modifier.background(PastelTokens.PrimaryPurpleGrad)
+                                    else Modifier
+                                )
                                 .clickable { selectedCategoryFilter = cat }
                         ) {
-                            Text(
-                                text = cat,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color(0xFFE9D5FF) else Color(0xFF94A3B8),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color.White else PastelTokens.RoyalPurple,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = cat,
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -352,13 +527,11 @@ fun StudentExamsScreen(
         // --- Exams List ---
         if (filteredExams.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = CyberNavySurface),
-                    border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 24.dp)
+                        .padding(vertical = 12.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -368,11 +541,17 @@ fun StudentExamsScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("📋", fontSize = 36.sp)
-                        Text("No Exams Found", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                        Text(
+                            "No Exams Found",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
                         Text(
                             text = if (searchQuery.isNotEmpty()) "No exams match your search query." else "All scheduled exams for this category have been checked.",
                             fontSize = 12.sp,
-                            color = Color(0xFF94A3B8),
+                            color = PastelTokens.MidVioletText,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -382,7 +561,6 @@ fun StudentExamsScreen(
 
         items(filteredExams, key = { it.id }) { exam ->
             val submission = studentSubmissionsMap[exam.id]
-            val isCompleted = submission != null
 
             ExamCard(
                 exam = exam,
@@ -428,7 +606,7 @@ fun StudentExamsScreen(
 }
 
 // -------------------------------------------------------------
-// EXAM CARD COMPOSABLE
+// EXAM CARD COMPOSABLE (Pastel Lavender Frosted Design)
 // -------------------------------------------------------------
 @Composable
 private fun ExamCard(
@@ -443,113 +621,238 @@ private fun ExamCard(
     val isCompleted = submission != null
     val isBeforeStart = exam.isBeforeStartAt(currentTimeMillis)
     val isOpenNow = exam.isOpenForStudentAt(currentTimeMillis)
+    val isPhonetics = exam.subjectCategory.contains("Phonetic", ignoreCase = true) ||
+        exam.title.contains("Phonetic", ignoreCase = true)
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-        border = BorderStroke(
-            1.2.dp,
-            if (isCompleted) EmeraldSuccess.copy(alpha = 0.5f) else Color(0xFF38BDF8).copy(alpha = 0.45f)
+    PastelGlassCard(
+        shape = RoundedCornerShape(24.dp),
+        backgroundBrush = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF6EEFF).copy(alpha = 0.95f))
         ),
+        borderColor = if (isCompleted) PastelTokens.MintGreen else PastelTokens.CardBorderStrong,
+        elevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("exam_card_${exam.id}")
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Category & Class Badge Row
+            // Top Pills Row: Subject • Class • Duration
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF1E1B4B),
-                        border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.5f))
+                        shape = RoundedCornerShape(50),
+                        color = PastelTokens.RoyalPurple
                     ) {
-                        Text(
-                            text = exam.subjectCategory,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFA78BFA),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isPhonetics) Icons.Rounded.Headphones else Icons.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = exam.subjectCategory.split(" ").first(),
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                        }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF0F2537),
-                        border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.5f))
+                        shape = RoundedCornerShape(50),
+                        color = PastelTokens.TintBlueBg,
+                        border = BorderStroke(1.dp, PastelTokens.TintBlueEnd)
                     ) {
-                        Text(
-                            text = exam.targetClass,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF38BDF8),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.School,
+                                contentDescription = null,
+                                tint = PastelTokens.SkyBlueDeep,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = exam.targetClass,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PastelTokens.SkyBlueDeep,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
-                Text(
-                    text = "Instructor: ${exam.teacherName}",
-                    fontSize = 11.sp,
-                    color = Color(0xFF94A3B8),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = PastelTokens.TintPinkBg,
+                    border = BorderStroke(1.dp, PastelTokens.TintPinkEnd)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.HourglassTop,
+                            contentDescription = null,
+                            tint = PastelTokens.CandyPinkDeep,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "${exam.durationMinutes} Mins",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PastelTokens.DeepIndigoText,
+                            maxLines = 1
+                        )
+                    }
+                }
             }
 
-            // Exam Title & Description
-            Text(
-                text = exam.title,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = Color.White
-            )
+            // Middle: 3D Icon Art + Title/Desc + Start CTA
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(66.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                if (isPhonetics) listOf(Color(0xFFCDE7FF), Color(0xFFEEE5FF))
+                                else listOf(Color(0xFFEBD9FF), Color(0xFFFFDEF2))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(
+                            id = if (isPhonetics) R.drawable.home_card_speaking_1797765821256
+                            else R.drawable.home_card_phonetics_1797765823384
+                        ),
+                        contentDescription = exam.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                }
 
-            Text(
-                text = exam.description,
-                fontSize = 12.5.sp,
-                color = Color(0xFFCBD5E1),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = exam.title,
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        color = PastelTokens.DeepIndigoText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = exam.description,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        color = PastelTokens.MidVioletText,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-            // Key Exam Parameters Row (Time, Questions, Marks, Pass)
+                if (!isCompleted) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.Transparent,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (isOpenNow) PastelTokens.PrimaryPurpleVerticalGrad
+                                else Brush.verticalGradient(listOf(Color(0xFFCBD5E1), Color(0xFF94A3B8)))
+                            )
+                            .clickable(enabled = isOpenNow) { onStartExam() }
+                            .testTag("student_start_exam_btn_${exam.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isBeforeStart) Icons.Rounded.LockClock else Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = when {
+                                    isBeforeStart -> "Soon"
+                                    exam.hasLongQuestions -> "Start\nExam →"
+                                    else -> "Start MCQ\nExam →"
+                                },
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom Metadata Bar (MCQs | Pass | Marks)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0B132B), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .background(PastelTokens.BgSoftLavender, RoundedCornerShape(12.dp))
+                    .border(1.dp, PastelTokens.CardBorder, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ParamBadge(icon = Icons.Rounded.Timer, label = "${exam.durationMinutes} Mins")
-                VerticalDivider(modifier = Modifier.height(18.dp), color = Color(0xFF1E293B))
-                ParamBadge(icon = Icons.Rounded.Quiz, label = exam.questionBreakdownLabel)
-                VerticalDivider(modifier = Modifier.height(18.dp), color = Color(0xFF1E293B))
-                ParamBadge(icon = Icons.Rounded.Scoreboard, label = "${exam.totalMarks} Marks")
-                VerticalDivider(modifier = Modifier.height(18.dp), color = Color(0xFF1E293B))
-                ParamBadge(icon = Icons.Rounded.Verified, label = "Pass: ${exam.passingPercentage}%")
+                ParamBadge(icon = Icons.Rounded.Quiz, label = exam.questionBreakdownLabel, tint = PastelTokens.RoyalPurple)
+                VerticalDivider(modifier = Modifier.height(14.dp), color = PastelTokens.CardBorderStrong)
+                ParamBadge(icon = Icons.Rounded.Star, label = "Pass: ${exam.passingPercentage}%", tint = PastelTokens.SunnyGold)
+                VerticalDivider(modifier = Modifier.height(14.dp), color = PastelTokens.CardBorderStrong)
+                ParamBadge(icon = Icons.Rounded.BarChart, label = "${exam.totalMarks} Marks", tint = PastelTokens.SkyBlueDeep)
             }
 
-            // Completed State vs Start State
+            // Completed / Scheduled Window Status
             if (isCompleted && submission != null) {
                 val isAwaitingDeclaration = !exam.areResultsVisibleToStudents
                 val isPendingReview = submission.gradingStatus == "PENDING_REVIEW"
 
                 if (isAwaitingDeclaration) {
-                    // Results are held for manual declaration by Admin/Teacher
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF1E1B4B),
-                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.8f)),
+                        color = PastelTokens.TintPeachBg,
+                        border = BorderStroke(1.dp, PastelTokens.SunnyOrange.copy(alpha = 0.6f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("student_exam_awaiting_result_${exam.id}")
@@ -559,61 +862,47 @@ private fun ExamCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text("🔒", fontSize = 15.sp)
-                                    Text(
-                                        text = "Submitted • Result Pending Declaration",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = Color(0xFFFCD34D)
-                                    )
-                                }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Your answers are safely recorded. Score, review, and certificate will appear once your teacher or admin declares the results.",
+                                    text = "🔒 Submitted • Result Pending",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = Color(0xFF9A3412)
+                                )
+                                Text(
+                                    text = "Answers saved safely. Results appear once declared.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFE2E8F0)
+                                    color = PastelTokens.DeepIndigoText
                                 )
                             }
-
-                            Spacer(Modifier.width(8.dp))
-
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = AmberGold.copy(alpha = 0.22f),
-                                border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.7f))
+                                color = PastelTokens.SunnyOrange
                             ) {
                                 Text(
                                     text = "PENDING",
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 10.5.sp,
-                                    color = Color(0xFFFCD34D),
+                                    fontSize = 10.sp,
+                                    color = Color.White,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
                             }
                         }
                     }
                 } else {
-                    // Completed Summary Strip (Results Declared / Instant Auto)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = when {
-                            isPendingReview -> Color(0xFF172554)
-                            submission.isPassed -> Color(0xFF0A2E1F)
-                            else -> Color(0xFF2E1313)
+                            isPendingReview -> PastelTokens.TintBlueBg
+                            submission.isPassed -> PastelTokens.TintGreenBg
+                            else -> PastelTokens.TintPinkBg
                         },
                         border = BorderStroke(
                             1.dp,
                             when {
-                                isPendingReview -> Color(0xFF38BDF8)
-                                submission.isPassed -> EmeraldSuccess
-                                else -> CoralAccent
+                                isPendingReview -> PastelTokens.SkyBlue
+                                submission.isPassed -> PastelTokens.MintGreenDeep
+                                else -> PastelTokens.SoftCoral
                             }
                         ),
                         modifier = Modifier.fillMaxWidth()
@@ -624,57 +913,38 @@ private fun ExamCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        when {
-                                            isPendingReview -> "⏳"
-                                            submission.isPassed -> "🏆"
-                                            else -> "⚠️"
-                                        },
-                                        fontSize = 16.sp
-                                    )
-                                    Text(
-                                        text = when {
-                                            isPendingReview -> "Submitted • Pending Teacher Grading"
-                                            submission.isPassed -> "Passed • Grade ${submission.displayGrade}"
-                                            else -> "Needs Improvement"
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = when {
-                                            isPendingReview -> Color(0xFF7DD3FC)
-                                            submission.isPassed -> EmeraldSuccess
-                                            else -> CoralAccent
-                                        }
-                                    )
-                                }
+                                Text(
+                                    text = when {
+                                        isPendingReview -> "⏳ Pending Teacher Grading"
+                                        submission.isPassed -> "🏆 Passed • Grade ${submission.displayGrade}"
+                                        else -> "⚠️ Needs Improvement"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    color = PastelTokens.DeepIndigoText
+                                )
                                 Text(
                                     text = if (isPendingReview) {
-                                        if (exam.mcqCount > 0) {
-                                            "MCQ Score so far: ${submission.scoreObtained}/${submission.totalMarks} • Written answers sent to teacher"
-                                        } else {
-                                            "Your written answers have been submitted for teacher review"
-                                        }
+                                        "Score so far: ${submission.scoreObtained}/${submission.totalMarks}"
                                     } else {
-                                        "Score: ${submission.scoreObtained}/${submission.totalMarks} (${submission.percentage}%) • Cert ID: ${submission.certificateId}"
+                                        "Score: ${submission.scoreObtained}/${submission.totalMarks} (${submission.percentage}%)"
                                     },
                                     fontSize = 11.sp,
-                                    color = Color(0xFFE2E8F0)
+                                    color = PastelTokens.MidVioletText
                                 )
                             }
-
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = when {
-                                    isPendingReview -> Color(0xFF0284C7)
-                                    submission.isPassed -> EmeraldSuccess
-                                    else -> CoralAccent
+                                    isPendingReview -> PastelTokens.SkyBlueDeep
+                                    submission.isPassed -> PastelTokens.MintGreenDeep
+                                    else -> PastelTokens.SoftRed
                                 }
                             ) {
                                 Text(
                                     text = if (isPendingReview) "REVIEW" else "${submission.percentage}%",
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = if (isPendingReview) 11.sp else 13.sp,
+                                    fontSize = 11.5.sp,
                                     color = Color.White,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -682,7 +952,6 @@ private fun ExamCard(
                         }
                     }
 
-                    // Action buttons for completed exam
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -690,8 +959,8 @@ private fun ExamCard(
                         OutlinedButton(
                             onClick = onReviewQuestions,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF64748B)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF94A3B8)),
+                            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
@@ -704,9 +973,7 @@ private fun ExamCard(
                             Button(
                                 onClick = onViewCertificate,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = AmberGold
-                                ),
+                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.SunnyGold),
                                 modifier = Modifier.weight(1.3f),
                                 contentPadding = PaddingValues(vertical = 8.dp)
                             ) {
@@ -718,121 +985,63 @@ private fun ExamCard(
                             IconButton(
                                 onClick = onDownloadPdf,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1E293B))
-                                    .border(1.dp, Color(0xFF38BDF8), RoundedCornerShape(12.dp))
+                                    .background(PastelTokens.TintBlueBg)
+                                    .border(1.dp, PastelTokens.SkyBlue, RoundedCornerShape(12.dp))
                             ) {
-                                Icon(Icons.Rounded.Download, contentDescription = "Download PDF", tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp))
+                                Icon(Icons.Rounded.Download, contentDescription = "Download PDF", tint = PastelTokens.SkyBlueDeep, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
-            } else {
-                // Teacher-scheduled access window status pill
-                if (exam.hasTimeWindow) {
-                    val remainingUntilClose = (exam.availableUntilMillis - currentTimeMillis).coerceAtLeast(0L)
-                    val isUrgentClose = !isBeforeStart && exam.availableUntilMillis > 0L && remainingUntilClose <= 5 * 60_000L
-                    val bannerColor = when {
-                        isBeforeStart -> Color(0xFF1E1B4B)
-                        isUrgentClose -> Color(0xFF3F1D1D)
-                        else -> Color(0xFF0A2E2A)
-                    }
-                    val borderColor = when {
-                        isBeforeStart -> Color(0xFF818CF8)
-                        isUrgentClose -> CoralAccent
-                        else -> Color(0xFF10B981)
-                    }
-                    val textColor = when {
-                        isBeforeStart -> Color(0xFFC7D2FE)
-                        isUrgentClose -> Color(0xFFFCA5A5)
-                        else -> Color(0xFF6EE7B7)
-                    }
-                    val statusText = when {
-                        isBeforeStart ->
-                            "Scheduled • Opens in ${ExamTimeFormatter.formatCountdown(exam.availableFromMillis - currentTimeMillis)} (${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)})"
-                        exam.availableUntilMillis > 0L ->
-                            "Live Window • Closes in ${ExamTimeFormatter.formatCountdown(remainingUntilClose)} (${ExamTimeFormatter.formatTimeOnly(exam.availableUntilMillis)})"
-                        else ->
-                            "Opened at ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = bannerColor,
-                        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.6f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("student_exam_window_banner_${exam.id}")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isBeforeStart) Icons.Rounded.Schedule else Icons.Rounded.Timer,
-                                contentDescription = null,
-                                tint = textColor,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = statusText,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = textColor
-                            )
-                        }
-                    }
+            } else if (exam.hasTimeWindow) {
+                val remainingUntilClose = (exam.availableUntilMillis - currentTimeMillis).coerceAtLeast(0L)
+                val isUrgentClose = !isBeforeStart && exam.availableUntilMillis > 0L && remainingUntilClose <= 5 * 60_000L
+                val statusText = when {
+                    isBeforeStart ->
+                        "Scheduled • Opens in ${ExamTimeFormatter.formatCountdown(exam.availableFromMillis - currentTimeMillis)}"
+                    exam.availableUntilMillis > 0L ->
+                        "Live Window • Closes in ${ExamTimeFormatter.formatCountdown(remainingUntilClose)}"
+                    else ->
+                        "Opened at ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
                 }
-
-                // Pending: Start Exam CTA
-                Button(
-                    onClick = onStartExam,
-                    enabled = isOpenNow,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = when {
+                        isBeforeStart -> PastelTokens.TintLavenderBg
+                        isUrgentClose -> PastelTokens.TintPinkBg
+                        else -> PastelTokens.TintGreenBg
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            isBeforeStart -> PastelTokens.SoftViolet
+                            isUrgentClose -> PastelTokens.SoftCoral
+                            else -> PastelTokens.MintGreen
+                        }
                     ),
-                    contentPadding = PaddingValues(),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
-                        .testTag("student_start_exam_btn_${exam.id}")
+                        .testTag("student_exam_window_banner_${exam.id}")
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                if (isOpenNow) {
-                                    Brush.horizontalGradient(listOf(Color(0xFF0072FF), Color(0xFF00C6FF)))
-                                } else {
-                                    Brush.horizontalGradient(listOf(Color(0xFF1E293B), Color(0xFF334155)))
-                                },
-                                RoundedCornerShape(14.dp)
-                            ),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (isBeforeStart) {
-                                Icon(Icons.Rounded.LockClock, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(16.dp))
-                                Text(
-                                    "Opens ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = Color(0xFFCBD5E1)
-                                )
-                            } else {
-                                Text(
-                                    text = if (exam.hasLongQuestions) "Start Exam" else "Start MCQ Exam",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = Color.White
-                                )
-                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            }
-                        }
+                        Icon(
+                            imageVector = if (isBeforeStart) Icons.Rounded.Schedule else Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = PastelTokens.DeepIndigoText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = statusText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PastelTokens.DeepIndigoText
+                        )
                     }
                 }
             }
@@ -841,10 +1050,14 @@ private fun ExamCard(
 }
 
 @Composable
-private fun ParamBadge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+private fun ParamBadge(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color = PastelTokens.RoyalPurple
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(13.dp))
-        Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE2E8F0))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText, maxLines = 1)
     }
 }
 
@@ -854,31 +1067,50 @@ private fun MetricPill(
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     color: Color,
+    bgStart: Color = PastelTokens.TintBlueBg,
+    bgEnd: Color = PastelTokens.TintBlueEnd,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF0B132B),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
+        shadowElevation = 6.dp,
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            modifier = Modifier
+                .background(Brush.verticalGradient(listOf(bgStart, bgEnd)))
+                .padding(horizontal = 9.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(color.copy(alpha = 0.15f)),
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(color),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(15.dp))
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
             }
             Column {
-                Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color.White)
-                Text(title, fontSize = 9.sp, color = Color(0xFF94A3B8))
+                Text(
+                    value,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = PastelTokens.DeepIndigoText,
+                    maxLines = 1
+                )
+                Text(
+                    title,
+                    fontFamily = BodyFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PastelTokens.DeepIndigoText.copy(alpha = 0.8f),
+                    maxLines = 1
+                )
             }
         }
     }
@@ -1012,417 +1244,20 @@ internal fun LiveExamModal(
                 )
             } else {
                 // Active Test Taking UI
-                val currentQuestion = exam.questions.getOrNull(currentQuestionIndex)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .safeDrawingPadding()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Top App Bar with Title & Countdown Timer
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = exam.title,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Question ${currentQuestionIndex + 1} of ${exam.questionsCount}",
-                                fontSize = 11.5.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-
-                        // Live Countdown Timer Badge & Screenshot Shield Indicator
-                        val isLowTime = timeRemainingSeconds < 120
-                        val minutes = timeRemainingSeconds / 60
-                        val seconds = timeRemainingSeconds % 60
-                        val timeStr = String.format("%02d:%02d", minutes, seconds)
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF0F172A),
-                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
-                                modifier = Modifier.testTag("exam_screenshot_protected_badge")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.VerifiedUser,
-                                        contentDescription = "Screenshots Disabled",
-                                        tint = Color(0xFF34D399),
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = "No Capture",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF6EE7B7)
-                                    )
-                                }
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isLowTime) Color(0xFF450A0A) else Color(0xFF0B1938),
-                                border = BorderStroke(1.2.dp, if (isLowTime) Color(0xFFEF4444) else Color(0xFF38BDF8))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Alarm,
-                                        contentDescription = null,
-                                        tint = if (isLowTime) Color(0xFFEF4444) else Color(0xFF38BDF8),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = timeStr,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp,
-                                        color = if (isLowTime) Color(0xFFEF4444) else Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Linear Progress Bar
-                    val progress = (currentQuestionIndex + 1).toFloat() / exam.questionsCount.coerceAtLeast(1)
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = Color(0xFF38BDF8),
-                        trackColor = Color(0xFF1E293B)
-                    )
-
-                    // Quick Question Selector Chips
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(vertical = 2.dp)
-                    ) {
-                        items(exam.questions.size) { idx ->
-                            val q = exam.questions[idx]
-                            val isCurrent = idx == currentQuestionIndex
-                            val isAnswered = if (q.questionType == ExamQuestionType.LONG_ANSWER) {
-                                !writtenAnswers[q.id].isNullOrBlank()
-                            } else {
-                                selectedAnswers.containsKey(q.id)
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = when {
-                                    isCurrent -> Color(0xFF2563EB)
-                                    isAnswered -> EmeraldSuccess.copy(alpha = 0.35f)
-                                    else -> Color(0xFF0F172A)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    when {
-                                        isCurrent -> Color(0xFF60A5FA)
-                                        isAnswered -> EmeraldSuccess
-                                        else -> Color(0xFF1E293B)
-                                    }
-                                ),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { currentQuestionIndex = idx }
-                            ) {
-                                Text(
-                                    text = "Q${idx + 1}",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Question Content Card
-                    currentQuestion?.let { q ->
-                        val selectedOpt = selectedAnswers[q.id]
-                        val currentWritten = writtenAnswers[q.id] ?: ""
-                        val isLongQuestion = q.questionType == ExamQuestionType.LONG_ANSWER
-
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1432)),
-                            border = BorderStroke(1.2.dp, Color(0xFF1E293B)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                // Question Number, Type Badge & Points
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0xFF1E293B)
-                                        ) {
-                                            Text(
-                                                text = "Question ${currentQuestionIndex + 1}",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF93C5FD),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = if (isLongQuestion) Color(0xFF312E81) else Color(0xFF0F2537),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isLongQuestion) Color(0xFFA78BFA).copy(alpha = 0.6f) else Color(0xFF0284C7).copy(alpha = 0.5f)
-                                            )
-                                        ) {
-                                            Text(
-                                                text = if (isLongQuestion) "✍️ Written Answer" else "MCQ",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isLongQuestion) Color(0xFFE9D5FF) else Color(0xFF7DD3FC),
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Text(
-                                        text = "+${q.marks} Marks",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = AmberGold
-                                    )
-                                }
-
-                                // Question Prompt Text
-                                Text(
-                                    text = q.question,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    lineHeight = 22.sp
-                                )
-
-                                Spacer(Modifier.height(4.dp))
-
-                                if (isLongQuestion) {
-                                    val wordCount = remember(currentWritten) {
-                                        currentWritten.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = Color(0xFF070B1F),
-                                        border = BorderStroke(
-                                            1.4.dp,
-                                            if (currentWritten.isNotBlank()) Color(0xFF8B5CF6) else Color(0xFF1E293B)
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "Your Answer Box",
-                                                    fontSize = 12.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFC4B5FD)
-                                                )
-                                                Text(
-                                                    text = "$wordCount words • ${currentWritten.length} chars",
-                                                    fontSize = 11.sp,
-                                                    color = Color(0xFF94A3B8)
-                                                )
-                                            }
-
-                                            OutlinedTextField(
-                                                value = currentWritten,
-                                                onValueChange = { writtenAnswers[q.id] = it },
-                                                placeholder = {
-                                                    Text(
-                                                        "Write your detailed answer clearly inside this box...",
-                                                        fontSize = 13.5.sp,
-                                                        color = Color(0xFF64748B)
-                                                    )
-                                                },
-                                                minLines = 7,
-                                                maxLines = 14,
-                                                shape = RoundedCornerShape(12.dp),
-                                                colors = OutlinedTextFieldDefaults.colors(
-                                                    focusedContainerColor = Color(0xFF0B132B),
-                                                    unfocusedContainerColor = Color(0xFF0B132B),
-                                                    focusedBorderColor = Color(0xFF8B5CF6),
-                                                    unfocusedBorderColor = Color(0xFF334155),
-                                                    focusedTextColor = Color.White,
-                                                    unfocusedTextColor = Color.White,
-                                                    cursorColor = Color(0xFF38BDF8)
-                                                ),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("exam_long_answer_input_${q.id}")
-                                            )
-
-                                            Text(
-                                                text = "Tip: Write in complete sentences. Your teacher will review and award up to ${q.marks} marks.",
-                                                fontSize = 11.sp,
-                                                color = Color(0xFF94A3B8)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    // Options A, B, C, D
-                                    val optionLetters = listOf("A", "B", "C", "D")
-                                    q.options.forEachIndexed { optIdx, optText ->
-                                        val isSelected = selectedOpt == optIdx
-                                        val letter = optionLetters.getOrElse(optIdx) { "${optIdx + 1}" }
-
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isSelected) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFF070B1F),
-                                            border = BorderStroke(
-                                                1.5.dp,
-                                                if (isSelected) Color(0xFF38BDF8) else Color(0xFF1E293B)
-                                            ),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .clickable { selectedAnswers[q.id] = optIdx }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(14.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                            ) {
-                                                // Letter Circle Badge
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(30.dp)
-                                                        .clip(CircleShape)
-                                                        .background(
-                                                            if (isSelected) Color(0xFF38BDF8) else Color(0xFF1E293B)
-                                                        ),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = letter,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (isSelected) Color(0xFF090D26) else Color(0xFFCBD5E1)
-                                                    )
-                                                }
-
-                                                Text(
-                                                    text = optText,
-                                                    fontSize = 14.sp,
-                                                    color = if (isSelected) Color.White else Color(0xFFCBD5E1),
-                                                    modifier = Modifier.weight(1f)
-                                                )
-
-                                                RadioButton(
-                                                    selected = isSelected,
-                                                    onClick = { selectedAnswers[q.id] = optIdx },
-                                                    colors = RadioButtonDefaults.colors(
-                                                        selectedColor = Color(0xFF38BDF8),
-                                                        unselectedColor = Color(0xFF475569)
-                                                    )
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Bottom Navigation Buttons Bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Previous Button
-                        OutlinedButton(
-                            onClick = { if (currentQuestionIndex > 0) currentQuestionIndex-- },
-                            enabled = currentQuestionIndex > 0,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF334155)),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Previous", fontSize = 12.sp)
-                        }
-
-                        // Next or Finish Button
-                        if (currentQuestionIndex < exam.questionsCount - 1) {
-                            Button(
-                                onClick = { currentQuestionIndex++ },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("Next", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(4.dp))
-                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
-                            }
-                        } else {
-                            Button(
-                                onClick = { showSubmitConfirmation = true },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                                modifier = Modifier.weight(1.2f)
-                            ) {
-                                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Submit Exam", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                        }
-                    }
-                }
+                ActiveExamContent(
+                    exam = exam,
+                    currentQuestionIndex = currentQuestionIndex,
+                    timeRemainingSeconds = timeRemainingSeconds,
+                    selectedAnswers = selectedAnswers,
+                    writtenAnswers = writtenAnswers,
+                    onBackClick = { showSubmitConfirmation = true },
+                    onSelectQuestion = { idx -> currentQuestionIndex = idx },
+                    onSelectMcqOption = { qId, optIdx -> selectedAnswers[qId] = optIdx },
+                    onUpdateWrittenAnswer = { qId, text -> writtenAnswers[qId] = text },
+                    onPrevious = { if (currentQuestionIndex > 0) currentQuestionIndex-- },
+                    onNext = { currentQuestionIndex++ },
+                    onSubmitClick = { showSubmitConfirmation = true }
+                )
             }
         }
 
@@ -1934,201 +1769,7 @@ private fun SubmitExamConfirmationDialog(
     }
 }
 
-// -------------------------------------------------------------
-// PRE-EXAM BRIEFING COMPOSABLE
-// -------------------------------------------------------------
-@Composable
-private fun PreExamBriefing(
-    exam: Exam,
-    currentTimeMillis: Long,
-    onCancel: () -> Unit,
-    onBegin: () -> Unit
-) {
-    val canBegin = exam.isOpenForStudentAt(currentTimeMillis)
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 14.dp)
-    ) {
-        // Close / Cancel Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onCancel,
-                modifier = Modifier.testTag("exam_briefing_close_button")
-            ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Cancel", tint = Color.White)
-            }
-            Text("Examination Instructions", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
-            Spacer(Modifier.width(48.dp))
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Scrollable exam details & rules so bottom actions are never pushed off-screen
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .testTag("exam_instructions_scroll_container")
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberNavySurface),
-                border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF1E1B4B),
-                        border = BorderStroke(1.dp, Color(0xFF818CF8))
-                    ) {
-                        Text(
-                            text = exam.subjectCategory,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFA78BFA),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-
-                    Text(
-                        text = exam.title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = Color.White
-                    )
-
-                    Text(
-                        text = exam.description,
-                        fontSize = 13.sp,
-                        color = Color(0xFFCBD5E1)
-                    )
-                }
-            }
-
-            // Rules & Parameters Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B132B)),
-                border = BorderStroke(1.dp, Color(0xFF1E293B)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("Examination Guidelines", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-
-                    RuleItem(icon = Icons.Rounded.Timer, title = "Time Limit: ${exam.durationMinutes} Minutes", desc = "Timer starts immediately. Assessment auto-submits when time expires.")
-                    if (exam.availableUntilMillis > 0L) {
-                        RuleItem(
-                            icon = Icons.Rounded.Schedule,
-                            title = "Access Closes: ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)}",
-                            desc = "Exam automatically hides from the student panel once this window ends."
-                        )
-                    }
-                    RuleItem(
-                        icon = Icons.Rounded.Quiz,
-                        title = "${exam.questionBreakdownLabel} (${exam.questionsCount} Total)",
-                        desc = if (exam.hasLongQuestions) {
-                            "Includes written answer questions evaluated by your teacher. Total marks: ${exam.totalMarks}."
-                        } else {
-                            "Each question carries ${exam.questions.firstOrNull()?.marks ?: 5} marks. Total marks: ${exam.totalMarks}."
-                        }
-                    )
-                    RuleItem(icon = Icons.Rounded.WorkspacePremium, title = "Pass Criteria: ${exam.passingPercentage}% (${exam.passingMarks} Marks)", desc = "Score ${exam.passingPercentage}% or above to generate your official Verified Certificate.")
-                    RuleItem(icon = Icons.Rounded.Download, title = "PDF Certificate Download", desc = "Includes your score, award grade, official seal, and faculty digital signatures.")
-                    RuleItem(
-                        icon = Icons.Rounded.VerifiedUser,
-                        title = "Screenshot & Screen Recording Blocked",
-                        desc = "Screenshots, screen recording, and app-switcher previews are disabled during this exam for academic integrity."
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // Action Buttons pinned safely above the navigation bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = onCancel,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFF475569)),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 50.dp)
-                    .testTag("exam_briefing_cancel_button")
-            ) {
-                Text(
-                    text = "Not Now",
-                    color = Color(0xFFCBD5E1),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Button(
-                onClick = onBegin,
-                enabled = canBegin,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2563EB),
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFF1E293B),
-                    disabledContentColor = Color(0xFF64748B)
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1.35f)
-                    .heightIn(min = 50.dp)
-                    .testTag("exam_briefing_begin_button")
-            ) {
-                Text(
-                    text = "Begin Exam 🚀",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RuleItem(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, desc: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(18.dp).offset(y = 2.dp))
-        Column {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = Color.White)
-            Text(desc, fontSize = 11.sp, color = Color(0xFF94A3B8))
-        }
-    }
-}
+// PreExamBriefing moved to PreExamBriefingScreen.kt
 
 // -------------------------------------------------------------
 // EXAM REVIEW DIALOG (CORRECT/INCORRECT ANSWERS)

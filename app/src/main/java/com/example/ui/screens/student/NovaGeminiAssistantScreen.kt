@@ -65,6 +65,10 @@ import com.example.ui.MainViewModel
 import com.example.ui.StudentTab
 import com.example.ui.components.NovaRichMessageContent
 import com.example.ui.components.NovaRichTextFormatter
+import com.example.ui.theme.BodyFontFamily
+import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.PastelGlassCard
+import com.example.ui.theme.PastelTokens
 import com.example.util.NovaAttachment
 import com.example.util.NovaAttachmentHelper
 import kotlinx.coroutines.launch
@@ -110,8 +114,10 @@ fun NovaGeminiAssistantScreen(
     LaunchedEffect(Unit) { viewModel.loadNovaGeminiSession() }
 
     LaunchedEffect(messages.size, isThinking, isStreaming) {
-        val total = messages.size + if (isThinking && !isStreaming) 1 else 0
-        if (total > 0) listState.animateScrollToItem(total - 1)
+        if (messages.size > 1) {
+            val total = messages.size + if (isThinking && !isStreaming) 1 else 0
+            if (total > 0) listState.animateScrollToItem(total - 1)
+        }
     }
 
     LaunchedEffect(isTtsSpeaking) {
@@ -210,31 +216,45 @@ fun NovaGeminiAssistantScreen(
         )
     }
 
+    val studentProfile by viewModel.studentProfile.collectAsState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("nova_gemini_assistant_screen")
     ) {
         Column(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
         ) {
-            // 1. Top Header
-        NovaAssistantTopBar(
-            voicePersonaName = selectedPersona.displayName,
-            voiceAccentLabel = selectedPersona.shortAccentLabel,
-            isSpeaking = isTtsSpeaking,
-            voiceReplyEnabled = voiceReplyEnabled,
-            historyCount = chatHistory.size,
-            onOpenVoiceStudio = { showVoiceStudio = true },
-            onToggleVoice = { viewModel.setAiVoiceReplyEnabled(!voiceReplyEnabled) },
-            onOpenHistory = { showHistorySheet = true },
-            onNewChat = {
-                val savedPrevious = viewModel.clearNovaGeminiSession()
-                if (savedPrevious) {
-                    Toast.makeText(context, "Previous chat saved to History", Toast.LENGTH_SHORT).show()
-                }
+            // 1. Shared Speakly Brand Header
+            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                StudentBrandHeader(
+                    xpPoints = studentProfile.xpPoints,
+                    notificationCount = 0,
+                    lightTextOnDarkHeader = false,
+                    onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
+                    onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                )
             }
-        )
+
+            // Compact Nova controls row (Voice Studio, History, Sound, New Chat)
+            NovaAssistantTopBar(
+                voicePersonaName = selectedPersona.displayName,
+                voiceAccentLabel = selectedPersona.shortAccentLabel,
+                isSpeaking = isTtsSpeaking,
+                voiceReplyEnabled = voiceReplyEnabled,
+                historyCount = chatHistory.size,
+                onOpenVoiceStudio = { showVoiceStudio = true },
+                onToggleVoice = { viewModel.setAiVoiceReplyEnabled(!voiceReplyEnabled) },
+                onOpenHistory = { showHistorySheet = true },
+                onNewChat = {
+                    val savedPrevious = viewModel.clearNovaGeminiSession()
+                    if (savedPrevious) {
+                        Toast.makeText(context, "Previous chat saved to History", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            )
 
         // 2. Mode Chips + Response Language Selector Strip
         val languageOptions = remember {
@@ -260,12 +280,13 @@ fun NovaGeminiAssistantScreen(
                 Box {
                     val isCustomLang = responseLanguage != "Auto"
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = if (isCustomLang) Color(0xFF0F4C5C) else Color(0xFF1A1242),
+                        shape = RoundedCornerShape(50),
+                        color = if (isCustomLang) PastelTokens.RoyalPurple else Color.White.copy(alpha = 0.92f),
                         border = BorderStroke(
-                            1.dp,
-                            if (isCustomLang) Color(0xFF2DD4BF) else Color(0xFF6366F1).copy(alpha = 0.7f)
+                            1.2.dp,
+                            if (isCustomLang) Color.White.copy(alpha = 0.7f) else PastelTokens.CardBorder
                         ),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
                             .clickable { showLanguageMenu = true }
                             .testTag("nova_language_selector_btn")
@@ -278,14 +299,14 @@ fun NovaGeminiAssistantScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Translate,
                                 contentDescription = "Response Language",
-                                tint = if (isCustomLang) Color(0xFF5EEAD4) else Color(0xFF67E8F9),
+                                tint = if (isCustomLang) Color.White else PastelTokens.RoyalPurple,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = "$activeLanguageLabel ▾",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = if (isCustomLang) Color.White else PastelTokens.DeepIndigoText
                             )
                         }
                     }
@@ -293,7 +314,7 @@ fun NovaGeminiAssistantScreen(
                     DropdownMenu(
                         expanded = showLanguageMenu,
                         onDismissRequest = { showLanguageMenu = false },
-                        modifier = Modifier.background(Color(0xFF18113A))
+                        modifier = Modifier.background(Color.White)
                     ) {
                         languageOptions.forEach { (key, label) ->
                             val isSelected = responseLanguage == key
@@ -307,13 +328,13 @@ fun NovaGeminiAssistantScreen(
                                             text = if (key == "Assamese") "অসমীয়া (Assamese)" else label,
                                             fontSize = 13.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color(0xFF5EEAD4) else Color.White
+                                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText
                                         )
                                         if (isSelected) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Check,
                                                 contentDescription = "Selected",
-                                                tint = Color(0xFF5EEAD4),
+                                                tint = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -334,13 +355,19 @@ fun NovaGeminiAssistantScreen(
             items(modes) { (modeName, emoji) ->
                 val selected = activeMode == modeName
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = if (selected) Color(0xFF312E81) else Color(0xFF140D32),
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) Color.Transparent else Color.White.copy(alpha = 0.92f),
                     border = BorderStroke(
-                        1.dp,
-                        if (selected) Color(0xFF38BDF8) else Color(0xFF4338CA).copy(alpha = 0.55f)
+                        1.2.dp,
+                        if (selected) Color.White.copy(alpha = 0.7f) else PastelTokens.CardBorder
                     ),
+                    shadowElevation = if (selected) 5.dp else 2.dp,
                     modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .then(
+                            if (selected) Modifier.background(PastelTokens.PrimaryPurpleGrad)
+                            else Modifier
+                        )
                         .clickable { viewModel.setNovaGeminiMode(modeName) }
                         .testTag("nova_mode_${modeName.lowercase().replace(" ", "_")}")
                 ) {
@@ -349,12 +376,14 @@ fun NovaGeminiAssistantScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(text = emoji, fontSize = 13.sp)
+                        Text(text = emoji, fontSize = 12.5.sp)
                         Text(
                             text = modeName,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) Color.White else Color(0xFFCBD5E1)
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) Color.White else PastelTokens.DeepIndigoText,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -378,9 +407,8 @@ fun NovaGeminiAssistantScreen(
                         onPromptClick = { viewModel.sendNovaGeminiMessage(it) }
                     )
                 }
-            }
-
-            items(messages, key = { it.id }) { msg ->
+            } else {
+                items(messages, key = { it.id }) { msg ->
                 if (msg.isNova) {
                     val isThisPlaying = isTtsSpeaking && activeSpeakingMessageId == msg.id
                     NovaGeminiResponseCard(
@@ -409,6 +437,7 @@ fun NovaGeminiAssistantScreen(
                     )
                 }
             }
+            }
 
             if (isThinking && !isStreaming) {
                 item { NovaThinkingIndicator() }
@@ -417,13 +446,12 @@ fun NovaGeminiAssistantScreen(
 
         // 4. Expandable Camera / Image / File Sheet when '+' is tapped + Pending Attachments
         AnimatedVisibility(visible = showAttachmentOptions) {
-            Surface(
+            PastelGlassCard(
                 shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF140D32),
-                border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.7f)),
+                borderColor = PastelTokens.CardBorderStrong,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
                     .testTag("nova_gemini_attachment_menu")
             ) {
                 Row(
@@ -520,57 +548,32 @@ fun NovaGeminiAssistantScreen(
             }
         }
 
-        // 5. Sleek Single-Row Input Bar: [+] [Mic]  [Ask Nova AI anything...]  [Send]
+        // 5. Frosted White Pill Input Bar: [Mic] [+] [Ask Nova AI anything...] [Send]
         Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = Color(0xFF140D32),
-            border = BorderStroke(
-                1.4.dp,
-                Brush.horizontalGradient(listOf(Color(0xFF06B6D4), Color(0xFF6366F1), Color(0xFFEC4899)))
-            ),
+            shape = RoundedCornerShape(50),
+            color = Color.White.copy(alpha = 0.96f),
+            border = BorderStroke(1.4.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 8.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp)
                 .testTag("nova_gemini_input_bar")
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 7.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // '+' Plus Icon Button (toggles Camera, Image, File options)
+                // Mic Icon Button (Purple circle matching screenshot)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
                         .background(
-                            if (showAttachmentOptions) Color(0xFF4F46E5).copy(alpha = 0.65f)
-                            else Color(0xFF312E81).copy(alpha = 0.55f)
-                        )
-                        .clickable { showAttachmentOptions = !showAttachmentOptions }
-                        .testTag("nova_gemini_plus_btn")
-                ) {
-                    Icon(
-                        imageVector = if (showAttachmentOptions) Icons.Rounded.Close else Icons.Rounded.Add,
-                        contentDescription = if (showAttachmentOptions) "Close attachments" else "Attach camera, image or file",
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-
-                Spacer(Modifier.width(5.dp))
-
-                // Mic Icon Button placed near '+' Plus icon
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isListening) Color(0xFFDC2626).copy(alpha = 0.25f)
-                            else Color(0xFF312E81).copy(alpha = 0.55f)
+                            if (isListening) Brush.linearGradient(listOf(PastelTokens.SoftRed, Color(0xFFDC2626)))
+                            else PastelTokens.PrimaryPurpleVerticalGrad
                         )
                         .clickable {
                             val hasPerm = ContextCompat.checkSelfPermission(
@@ -586,7 +589,28 @@ fun NovaGeminiAssistantScreen(
                     Icon(
                         imageVector = if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
                         contentDescription = if (isListening) "Stop Listening" else "Voice Prompt",
-                        tint = if (isListening) Color(0xFFF87171) else Color(0xFF67E8F9),
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Spacer(Modifier.width(5.dp))
+
+                // '+' Plus Icon Button (Camera / Image / File attachments)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(PastelTokens.TintLavenderBg)
+                        .border(1.dp, PastelTokens.CardBorder, CircleShape)
+                        .clickable { showAttachmentOptions = !showAttachmentOptions }
+                        .testTag("nova_gemini_plus_btn")
+                ) {
+                    Icon(
+                        imageVector = if (showAttachmentOptions) Icons.Rounded.Close else Icons.Rounded.Add,
+                        contentDescription = if (showAttachmentOptions) "Close attachments" else "Attach camera, image or file",
+                        tint = PastelTokens.RoyalPurple,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -600,9 +624,9 @@ fun NovaGeminiAssistantScreen(
                 ) {
                     if (inputText.isEmpty()) {
                         Text(
-                            text = if (isListening) "Listening... speak your question" else "Ask Nova AI anything...",
-                            color = if (isListening) Color(0xFF67E8F9) else Color(0xFF94A3B8),
-                            fontSize = 14.sp,
+                            text = if (isListening) "Listening... speak now" else "Ask Nova AI anything...",
+                            color = if (isListening) PastelTokens.RoyalPurple else PastelTokens.MutedLavenderText,
+                            fontSize = 13.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -610,9 +634,9 @@ fun NovaGeminiAssistantScreen(
                     BasicTextField(
                         value = inputText,
                         onValueChange = { inputText = it },
-                        textStyle = TextStyle(color = Color.White, fontSize = 14.sp, lineHeight = 20.sp),
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp, lineHeight = 20.sp),
                         maxLines = 4,
-                        cursorBrush = SolidColor(Color(0xFF38BDF8)),
+                        cursorBrush = SolidColor(PastelTokens.RoyalPurple),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(
                             onSend = {
@@ -636,13 +660,13 @@ fun NovaGeminiAssistantScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
                         .background(
                             when {
-                                isThinking -> SolidColor(Color(0xFFDC2626))
-                                canSend -> Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF7C3AED)))
-                                else -> SolidColor(Color(0xFF1E293B))
+                                isThinking -> SolidColor(PastelTokens.SoftRed)
+                                canSend -> PastelTokens.PrimaryPurpleVerticalGrad
+                                else -> Brush.linearGradient(listOf(Color(0xFFB388FF), Color(0xFF9155FD)))
                             }
                         )
                         .clickable(enabled = isThinking || canSend) {
@@ -658,9 +682,9 @@ fun NovaGeminiAssistantScreen(
                         .testTag("nova_gemini_send_btn")
                 ) {
                     Icon(
-                        imageVector = if (isThinking) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                        imageVector = if (isThinking) Icons.Rounded.Stop else Icons.Rounded.Send,
                         contentDescription = if (isThinking) "Stop generating" else "Send Prompt",
-                        tint = if (isThinking || canSend) Color.White else Color(0xFF64748B),
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -727,71 +751,44 @@ private fun NovaAssistantTopBar(
     onOpenHistory: () -> Unit,
     onNewChat: () -> Unit
 ) {
-    Surface(
-        color = Color(0xFF0D0826).copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, Color(0xFF312E81).copy(alpha = 0.65f)),
-        modifier = Modifier.fillMaxWidth()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.White.copy(alpha = 0.90f),
+            border = BorderStroke(1.dp, PastelTokens.CardBorder),
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .clickable { onOpenVoiceStudio() }
+                .testTag("nova_voice_selector_btn")
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            if (isSpeaking) listOf(Color(0xFFEC4899), Color(0xFF38BDF8), Color(0xFFA855F7))
-                            else listOf(Color(0xFF06B6D4), Color(0xFF6366F1), Color(0xFFEC4899))
-                        )
-                    )
-                    .padding(2.dp),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_nova_ai_robot),
-                    contentDescription = "Nova AI",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                Icon(
+                    imageVector = Icons.Rounded.RecordVoiceOver,
+                    contentDescription = "Change Voice",
+                    tint = PastelTokens.RoyalPurple,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = if (isSpeaking) "$voicePersonaName speaking..." else "$voicePersonaName • $voiceAccentLabel ▾",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PastelTokens.DeepIndigoText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.width(9.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Nova AI • $voicePersonaName", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF1E1644),
-                    border = BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .clickable { onOpenVoiceStudio() }
-                        .testTag("nova_voice_selector_btn")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.RecordVoiceOver,
-                            contentDescription = "Change Female Voice",
-                            tint = Color(0xFFF472B6),
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = if (isSpeaking) "$voicePersonaName speaking..." else "$voiceAccentLabel (Female) ▾",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFFCE7F3),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onOpenHistory,
                 modifier = Modifier
@@ -801,15 +798,35 @@ private fun NovaAssistantTopBar(
                 Icon(
                     imageVector = Icons.Rounded.History,
                     contentDescription = "Chat History",
-                    tint = if (historyCount > 0) Color(0xFFE0E7FF) else Color(0xFF94A3B8),
-                    modifier = Modifier.size(21.dp)
+                    tint = if (historyCount > 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText,
+                    modifier = Modifier.size(20.dp)
                 )
             }
-            IconButton(onClick = onToggleVoice, modifier = Modifier.size(48.dp).testTag("nova_gemini_voice_toggle_btn")) {
-                Icon(if (voiceReplyEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff, if (voiceReplyEnabled) "Disable Voice Reply" else "Enable Voice Reply", tint = if (voiceReplyEnabled) Color(0xFF67E8F9) else Color(0xFF94A3B8), modifier = Modifier.size(20.dp))
+            IconButton(
+                onClick = onToggleVoice,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("nova_gemini_voice_toggle_btn")
+            ) {
+                Icon(
+                    if (voiceReplyEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                    if (voiceReplyEnabled) "Disable Voice Reply" else "Enable Voice Reply",
+                    tint = if (voiceReplyEnabled) PastelTokens.RoyalPurple else PastelTokens.MutedLavenderText,
+                    modifier = Modifier.size(20.dp)
+                )
             }
-            IconButton(onClick = onNewChat, modifier = Modifier.size(48.dp).testTag("nova_gemini_new_chat_btn")) {
-                Icon(Icons.Rounded.AddComment, "New Chat", tint = Color(0xFFE0E7FF), modifier = Modifier.size(20.dp))
+            IconButton(
+                onClick = onNewChat,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("nova_gemini_new_chat_btn")
+            ) {
+                Icon(
+                    Icons.Rounded.AddComment,
+                    "New Chat",
+                    tint = PastelTokens.RoyalPurple,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
@@ -825,22 +842,22 @@ private fun ComposerActionChip(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF1E1644),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.2.dp, PastelTokens.CardBorder),
         modifier = modifier
-            .defaultMinSize(minHeight = 38.dp)
+            .defaultMinSize(minHeight = 42.dp)
             .clickable { onClick() }
             .testTag(testTag)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Icon(imageVector = icon, contentDescription = label, tint = accentColor, modifier = Modifier.size(16.dp))
+            Icon(imageVector = icon, contentDescription = label, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text(text = label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(text = label, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -852,8 +869,8 @@ private fun PendingAttachmentChip(
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = Color(0xFF1F164B),
-        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f))
+        color = Color.White,
+        border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -868,16 +885,16 @@ private fun PendingAttachmentChip(
                     modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
                 )
             } else {
-                Icon(Icons.Rounded.Description, attachment.displayName, tint = Color(0xFF34D399), modifier = Modifier.size(22.dp))
+                Icon(Icons.Rounded.Description, attachment.displayName, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(22.dp))
             }
             Column(modifier = Modifier.widthIn(max = 120.dp)) {
-                Text(attachment.displayName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(attachment.displayName, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (attachment.sizeLabel.isNotBlank()) {
-                    Text(attachment.sizeLabel, fontSize = 9.5.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                    Text(attachment.sizeLabel, fontSize = 9.5.sp, color = PastelTokens.MidVioletText, maxLines = 1)
                 }
             }
-            IconButton(onClick = onRemove, modifier = Modifier.size(22.dp)) {
-                Icon(Icons.Rounded.Close, "Remove attachment", tint = Color(0xFFF87171), modifier = Modifier.size(14.dp))
+            IconButton(onClick = onRemove, modifier = Modifier.size(24.dp)) {
+                Icon(Icons.Rounded.Close, "Remove attachment", tint = PastelTokens.SoftRed, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -889,36 +906,143 @@ private fun NovaGeminiHeroCard(
     starterPrompts: List<StarterPrompt>,
     onPromptClick: (String) -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF150E36).copy(alpha = 0.92f),
-        border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA855F7)))),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp))
-                Column {
-                    Text("Hello $studentName, ask Nova AI anything", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Science, Math, Coding, GK, Writing, Photos & English", fontSize = 11.sp, color = Color(0xFF94A3B8))
+    val firstName = studentName.trim().ifBlank { "Friend" }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Frosted Lavender Hero Banner with waving AI robot left
+        PastelGlassCard(
+            shape = RoundedCornerShape(24.dp),
+            backgroundBrush = Brush.horizontalGradient(
+                listOf(Color(0xFFEBD9FF), Color(0xFFF6EBFF), Color(0xFFF9E5FA))
+            ),
+            borderColor = PastelTokens.CardBorderStrong,
+            elevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.nova_banner_robot_1797765849445),
+                    contentDescription = "Nova AI Robot",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .size(104.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Hello $firstName,\nask Nova AI anything",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 17.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PastelTokens.DeepIndigoText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text("✨", fontSize = 18.sp)
+                    }
+                    Text(
+                        text = "Science, Math, Coding, GK, Writing, Photos & English",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        color = PastelTokens.MidVioletText
+                    )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                starterPrompts.forEach { item ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF1F164B),
-                        border = BorderStroke(1.dp, Color(0xFF4338CA).copy(alpha = 0.7f)),
-                        modifier = Modifier.fillMaxWidth().clickable { onPromptClick(item.prompt) }
+        }
+
+        // Suggested Starter Prompt Cards matching screenshot
+        val promptStyles = listOf(
+            Triple(Icons.Rounded.Psychology, Color(0xFFF472B6), PastelTokens.TintLavenderBg),
+            Triple(Icons.Rounded.Calculate, Color(0xFF6366F1), PastelTokens.TintBlueBg),
+            Triple(Icons.Rounded.Code, Color(0xFF0EA5E9), PastelTokens.TintCyanBg),
+            Triple(Icons.Rounded.Palette, Color(0xFFF59E0B), PastelTokens.TintPeachBg),
+            Triple(Icons.Rounded.PhotoCamera, Color(0xFFA855F7), PastelTokens.TintPinkBg)
+        )
+        starterPrompts.forEachIndexed { index, item ->
+            val (icon, iconTint, circleBg) = promptStyles[index % promptStyles.size]
+            val cleanTitle = item.title.replace(Regex("^[^A-Za-z0-9]+\\s*"), "")
+            PastelGlassCard(
+                shape = RoundedCornerShape(22.dp),
+                backgroundBrush = Brush.horizontalGradient(
+                    listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF7F0FF).copy(alpha = 0.95f))
+                ),
+                borderColor = PastelTokens.CardBorder,
+                elevation = 5.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPromptClick(item.prompt) }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(circleBg)
+                            .border(1.5.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.title, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
-                                Text(item.prompt, fontSize = 11.5.sp, color = Color(0xFFCBD5E1), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Icon(Icons.Rounded.ArrowForwardIos, null, tint = Color(0xFF818CF8), modifier = Modifier.size(14.dp))
-                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = cleanTitle,
+                            tint = iconTint,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            cleanTitle,
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                        Text(
+                            item.prompt,
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = PastelTokens.MidVioletText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(PastelTokens.TintLavenderBg)
+                            .border(1.dp, PastelTokens.CardBorderStrong, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "Ask",
+                            tint = PastelTokens.RoyalPurple,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
@@ -931,9 +1055,12 @@ private fun NovaGeminiUserBubble(message: NovaChatMessage, thumbnail: Bitmap?) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Surface(
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-            color = Color(0xFF3730A3),
-            border = BorderStroke(1.dp, Color(0xFF6366F1)),
-            modifier = Modifier.widthIn(max = 300.dp)
+            color = Color.Transparent,
+            shadowElevation = 4.dp,
+            modifier = Modifier
+                .widthIn(max = 300.dp)
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
+                .background(PastelTokens.PrimaryPurpleGrad)
         ) {
             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (thumbnail != null) {
@@ -945,12 +1072,12 @@ private fun NovaGeminiUserBubble(message: NovaChatMessage, thumbnail: Bitmap?) {
                     )
                 }
                 if (!message.attachmentLabel.isNullOrBlank()) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF1E1B4B)) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.22f)) {
                         Text(
                             text = message.attachmentLabel,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF67E8F9),
+                            color = Color.White,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
@@ -972,46 +1099,49 @@ private fun NovaGeminiResponseCard(
     onToggleAudio: () -> Unit,
     onCopy: () -> Unit
 ) {
-    Surface(
+    PastelGlassCard(
         shape = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 20.dp),
-        color = Color(0xFF171133),
-        border = BorderStroke(1.dp, Color(0xFF4C2A85)),
+        backgroundBrush = Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF3ECFF).copy(alpha = 0.95f))
+        ),
+        borderColor = PastelTokens.CardBorderStrong,
+        elevation = 4.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
-                Text("Nova AI", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF67E8F9))
+                Icon(Icons.Rounded.AutoAwesome, null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
+                Text("Nova AI", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                 if (!message.hint.isNullOrBlank()) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFF281A54)) {
-                        Text(message.hint, fontSize = 10.sp, color = Color(0xFFC4B5FD), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    Surface(shape = RoundedCornerShape(8.dp), color = PastelTokens.TintLavenderBg) {
+                        Text(message.hint, fontSize = 10.sp, color = PastelTokens.MidVioletText, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                     }
                 }
             }
             SelectionContainer {
-                NovaRichMessageContent(rawText = message.text)
+                NovaRichMessageContent(rawText = message.text, darkTheme = false)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF23184A),
-                    border = BorderStroke(1.dp, Color(0xFF5B21B6).copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(50),
+                    color = PastelTokens.TintLavenderBg,
+                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                     modifier = Modifier.defaultMinSize(minHeight = 36.dp).clickable { onToggleAudio() }
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(if (isPlayingAudio) Icons.Rounded.Stop else Icons.Rounded.VolumeUp, if (isPlayingAudio) "Stop Audio" else "Listen", tint = Color(0xFF67E8F9), modifier = Modifier.size(15.dp))
-                        Text(if (isPlayingAudio) "Stop" else "Listen", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE0E7FF))
+                    Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(if (isPlayingAudio) Icons.Rounded.Stop else Icons.Rounded.VolumeUp, if (isPlayingAudio) "Stop Audio" else "Listen", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(15.dp))
+                        Text(if (isPlayingAudio) "Stop" else "Listen", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF23184A),
-                    border = BorderStroke(1.dp, Color(0xFF5B21B6).copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(50),
+                    color = PastelTokens.TintLavenderBg,
+                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                     modifier = Modifier.defaultMinSize(minHeight = 36.dp).clickable { onCopy() }
                 ) {
-                    Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(Icons.Rounded.ContentCopy, "Copy response", tint = Color(0xFFC4B5FD), modifier = Modifier.size(14.dp))
-                        Text("Copy", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE0E7FF))
+                    Row(modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Rounded.ContentCopy, "Copy response", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(14.dp))
+                        Text("Copy", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                     }
                 }
             }
@@ -1028,15 +1158,14 @@ private fun NovaThinkingIndicator() {
         animationSpec = infiniteRepeatable(animation = tween(650, easing = EaseInOutSine), repeatMode = RepeatMode.Reverse),
         label = "thinking_alpha"
     )
-    Surface(
+    PastelGlassCard(
         shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF171133),
-        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = alpha * 0.7f)),
+        borderColor = PastelTokens.SoftViolet.copy(alpha = alpha),
         modifier = Modifier.fillMaxWidth(0.75f)
     ) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CircularProgressIndicator(strokeWidth = 2.dp, color = Color(0xFF38BDF8), modifier = Modifier.size(16.dp))
-            Text("Nova AI is thinking...", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFBAE6FD).copy(alpha = alpha))
+            CircularProgressIndicator(strokeWidth = 2.dp, color = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
+            Text("Nova AI is thinking...", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText.copy(alpha = alpha))
         }
     }
 }

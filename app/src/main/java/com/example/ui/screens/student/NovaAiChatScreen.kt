@@ -60,6 +60,14 @@ import com.example.data.model.SpeakingEvaluation
 import com.example.data.model.SpeakingPrompt
 import com.example.service.SpeechState
 import com.example.ui.MainViewModel
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import com.example.ui.theme.BodyFontFamily
+import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.PastelGlassCard
+import com.example.ui.theme.PastelTokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -202,35 +210,78 @@ fun NovaAiChatScreen(
         label = "aura_alpha"
     )
 
-    // Background gradient: dark night purple into glowing horizon
+    // Dreamy bright pastel orchid-lavender-to-white silk wave background matching screenshot
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF09061A), // deep space purple
-                        Color(0xFF0F0B28),
-                        Color(0xFF190E38),
-                        Color(0xFF28114E), // horizon glow
-                        Color(0xFF120826)
+                        Color(0xFFA666FF),
+                        Color(0xFFCDA0FF),
+                        Color(0xFFEDD9FF),
+                        Color(0xFFF6ECFF),
+                        Color(0xFFE7CEFF)
                     )
                 )
             )
-            .statusBarsPadding()
-            .navigationBarsPadding()
             .testTag("nova_ai_chat_screen")
     ) {
+        // Sweeping translucent lavender/pink silk light waves
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val upperWave = Path().apply {
+                moveTo(0f, h * 0.24f)
+                cubicTo(w * 0.30f, h * 0.14f, w * 0.72f, h * 0.30f, w, h * 0.16f)
+                lineTo(w, h * 0.42f)
+                cubicTo(w * 0.65f, h * 0.50f, w * 0.32f, h * 0.34f, 0f, h * 0.46f)
+                close()
+            }
+            drawPath(
+                path = upperWave,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFFFFFFFF).copy(alpha = 0.26f),
+                        Color(0xFFFCE7F3).copy(alpha = 0.34f),
+                        Color(0xFFFFFFFF).copy(alpha = 0.20f)
+                    )
+                )
+            )
+            val lowerWave = Path().apply {
+                moveTo(0f, h * 0.66f)
+                cubicTo(w * 0.38f, h * 0.54f, w * 0.68f, h * 0.74f, w, h * 0.62f)
+                lineTo(w, h * 0.88f)
+                cubicTo(w * 0.62f, h * 0.96f, w * 0.30f, h * 0.80f, 0f, h * 0.90f)
+                close()
+            }
+            drawPath(
+                path = lowerWave,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFFF9A8D4).copy(alpha = 0.28f),
+                        Color(0xFFFFFFFF).copy(alpha = 0.36f),
+                        Color(0xFFD8B4FE).copy(alpha = 0.28f)
+                    )
+                )
+            )
+            // Subtle dreamy sparkle dots
+            drawCircle(Color.White.copy(alpha = 0.65f), radius = 3.dp.toPx(), center = Offset(w * 0.12f, h * 0.56f))
+            drawCircle(Color.White.copy(alpha = 0.70f), radius = 2.5.dp.toPx(), center = Offset(w * 0.88f, h * 0.54f))
+            drawCircle(Color.White.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = Offset(w * 0.92f, h * 0.66f))
+            drawCircle(Color.White.copy(alpha = 0.60f), radius = 2.2.dp.toPx(), center = Offset(w * 0.08f, h * 0.68f))
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(6.dp))
 
             // =========================================================================
-            // 1. TOP HEADER BAR matching screenshot
+            // 1. TOP HEADER BAR matching pastel Nova AI • Speak screenshot
             // =========================================================================
             Row(
                 modifier = Modifier
@@ -238,91 +289,107 @@ fun NovaAiChatScreen(
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Back Button
-                IconButton(
-                    onClick = onBack,
+                // Glossy circular purple Back Button
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0xFF6B21E8).copy(alpha = 0.45f),
+                            spotColor = Color(0xFF6B21E8).copy(alpha = 0.45f)
+                        )
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
+                            )
+                        )
+                        .border(1.8.dp, Color.White.copy(alpha = 0.82f), CircleShape)
+                        .clickable { onBack() }
                         .testTag("nova_chat_back_btn")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = Color.White,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
 
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(8.dp))
 
-                // Robot Avatar with glowing neon ring
+                // Owl Mascot Avatar with glowing lavender/white ring
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier
+                        .size(50.dp)
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0xFF7C3AED).copy(alpha = 0.4f),
+                            spotColor = Color(0xFF7C3AED).copy(alpha = 0.4f)
+                        )
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .padding(2.dp)
+                        .clip(CircleShape)
+                        .border(1.5.dp, Color(0xFFC4B5FD), CircleShape)
                 ) {
-                    // Soft neon circle
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(
-                                        Color(0xFF8B5CF6).copy(alpha = 0.5f),
-                                        Color(0xFF4C1D95).copy(alpha = 0.2f)
-                                    )
-                                )
-                            )
-                    )
                     Image(
-                        painter = painterResource(id = R.drawable.img_nova_ai_robot),
+                        painter = painterResource(id = R.drawable.owl_brand_mascot_1797765877696),
                         contentDescription = "Nova AI",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(40.dp)
+                            .fillMaxSize()
                             .clip(CircleShape)
-                            .border(1.5.dp, Color(0xFF818CF8), CircleShape)
                     )
                 }
 
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(9.dp))
 
-                // Header Title & Clickable Indian Female Voice Chip
+                // Header Title & Clickable Voice Selector Pill
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Nova AI • ${selectedPersona.displayName}",
+                        text = "Nova AI • Speak",
+                        fontFamily = DisplayFontFamily,
                         fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
-                        letterSpacing = 0.2.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF1E1438),
-                        border = BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.45f)),
+                    Spacer(Modifier.height(2.dp))
+                    Box(
                         modifier = Modifier
-                            .padding(top = 2.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF9333EA), Color(0xFF6B21E8))
+                                )
+                            )
+                            .border(1.2.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(50))
                             .clickable { showVoiceStudio = true }
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                             .testTag("nova_chat_voice_selector_btn")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.RecordVoiceOver,
                                 contentDescription = "Select Female Voice",
-                                tint = Color(0xFFF472B6),
-                                modifier = Modifier.size(11.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = "${selectedPersona.displayName} • ${selectedPersona.shortAccentLabel} ▾",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFCE7F3),
+                                fontFamily = BodyFontFamily,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -330,56 +397,78 @@ fun NovaAiChatScreen(
                     }
                 }
 
-                // Restart Conversation Button
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1E1438),
-                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.5f)),
+                Spacer(Modifier.width(6.dp))
+
+                // Glossy Purple Restart Button
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .height(34.dp)
+                        .defaultMinSize(minHeight = 36.dp)
+                        .shadow(
+                            elevation = 5.dp,
+                            shape = RoundedCornerShape(50),
+                            ambientColor = Color(0xFF7C3AED).copy(alpha = 0.4f),
+                            spotColor = Color(0xFF7C3AED).copy(alpha = 0.4f)
+                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
+                            )
+                        )
+                        .border(1.4.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(50))
                         .clickable { showRestartConfirmDialog = true }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                         .testTag("restart_conversation_btn")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
                             contentDescription = "Restart Conversation",
-                            tint = Color(0xFFC084FC),
+                            tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
                             text = "Restart",
+                            fontFamily = DisplayFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFE9D5FF)
+                            color = Color.White,
+                            maxLines = 1
                         )
                     }
                 }
 
                 Spacer(Modifier.width(6.dp))
 
-                // Flame Streak Capsule (🔥 0)
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1E1438),
-                    border = BorderStroke(1.dp, Color(0xFF432C6E)),
-                    modifier = Modifier.height(34.dp)
+                // Dark Plum Streak Pill matching screenshot (🔥 0)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 36.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF4C226D), Color(0xFF2D1247))
+                            )
+                        )
+                        .border(1.4.dp, Color(0xFFFFCA62), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(text = "🔥", fontSize = 15.sp)
+                        Text(text = "🔥", fontSize = 14.sp)
                         Text(
                             text = "${studentProfile.streakDays}",
-                            fontSize = 15.sp,
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFFFB74D)
+                            color = Color(0xFFFFDC7A)
                         )
                     }
                 }
@@ -395,79 +484,113 @@ fun NovaAiChatScreen(
             val percentVal = ((currentTurnDisplay.coerceAtMost(milestoneTurns) * 100) / milestoneTurns)
 
             // =========================================================================
-            // 2. COMPACT TOPIC & PROGRESS BANNER (Space-optimized for chat visibility)
+            // 2. FROSTED WHITE TOPIC & PROGRESS BANNER CARD
             // =========================================================================
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF1B113B).copy(alpha = 0.95f),
-                border = BorderStroke(
-                    1.2.dp,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFFA855F7),
-                            Color(0xFF6366F1),
-                            Color(0xFF38BDF8)
-                        )
-                    )
+            PastelGlassCard(
+                shape = RoundedCornerShape(24.dp),
+                backgroundBrush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.94f), Color(0xFFF6EEFF).copy(alpha = 0.92f))
                 ),
+                borderColor = Color.White,
+                borderWidth = 1.8.dp,
+                elevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("nova_active_lesson_card")
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = currentTopic.emoji.ifBlank { "⏰" },
-                            fontSize = 20.sp
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        // Circular glossy purple-ringed clock/topic badge
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
+                                    )
+                                )
+                                .padding(4.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                        ) {
+                            Text(
+                                text = currentTopic.emoji.ifBlank { "⏰" },
+                                fontSize = 20.sp
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Topic: ${currentTopic.title}",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Dynamic Multi-Turn Conversation",
-                                fontSize = 11.sp,
-                                color = Color(0xFFC4B5FD)
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF4F3885),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        // Change Topic Button
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF2E1B5B),
-                            border = BorderStroke(1.dp, Color(0xFF818CF8)),
+                        Spacer(Modifier.width(6.dp))
+                        // Glossy Purple Topics Pill Button
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .shadow(
+                                    elevation = 5.dp,
+                                    shape = RoundedCornerShape(50),
+                                    ambientColor = Color(0xFF7C3AED).copy(alpha = 0.4f),
+                                    spotColor = Color(0xFF7C3AED).copy(alpha = 0.4f)
+                                )
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
+                                    )
+                                )
+                                .border(1.3.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(50))
                                 .clickable { showTopicPickerDialog = true }
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
                                 .testTag("topic_bullseye_btn")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Text("Topics", fontSize = 11.sp, color = Color(0xFFE0E7FF), fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "Topics",
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 12.sp,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 Icon(
                                     imageVector = Icons.Rounded.Tune,
                                     contentDescription = "Change Topic",
-                                    tint = Color(0xFFC084FC),
-                                    modifier = Modifier.size(13.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
                     }
 
-                    // Progress row
+                    // Turn Progress Bar Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -475,14 +598,14 @@ fun NovaAiChatScreen(
                     ) {
                         Text(
                             text = if (currentTurnDisplay >= milestoneTurns) "Turn $currentTurnDisplay • Milestone 🏆" else "Turn $currentTurnDisplay • Live Dialogue",
+                            fontFamily = BodyFontFamily,
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFE2E8F0)
+                            fontWeight = FontWeight.Bold,
+                            color = PastelTokens.DeepIndigoText
                         )
-                        // Dynamic segmented bars matching milestoneTurns
                         Row(
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(if (milestoneTurns > 10) 1.5.dp else 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (milestoneTurns > 10) 2.dp else 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             for (i in 0 until milestoneTurns) {
@@ -490,31 +613,43 @@ fun NovaAiChatScreen(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(3.dp))
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(50))
                                         .background(
                                             if (isFilled) {
                                                 Brush.horizontalGradient(
-                                                    listOf(Color(0xFFC084FC), Color(0xFFA855F7))
+                                                    listOf(Color(0xFF9333EA), Color(0xFF6B21E8))
                                                 )
                                             } else {
-                                                SolidColor(Color(0xFF332060))
+                                                SolidColor(Color(0xFFD7C6FF))
                                             }
                                         )
                                 )
                             }
                         }
-                        Text(
-                            text = if (currentTurnDisplay >= milestoneTurns) "Goal Met!" else "$percentVal%",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFA7F3D0)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF9333EA), Color(0xFF6B21E8))
+                                    )
+                                )
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = if (currentTurnDisplay >= milestoneTurns) "Goal!" else "$percentVal%",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             // =========================================================================
             // 5. CHAT MESSAGES AREA (Scrollable)
@@ -560,24 +695,24 @@ fun NovaAiChatScreen(
                             horizontalArrangement = Arrangement.Start
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.img_nova_ai_robot),
+                                painter = painterResource(id = R.drawable.owl_brand_mascot_1797765877696),
                                 contentDescription = "Nova thinking",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .border(1.5.dp, Color(0xFF38BDF8), CircleShape)
+                                    .border(1.8.dp, Color.White, CircleShape)
                             )
                             Spacer(Modifier.width(10.dp))
-                            Surface(
+                            PastelGlassCard(
                                 shape = RoundedCornerShape(
-                                    topStart = 4.dp,
-                                    topEnd = 18.dp,
-                                    bottomEnd = 18.dp,
-                                    bottomStart = 18.dp
+                                    topStart = 6.dp,
+                                    topEnd = 20.dp,
+                                    bottomEnd = 20.dp,
+                                    bottomStart = 20.dp
                                 ),
-                                color = Color(0xFF1C133B),
-                                border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.65f))
+                                borderColor = Color.White,
+                                elevation = 6.dp
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -586,14 +721,14 @@ fun NovaAiChatScreen(
                                 ) {
                                     CircularProgressIndicator(
                                         strokeWidth = 2.2.dp,
-                                        color = Color(0xFF38BDF8),
+                                        color = PastelTokens.RoyalPurple,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "Nova is replying...",
                                         fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = Color(0xFFE0F2FE)
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText
                                     )
                                 }
                             }
@@ -605,7 +740,7 @@ fun NovaAiChatScreen(
             Spacer(Modifier.height(8.dp))
 
             // =========================================================================
-            // 6. GLOWING NEON MICROPHONE SECTION with Pulsing Waveforms
+            // 6. GLOWING PASTEL MICROPHONE STAGE with Animated Purple Waveforms
             // =========================================================================
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -616,7 +751,6 @@ fun NovaAiChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    // Left Waveform Bars
                     ChatWaveformVisualizer(
                         modifier = Modifier.weight(1f),
                         isActive = isListening || isTtsPlaying
@@ -624,64 +758,64 @@ fun NovaAiChatScreen(
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Multi-Ring Glowing Neon Microphone Button
+                    // Multi-Ring Glowing Pastel Gradient Microphone Button
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(86.dp)
+                            .size(96.dp)
                             .scale(pulseScale)
                             .testTag("nova_mic_button")
                     ) {
-                        // Outermost diffused neon aura
+                        // Outer white-lavender diffused glow aura
                         Box(
                             modifier = Modifier
-                                .size(86.dp)
+                                .size(96.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.radialGradient(
                                         listOf(
-                                            Color(0xFF8B5CF6).copy(alpha = auraAlpha),
-                                            Color(0xFF38BDF8).copy(alpha = auraAlpha * 0.4f),
+                                            Color.White.copy(alpha = auraAlpha * 0.9f),
+                                            Color(0xFFF0ABFC).copy(alpha = auraAlpha * 0.5f),
                                             Color.Transparent
                                         )
                                     )
                                 )
                         )
 
-                        // Middle neon ring
+                        // Middle crisp glowing double ring
                         Box(
                             modifier = Modifier
-                                .size(70.dp)
+                                .size(78.dp)
                                 .clip(CircleShape)
                                 .border(
-                                    2.dp,
-                                    Brush.sweepGradient(
-                                        listOf(
-                                            Color(0xFF60A5FA),
-                                            Color(0xFFC084FC),
-                                            Color(0xFFA855F7),
-                                            Color(0xFF38BDF8)
-                                        )
-                                    ),
+                                    2.5.dp,
+                                    Color.White.copy(alpha = 0.85f),
                                     CircleShape
                                 )
                         )
 
-                        // Inner circular action button
+                        // Inner vibrant Cyan → Royal Violet → Magenta mic circle
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(60.dp)
+                                .size(66.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = CircleShape,
+                                    ambientColor = Color(0xFF7C3AED),
+                                    spotColor = Color(0xFFEC4899)
+                                )
                                 .clip(CircleShape)
                                 .background(
                                     Brush.verticalGradient(
                                         listOf(
-                                            Color(0xFF38BDF8),
-                                            Color(0xFF4F46E5),
-                                            Color(0xFF7C3AED)
+                                            Color(0xFF5CE1FF),
+                                            Color(0xFF6B4EFF),
+                                            Color(0xFFD926F8)
                                         )
                                     )
                                 )
+                                .border(2.dp, Color.White.copy(alpha = 0.82f), CircleShape)
                                 .clickable(enabled = !isAiEvaluating || isListening) {
                                     val hasPerm = ContextCompat.checkSelfPermission(
                                         context,
@@ -703,14 +837,13 @@ fun NovaAiChatScreen(
                                 imageVector = if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
                                 contentDescription = if (isListening) "Stop Speaking" else "Tap to Speak",
                                 tint = Color.White,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }
 
                     Spacer(Modifier.width(8.dp))
 
-                    // Right Waveform Bars
                     ChatWaveformVisualizer(
                         modifier = Modifier.weight(1f),
                         isActive = isListening || isTtsPlaying
@@ -719,18 +852,17 @@ fun NovaAiChatScreen(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Microphone Status / Action Label
                 Text(
                     text = when {
                         isListening -> "Listening... speak now 🎙️"
                         isAiEvaluating -> "Nova AI is evaluating..."
                         else -> "Tap to speak"
                     },
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isListening) Color(0xFF67E8F9) else Color(0xFFE2E8F0),
+                    fontFamily = DisplayFontFamily,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isListening) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText,
                     modifier = Modifier.clickable {
-                        // Quick simulation option for emulator users
                         if (!isListening && !isAiEvaluating) {
                             val activeQ = viewModel.activeCoachQuestion.value.ifBlank { currentTopic.question }
                             val usableCurrent = currentExamples.firstOrNull()?.takeIf {
@@ -747,58 +879,59 @@ fun NovaAiChatScreen(
             Spacer(Modifier.height(10.dp))
 
             // =========================================================================
-            // 7. BOTTOM SEARCH / QUICK TEXT INPUT FIELD
+            // 7. FROSTED WHITE PILL INPUT BAR with Always-Visible Purple Send Button
             // =========================================================================
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF140D32),
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF7C3AED),
-                            Color(0xFFA855F7),
-                            Color(0xFF6366F1)
-                        )
-                    )
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(48.dp)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(50),
+                        ambientColor = Color(0xFF7C3AED).copy(alpha = 0.22f),
+                        spotColor = Color(0xFF7C3AED).copy(alpha = 0.22f)
+                    )
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.72f))
+                    .border(2.dp, Color.White, RoundedCornerShape(50))
                     .testTag("nova_bottom_input")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 14.dp),
+                        .padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ChatBubbleOutline,
                         contentDescription = "Type response",
-                        tint = Color(0xFFC4B5FD),
+                        tint = PastelTokens.DeepIndigoText,
                         modifier = Modifier.size(20.dp)
                     )
 
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
 
                     Box(modifier = Modifier.weight(1f)) {
                         if (bottomInputText.isEmpty()) {
                             Text(
                                 text = "Type your response or tap mic...",
-                                color = Color(0xFF8B7FA8),
-                                fontSize = 13.sp
+                                fontFamily = BodyFontFamily,
+                                color = PastelTokens.MidVioletText,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         BasicTextField(
                             value = bottomInputText,
                             onValueChange = { bottomInputText = it },
                             textStyle = TextStyle(
-                                color = Color.White,
-                                fontSize = 13.sp
+                                fontFamily = BodyFontFamily,
+                                color = PastelTokens.DeepIndigoText,
+                                fontSize = 13.5.sp
                             ),
                             singleLine = true,
-                            cursorBrush = SolidColor(Color(0xFFC084FC)),
+                            cursorBrush = SolidColor(PastelTokens.RoyalPurple),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                             keyboardActions = KeyboardActions(
                                 onSend = {
@@ -813,25 +946,34 @@ fun NovaAiChatScreen(
                         )
                     }
 
-                    if (bottomInputText.isNotBlank()) {
-                        IconButton(
-                            onClick = {
-                                if (!isAiEvaluating && bottomInputText.isNotBlank()) {
-                                    val typed = bottomInputText.trim()
-                                    bottomInputText = ""
-                                    viewModel.evaluateInputSpeech(typed, isVoiceInput = false)
+                    Spacer(Modifier.width(6.dp))
+
+                    val canSend = !isAiEvaluating && bottomInputText.isNotBlank()
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (canSend) {
+                                    Brush.verticalGradient(listOf(Color(0xFFA855F7), Color(0xFF6B21E8)))
+                                } else {
+                                    Brush.verticalGradient(listOf(Color(0xFF9E55FF), Color(0xFF7B2CF5)))
                                 }
-                            },
-                            enabled = !isAiEvaluating,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Send,
-                                contentDescription = "Send",
-                                tint = if (isAiEvaluating) Color(0xFF6B5B95) else Color(0xFFC084FC),
-                                modifier = Modifier.size(18.dp)
                             )
-                        }
+                            .border(1.2.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                            .clickable(enabled = canSend) {
+                                val typed = bottomInputText.trim()
+                                bottomInputText = ""
+                                viewModel.evaluateInputSpeech(typed, isVoiceInput = false)
+                            }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Send,
+                            contentDescription = "Send",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -839,44 +981,44 @@ fun NovaAiChatScreen(
             Spacer(Modifier.height(10.dp))
 
             // =========================================================================
-            // 8. BOTTOM 4 ACTION PILLS: 💡 Hint, 📖 Examples, 🔤 Translate, 🔄 Next
+            // 8. BOTTOM 4 FROSTED WHITE ACTION PILLS: Hint, Example, Translate, Next
             // =========================================================================
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 6.dp),
+                    .padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionPillButton(
                     icon = "💡",
                     label = "Hint",
-                    borderColor = Color(0xFF7C3AED),
-                    modifier = Modifier.weight(1f),
+                    borderColor = Color.White,
+                    modifier = Modifier.weight(0.95f),
                     onClick = { showHintDialog = true }
                 )
 
                 ActionPillButton(
                     icon = "📖",
                     label = "Example",
-                    borderColor = Color(0xFF7C3AED),
-                    modifier = Modifier.weight(1.05f),
+                    borderColor = Color.White,
+                    modifier = Modifier.weight(1.08f),
                     onClick = { showExamplesDialog = true }
                 )
 
                 ActionPillButton(
                     icon = "🔤",
                     label = "Translate",
-                    borderColor = Color(0xFF7C3AED),
-                    modifier = Modifier.weight(1.1f),
+                    borderColor = Color.White,
+                    modifier = Modifier.weight(1.12f),
                     onClick = { showTranslateDialog = true }
                 )
 
                 ActionPillButton(
-                    icon = "🔄",
+                    icon = "➡️",
                     label = "Next",
-                    borderColor = Color(0xFF7C3AED),
-                    modifier = Modifier.weight(1f),
+                    borderColor = Color.White,
+                    modifier = Modifier.weight(0.95f),
                     onClick = {
                         if (!isAiEvaluating) {
                             viewModel.advanceToNextNovaPrompt()
@@ -1889,55 +2031,67 @@ fun NovaChatBubble(
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.Top
     ) {
-        // Nova Robot Avatar
+        // Cute Owl Mascot Avatar matching target screenshot
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .padding(top = 2.dp)
-                .size(40.dp)
+                .size(48.dp)
+                .shadow(
+                    elevation = 7.dp,
+                    shape = CircleShape,
+                    ambientColor = Color(0xFF7C3AED).copy(alpha = 0.35f),
+                    spotColor = Color(0xFF7C3AED).copy(alpha = 0.35f)
+                )
+                .clip(CircleShape)
+                .background(Color.White)
+                .padding(2.dp)
+                .clip(CircleShape)
+                .border(1.5.dp, Color(0xFFC4B5FD), CircleShape)
         ) {
             Image(
-                painter = painterResource(id = R.drawable.img_nova_ai_robot),
+                painter = painterResource(id = R.drawable.owl_brand_mascot_1797765877696),
                 contentDescription = "Nova",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, Color(0xFF818CF8), CircleShape)
+                modifier = Modifier.fillMaxSize().clip(CircleShape)
             )
         }
 
         Spacer(Modifier.width(10.dp))
 
-        // Dark Violet Speech Bubble with subtle neon border
-        Surface(
+        // Crisp Frosted White Speech Bubble matching target screenshot
+        PastelGlassCard(
             shape = RoundedCornerShape(
-                topStart = 4.dp,
-                topEnd = 20.dp,
-                bottomEnd = 20.dp,
-                bottomStart = 20.dp
+                topStart = 8.dp,
+                topEnd = 24.dp,
+                bottomEnd = 24.dp,
+                bottomStart = 24.dp
             ),
-            color = Color(0xFF1C133B),
-            border = BorderStroke(1.2.dp, Color(0xFF4C2A85)),
+            backgroundBrush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF9F4FF).copy(alpha = 0.95f))
+            ),
+            borderColor = Color.White,
+            borderWidth = 1.8.dp,
+            elevation = 8.dp,
             modifier = Modifier.weight(1f, fill = false)
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 val eval = message.evaluation
                 if (eval != null) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFF311A60),
-                        border = BorderStroke(1.dp, Color(0xFF6D28D9)),
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.TintLavenderBg,
+                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                         modifier = Modifier.padding(bottom = 8.dp)
                     ) {
                         Text(
                             text = "Score: ${eval.overallScore}/100 • CEFR ${eval.cefrLevel} • Fluency ${eval.fluencyScore}%",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF67E8F9),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            color = PastelTokens.RoyalPurple,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -1953,9 +2107,9 @@ fun NovaChatBubble(
 
                 if (eval != null && hasMistake) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF23133D),
-                        border = BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFDF2F8),
+                        border = BorderStroke(1.dp, Color(0xFFF9A8D4)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 8.dp)
@@ -1966,15 +2120,15 @@ fun NovaChatBubble(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF3B1526),
+                                shape = RoundedCornerShape(9.dp),
+                                color = Color(0xFFFFE4EC),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "❌ Your Sentence: \"${eval.spokenText}\"",
                                     fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = Color(0xFFFCA5A5),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFB91C1C),
                                     lineHeight = 18.sp,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                                 )
@@ -1982,15 +2136,15 @@ fun NovaChatBubble(
 
                             if (!eval.correctedSentence.isNullOrBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF14332B),
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = Color(0xFFD6F9E8),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = "✅ Correct Sentence: \"${eval.correctedSentence}\"",
                                         fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF6EE7B7),
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF065F46),
                                         lineHeight = 18.sp,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                                     )
@@ -2004,22 +2158,22 @@ fun NovaChatBubble(
                                 Text(
                                     text = "📖 Explanation: $explanationText",
                                     fontSize = 12.5.sp,
-                                    color = Color(0xFFE9D5FF),
+                                    color = PastelTokens.DeepIndigoText,
                                     lineHeight = 18.sp
                                 )
                             }
 
                             if (!eval.naturalExpression.isNullOrBlank()) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF172554),
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = PastelTokens.TintBlueBg,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = "🌟 Natural English: \"${eval.naturalExpression}\"",
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFBAE6FD),
+                                        color = Color(0xFF1E3A8A),
                                         lineHeight = 18.sp,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                                     )
@@ -2032,18 +2186,19 @@ fun NovaChatBubble(
                     if (bodyText.isNotBlank()) {
                         Text(
                             text = bodyText,
-                            fontSize = 14.5.sp,
-                            color = Color.White,
+                            fontFamily = BodyFontFamily,
+                            fontSize = 15.sp,
+                            color = PastelTokens.RoyalPurple,
                             lineHeight = 22.sp,
-                            fontWeight = if (message.isQuestion) FontWeight.Medium else FontWeight.Normal
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 } else {
                     if (eval != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF14332B),
-                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.55f)),
+                            color = Color(0xFFD6F9E8),
+                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.45f)),
                             modifier = Modifier
                                 .padding(bottom = 8.dp)
                                 .testTag("nova_grammar_correct_badge")
@@ -2052,7 +2207,7 @@ fun NovaChatBubble(
                                 text = "✅ Grammatically Correct",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF6EE7B7),
+                                color = Color(0xFF065F46),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -2061,25 +2216,26 @@ fun NovaChatBubble(
                     val displayBody = continuationText.ifBlank { message.text }
                     Text(
                         text = displayBody,
-                        fontSize = 14.5.sp,
-                        color = Color.White,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 15.sp,
+                        color = if (message.isQuestion) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText,
                         lineHeight = 22.sp,
-                        fontWeight = if (message.isQuestion) FontWeight.Medium else FontWeight.Normal
+                        fontWeight = if (message.isQuestion) FontWeight.Bold else FontWeight.SemiBold
                     )
 
                     if (eval != null && !eval.naturalExpression.isNullOrBlank()) {
                         Spacer(Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF172554),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.45f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "🌟 Natural English: \"${eval.naturalExpression}\"",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFBAE6FD),
+                                color = Color(0xFF1E3A8A),
                                 lineHeight = 18.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
@@ -2087,13 +2243,13 @@ fun NovaChatBubble(
                     }
                 }
 
-                // Closing Session Summary Card (2-3 suggestions + switch topic / restart CTA)
+                // Closing Session Summary Card
                 if (eval != null && eval.isSessionSummary) {
                     Spacer(Modifier.height(10.dp))
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF281954),
-                        border = BorderStroke(1.2.dp, Color(0xFFA855F7).copy(alpha = 0.8f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = PastelTokens.TintLavenderBg,
+                        border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("nova_session_summary_card")
@@ -2104,15 +2260,16 @@ fun NovaChatBubble(
                         ) {
                             Text(
                                 text = "🏆 Session Summary & Next Steps",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFDE68A)
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PastelTokens.DeepIndigoText
                             )
                             eval.improvementSuggestions.take(3).forEach { tip ->
                                 Text(
                                     text = "• $tip",
                                     fontSize = 12.sp,
-                                    color = Color(0xFFE9D5FF),
+                                    color = PastelTokens.MidVioletText,
                                     lineHeight = 17.sp
                                 )
                             }
@@ -2126,8 +2283,8 @@ fun NovaChatBubble(
                                     if (onChooseAnotherTopic != null) {
                                         Button(
                                             onClick = onChooseAnotherTopic,
-                                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
-                                            shape = RoundedCornerShape(10.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple),
+                                            shape = RoundedCornerShape(12.dp),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -2146,8 +2303,8 @@ fun NovaChatBubble(
                                     if (onRestartSession != null) {
                                         OutlinedButton(
                                             onClick = onRestartSession,
-                                            border = BorderStroke(1.dp, Color(0xFFC084FC)),
-                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.2.dp, PastelTokens.RoyalPurple),
+                                            shape = RoundedCornerShape(12.dp),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                             modifier = Modifier
                                                 .weight(1f)
@@ -2158,7 +2315,7 @@ fun NovaChatBubble(
                                                 "Practise Again",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFE9D5FF),
+                                                color = PastelTokens.RoyalPurple,
                                                 maxLines = 1
                                             )
                                         }
@@ -2169,32 +2326,29 @@ fun NovaChatBubble(
                     }
                 }
 
-                // If audio prompt is available, render clean audio button
+                // Soft lavender "Tap to hear Nova speak" bar with purple speaker button & waveform
                 if (!message.audioPrompt.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF26194E),
-                        border = BorderStroke(1.dp, Color(0xFF5B21B6)),
+                    Spacer(Modifier.height(10.dp))
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFFEDE2FF))
+                            .border(1.2.dp, Color(0xFFDCC9FF), RoundedCornerShape(50))
                             .clickable { onPlayAudio(message.audioPrompt) }
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(26.dp)
+                                    .size(32.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color(0xFF8B5CF6),
-                                                Color(0xFF6366F1)
-                                            )
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
                                         )
                                     )
                             ) {
@@ -2202,17 +2356,18 @@ fun NovaChatBubble(
                                     imageVector = if (isPlayingAudio) Icons.Rounded.GraphicEq else Icons.Rounded.VolumeUp,
                                     contentDescription = "Tap to listen",
                                     tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
 
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(10.dp))
 
                             Text(
                                 text = if (isPlayingAudio) "Nova is speaking..." else "Tap to hear Nova speak",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFFC4B5FD)
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF5D40A0)
                             )
 
                             Spacer(Modifier.weight(1f))
@@ -2227,7 +2382,7 @@ fun NovaChatBubble(
 }
 
 /**
- * Student Chat Bubble aligned right
+ * Student Chat Bubble aligned right (glossy royal purple gradient)
  */
 @Composable
 fun StudentChatBubble(message: ChatMessage) {
@@ -2236,20 +2391,24 @@ fun StudentChatBubble(message: ChatMessage) {
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Surface(
-            shape = RoundedCornerShape(
-                topStart = 20.dp,
-                topEnd = 4.dp,
-                bottomEnd = 20.dp,
-                bottomStart = 20.dp
-            ),
-            color = Color(0xFF4338CA),
-            border = BorderStroke(1.dp, Color(0xFF818CF8)),
-            modifier = Modifier.weight(1f, fill = false)
+        Box(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp),
+                    ambientColor = Color(0xFF6B21E8).copy(alpha = 0.35f),
+                    spotColor = Color(0xFF6B21E8).copy(alpha = 0.35f)
+                )
+                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp))
+                .background(PastelTokens.PrimaryPurpleGrad)
+                .border(1.4.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Column {
                 Text(
                     text = message.text,
+                    fontFamily = BodyFontFamily,
                     fontSize = 14.sp,
                     color = Color.White,
                     lineHeight = 20.sp
@@ -2260,7 +2419,7 @@ fun StudentChatBubble(message: ChatMessage) {
                         text = "🎯 CEFR: ${message.evaluation.cefrLevel} (${message.evaluation.overallScore}%)",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF67E8F9)
+                        color = Color(0xFFFDE68A)
                     )
                 }
             }
@@ -2269,7 +2428,7 @@ fun StudentChatBubble(message: ChatMessage) {
 }
 
 /**
- * Audio waveform visualizer lines
+ * Animated purple audio waveform visualizer lines matching screenshot
  */
 @Composable
 fun ChatWaveformVisualizer(
@@ -2277,7 +2436,7 @@ fun ChatWaveformVisualizer(
     isActive: Boolean = false
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "waveform")
-    val heights = listOf(8, 16, 24, 12, 28, 18, 10, 22, 14, 8)
+    val heights = listOf(8, 16, 26, 14, 34, 22, 12, 28, 18, 10)
 
     Row(
         modifier = modifier,
@@ -2295,31 +2454,35 @@ fun ChatWaveformVisualizer(
                 label = "bar_$idx"
             )
 
-            val currentH = if (isActive) (baseH * animFactor).coerceIn(6f, 32f) else baseH.toFloat()
+            val currentH = if (isActive) (baseH * animFactor).coerceIn(6f, 38f) else baseH.toFloat()
 
             Box(
                 modifier = Modifier
-                    .padding(horizontal = 1.5.dp)
-                    .width(3.dp)
+                    .padding(horizontal = 2.dp)
+                    .width(3.4.dp)
                     .height(currentH.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFC4B5FD).copy(alpha = if (isActive) 0.9f else 0.45f))
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF9333EA), Color(0xFF6B21E8))
+                        )
+                    )
             )
         }
     }
 }
 
 /**
- * Mini audio bar waveform inside speech bubble
+ * Mini royal purple audio bar waveform inside speech bubble
  */
 @Composable
 fun AudioBarWaveformMini(isActive: Boolean) {
     val infiniteTransition = rememberInfiniteTransition(label = "mini_wave")
-    val heights = listOf(6, 12, 18, 14, 22, 16, 8, 14, 10, 6)
+    val heights = listOf(6, 12, 18, 14, 24, 16, 10, 18, 12, 6)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         heights.forEachIndexed { idx, h ->
             val animFactor by infiniteTransition.animateFloat(
@@ -2332,21 +2495,21 @@ fun AudioBarWaveformMini(isActive: Boolean) {
                 label = "mini_bar_$idx"
             )
 
-            val currentH = if (isActive) (h * animFactor).coerceIn(4f, 22f) else h.toFloat()
+            val currentH = if (isActive) (h * animFactor).coerceIn(4f, 24f) else h.toFloat()
 
             Box(
                 modifier = Modifier
-                    .width(2.5.dp)
+                    .width(2.6.dp)
                     .height(currentH.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(Color(0xFFC4B5FD))
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF6B21E8))
             )
         }
     }
 }
 
 /**
- * Bottom 4 Action Pill Button
+ * Bottom 4 Frosted White Action Pill Buttons (Hint | Example | Translate | Next)
  */
 @Composable
 fun ActionPillButton(
@@ -2356,27 +2519,39 @@ fun ActionPillButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF170F35),
-        border = BorderStroke(1.2.dp, Color(0xFF5B358F)),
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .height(42.dp)
+            .defaultMinSize(minHeight = 46.dp)
+            .shadow(
+                elevation = 5.dp,
+                shape = RoundedCornerShape(50),
+                ambientColor = Color(0xFF7C3AED).copy(alpha = 0.2f),
+                spotColor = Color(0xFF7C3AED).copy(alpha = 0.2f)
+            )
+            .clip(RoundedCornerShape(50))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.96f), Color(0xFFF3EBFF).copy(alpha = 0.94f))
+                )
+            )
+            .border(1.6.dp, borderColor, RoundedCornerShape(50))
             .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp)
             .testTag("action_pill_${label.lowercase()}")
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text(text = icon, fontSize = 14.sp)
+            Text(text = icon, fontSize = 15.sp)
             Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                fontFamily = DisplayFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = PastelTokens.DeepIndigoText,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

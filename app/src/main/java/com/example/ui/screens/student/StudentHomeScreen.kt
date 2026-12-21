@@ -1,5 +1,6 @@
 package com.example.ui.screens.student
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,30 +8,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -46,15 +42,14 @@ fun StudentHomeScreen(
 ) {
     val user by viewModel.currentUser.collectAsState()
     val profile by viewModel.studentProfile.collectAsState()
-    val announcements by viewModel.announcements.collectAsState()
     val exams by viewModel.exams.collectAsState()
     val examSubmissions by viewModel.examSubmissions.collectAsState()
+    val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.triggerCloudSync()
     }
 
-    // Live ticker so expired exam windows hide automatically on Home as well
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -75,1093 +70,392 @@ fun StudentHomeScreen(
         )
     }
 
+    val firstName = remember(user.name) {
+        user.name.trim().substringBefore(" ").ifBlank { "Student" }
+    }
+
+    val levelNumber = remember(profile.xpPoints) {
+        (profile.xpPoints / 500).coerceAtLeast(0) + 1
+    }
+    val xpInLevel = remember(profile.xpPoints) { profile.xpPoints % 500 }
+    val levelGoalXp = 500
+    val progressFraction = (xpInLevel.toFloat() / levelGoalXp.toFloat()).coerceIn(0.08f, 1f)
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("student_home_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Hero Welcome Card (Glowing Purple Rounded Container with Owl Mascot)
+        // 1. Brand Header (Speakly + Owl + XP Pill + Notification Bell)
         item {
-            Card(
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.5.dp, HeroBannerBorder),
+            StudentBrandHeader(
+                xpPoints = profile.xpPoints,
+                notificationCount = pendingExams.size,
+                lightTextOnDarkHeader = true,
+                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
+                onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+            )
+        }
+
+        // 2. Hero Welcome Banner with Cute Student Boy & Big Ben Speech Bubble
+        item {
+            Surface(
+                shape = RoundedCornerShape(26.dp),
+                color = Color.Transparent,
+                border = BorderStroke(1.8.dp, Color.White.copy(alpha = 0.85f)),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(158.dp)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = RoundedCornerShape(26.dp),
+                        ambientColor = PastelTokens.ShadowViolet,
+                        spotColor = PastelTokens.ShadowViolet
+                    )
                     .testTag("hero_mascot_card")
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(HeroBannerGrad)
-                ) {
-                    // Soft decorative sparkle in top-right
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier
-                            .size(72.dp)
-                            .align(Alignment.TopEnd)
-                            .offset(x = (-10).dp, y = 14.dp)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.student_hero_boy_1797765822956),
+                        contentDescription = "Welcome Student",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
 
-                    Row(
+                    // Speech bubble greeting on left half
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.58f)
+                            .padding(start = 12.dp, top = 16.dp, bottom = 10.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Owl mascot in warm glow squircle container
-                        Box(
-                            modifier = Modifier
-                                .size(82.dp)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Color(0xFFFED7AA))
-                                .border(2.5.dp, Color(0xFFFDE68A), RoundedCornerShape(22.dp)),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 20.dp,
+                                topEnd = 20.dp,
+                                bottomEnd = 20.dp,
+                                bottomStart = 6.dp
+                            ),
+                            color = Color.White.copy(alpha = 0.90f),
+                            border = BorderStroke(1.4.dp, Color.White),
+                            shadowElevation = 4.dp
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_hero_mascot),
-                                contentDescription = "Echo Mascot",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(RoundedCornerShape(20.dp)),
-                                contentScale = ContentScale.Crop
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            // Top Tag Pill
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF0F1A3F).copy(alpha = 0.85f),
-                                border = BorderStroke(0.8.dp, Color(0xFF22C55E).copy(alpha = 0.6f))
+                            Column(
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF22C55E))
-                                    )
-                                    Text(
-                                        text = "Daily English Adventure • ${user.studentClass}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
+                                Text(
+                                    text = "Hello, $firstName! 👋",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    letterSpacing = (-0.3).sp,
+                                    color = PastelTokens.DeepIndigoText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Let's improve your\nEnglish together!",
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    color = PastelTokens.MidVioletText
+                                )
                             }
-
-                            Text(
-                                text = "Hello, ${user.name}! 👋",
-                                fontSize = 21.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                letterSpacing = 0.2.sp
-                            )
-
-                            Text(
-                                text = if (profile.streakDays > 0) {
-                                    "Ready to boost your speaking fluency today? Your ${profile.streakDays}-day streak is blazing hot!"
-                                } else {
-                                    "Ready to boost your speaking fluency today? Complete a quick practice to start your streak!"
-                                },
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = Color.White.copy(alpha = 0.92f)
-                            )
                         }
+
+                        Text(
+                            text = "You Can Do It! 💖",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 13.5.sp,
+                            color = PastelTokens.RoyalPurple,
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
                     }
                 }
             }
         }
 
-        // 2. Online MCQ Exams Portal Container - Only shown if student has pending/uncompleted exams
+        // 3. Vibrant 2x2 Illustrated Feature Cards Grid (Matches Screenshot 1)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IllustratedFeatureCard(
+                        title = "AI Speaking",
+                        subtitle = "Talk with AI Coach\nand boost fluency",
+                        badgeText = "Speak Better",
+                        badgeColor = Color(0xFF0A6BE6),
+                        imageRes = R.drawable.home_card_speaking_1797765821256,
+                        bottomOverlayBrush = Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xFF096BE6).copy(alpha = 0.85f))
+                        ),
+                        borderColor = Color(0xFF93D5FF),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("home_ai_speaking_card"),
+                        onClick = { viewModel.selectSpeakingSubTab(SpeakingSubTab.TOPICS_ROADMAP) }
+                    )
 
-        if (pendingExams.isNotEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(1.5.dp, TasksContainerBorder),
+                    IllustratedFeatureCard(
+                        title = "English Adventure",
+                        subtitle = "Learn, Explore &\nComplete Challenges",
+                        badgeText = "Explore & Learn",
+                        badgeColor = Color(0xFF9320C9),
+                        imageRes = R.drawable.home_card_adventure_1797765823019,
+                        bottomOverlayBrush = Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xFFD62598).copy(alpha = 0.85f))
+                        ),
+                        borderColor = Color(0xFFFFB2DF),
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.selectSpeakingSubTab(SpeakingSubTab.ENGLISH_ADVENTURE) }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IllustratedFeatureCard(
+                        title = "Phonetics",
+                        subtitle = "Learn English\nSounds & Pronunciation",
+                        badgeText = "Perfect Pronunciation",
+                        badgeColor = Color(0xFF047857),
+                        imageRes = R.drawable.home_card_phonetics_1797765823384,
+                        bottomOverlayBrush = Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xFF059669).copy(alpha = 0.85f))
+                        ),
+                        borderColor = Color(0xFF86F5CF),
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.selectSpeakingSubTab(SpeakingSubTab.PRONUNCIATION_COACH) }
+                    )
+
+                    IllustratedFeatureCard(
+                        title = "Mini Games",
+                        subtitle = "Play Fun Games &\nBoost Your Skills",
+                        badgeText = "Play & Enjoy",
+                        badgeColor = Color(0xFFEA580C),
+                        imageRes = R.drawable.home_card_games_1797765850031,
+                        bottomOverlayBrush = Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xFFEA580C).copy(alpha = 0.85f))
+                        ),
+                        borderColor = Color(0xFFFFD085),
+                        modifier = Modifier.weight(1f),
+                        onClick = { viewModel.selectStudentTab(StudentTab.GAMES) }
+                    )
+                }
+            }
+        }
+
+        // 4. My Progress Card (Selected Avatar + Level Progress Bar + Golden Trophy)
+        item {
+            PastelGlassCard(
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.selectStudentTab(StudentTab.PROFILE) }
+                    .testTag("home_progress_card")
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { viewModel.selectStudentTab(StudentTab.EXAMS) }
-                        .testTag("home_exams_portal_card")
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Student Avatar in Pink-Gold Ring
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .background(TasksContainerGrad)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Header row with "View All ->" button
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFF1E293B)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("📝", fontSize = 20.sp)
-                                    }
-
-                                    Column(
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    ) {
-                                        Text(
-                                            text = "Online MCQ Exams & Certificates",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 15.sp,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val displayClass = if (studentClass.startsWith("Class", ignoreCase = true)) studentClass else "Class $studentClass"
-                                        val activeLabel = if (pendingExams.size == 1) "Active Exam" else "Active Exams"
-                                        Text(
-                                            text = "$displayClass • ${pendingExams.size} $activeLabel",
-                                            fontSize = 12.sp,
-                                            color = Color(0xFF94A3B8),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Spacer(Modifier.width(8.dp))
-
-                                Button(
-                                    onClick = { viewModel.selectStudentTab(StudentTab.EXAMS) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF2563EB)
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        "View All →",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-
-                            // Nested Deep Navy Exam Teaser Card
-                            val nextExam = pendingExams.firstOrNull()
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF0B1437).copy(alpha = 0.95f),
-                                border = BorderStroke(1.2.dp, Color(0xFF1E3A8A)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    // Row 1: Subject Category tag + Exam Title
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xFF0284C7).copy(alpha = 0.22f),
-                                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f))
-                                        ) {
-                                            Text(
-                                                text = nextExam?.subjectCategory ?: "English Grammar",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF38BDF8),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                            )
-                                        }
-
-                                        Text(
-                                            text = nextExam?.title ?: "Class 10 Comprehensive English Grammar & Tenses Test",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.5.sp,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-
-                                    // Row 2: Duration & Marks badges + "Take Exam" Button
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            // Duration Badge (Amber)
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFF7C2D12).copy(alpha = 0.35f),
-                                                border = BorderStroke(1.dp, Color(0xFFF97316).copy(alpha = 0.5f))
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text("⏱️", fontSize = 11.sp)
-                                                    Text(
-                                                        text = "${nextExam?.durationMinutes ?: 15} Mins",
-                                                        fontSize = 11.sp,
-                                                        color = Color(0xFFFDBA74),
-                                                        fontWeight = FontWeight.Bold,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-
-                                            // Marks Badge (Emerald)
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFF064E3B).copy(alpha = 0.35f),
-                                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.5f))
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Text("🎯", fontSize = 11.sp)
-                                                    Text(
-                                                        text = "${nextExam?.totalMarks ?: 50} Marks",
-                                                        fontSize = 11.sp,
-                                                        color = Color(0xFF6EE7B7),
-                                                        fontWeight = FontWeight.Bold,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                viewModel.selectStudentTab(StudentTab.EXAMS)
-                                            },
-                                            shape = RoundedCornerShape(12.dp),
-                                            border = BorderStroke(1.2.dp, Color(0xFF0284C7)),
-                                            colors = ButtonDefaults.outlinedButtonColors(
-                                                containerColor = Color(0xFF07214A).copy(alpha = 0.8f)
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Quiz,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(15.dp),
-                                                tint = Color(0xFF38BDF8)
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(
-                                                "Take Exam",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF38BDF8),
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-
-
-        // 3. Section Title: "Practice Arena & Learning Hub" with vertical accent bar
-        item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(4.5.dp)
-                        .height(18.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(Color(0xFF8B5CF6))
-                )
-                Text(
-                    text = "Practice Arena & Learning Hub",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 17.sp,
-                    color = Color.White,
-                    letterSpacing = 0.2.sp
-                )
-            }
-        }
-
-        // 4. Exact Screenshot 4-Quadrant Cards (2x2 Grid)
-        // Row 1: AI Speaking (Azure Blue) + Roleplays (Vibrant Magenta-Purple)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                ScreenshotActionCard(
-                    title = "AI Speaking",
-                    subtitle = "Voice Partner",
-                    iconEmoji = "🎙️",
-                    isMicIcon = true,
-                    gradient = AISpeakingCardGrad,
-                    borderColor = Color(0xFF38BDF8),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_ai_speaking_card"),
-                    onClick = {
-                        viewModel.selectSpeakingSubTab(SpeakingSubTab.TOPICS_ROADMAP)
-                    }
-                )
-
-                ScreenshotActionCard(
-                    title = "English Adventure",
-                    subtitle = "5 Gaming Worlds",
-                    iconEmoji = "🗺️",
-                    gradient = RoleplaysCardGrad,
-                    borderColor = Color(0xFFC084FC),
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        viewModel.selectSpeakingSubTab(SpeakingSubTab.ENGLISH_ADVENTURE)
-                    }
-                )
-            }
-        }
-
-        // Row 2: Phonetics (Vibrant Amber-Orange) + Mini Games (Luminous Teal Green)
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                ScreenshotActionCard(
-                    title = "Phonetics",
-                    subtitle = "Pronunciation Coach",
-                    iconEmoji = "🎯",
-                    gradient = PhoneticsCardGrad,
-                    borderColor = Color(0xFFFDBA74),
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        viewModel.selectSpeakingSubTab(SpeakingSubTab.PRONUNCIATION_COACH)
-                    }
-                )
-
-                ScreenshotActionCard(
-                    title = "Mini Games",
-                    subtitle = "12 Gamified Drills",
-                    iconEmoji = "🎮",
-                    gradient = MiniGamesCardGrad,
-                    borderColor = Color(0xFF5EEAD4),
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        viewModel.selectStudentTab(StudentTab.GAMES)
-                    }
-                )
-            }
-        }
-
-
-
-        // 5. Daily Fluency Pro Tip Card (Matching EXACT screenshot)
-        item {
-            val tipText = "Focus on syllable stress rather than speed. Clear intonation makes English sound natural."
-            Card(
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.5.dp, Color(0xFFB34DFF).copy(alpha = 0.85f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("daily_fluency_pro_tip_card")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFF2E085E).copy(alpha = 0.95f),
-                                    Color(0xFF1B0748).copy(alpha = 0.92f),
-                                    Color(0xFF0D0A35).copy(alpha = 0.95f)
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(PastelTokens.CandyPink, PastelTokens.SunnyGold)
                                 )
                             )
-                        )
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            .padding(2.5.dp)
                     ) {
-                        // Glowing Squircle Lightbulb Icon badge
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF3B1578).copy(alpha = 0.75f),
-                            border = BorderStroke(1.5.dp, Color(0xFFC084FC).copy(alpha = 0.9f)),
-                            modifier = Modifier.size(68.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("💡", fontSize = 34.sp)
-                            }
-                        }
-
-                        // Middle Content
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Pill tag: "⭐ Daily Fluency Pro Tip ✨"
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF6B21A8),
-                                border = BorderStroke(1.dp, Color(0xFFD8B4FE).copy(alpha = 0.7f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text("⭐", fontSize = 12.sp)
-                                    Text(
-                                        text = "Daily Fluency Pro Tip",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = Color.White
-                                    )
-                                    Text("✨", fontSize = 11.sp)
-                                }
-                            }
-
-                            // Quoted Tip text
-                            Text(
-                                text = "“$tipText”",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontStyle = FontStyle.Italic,
-                                lineHeight = 18.sp,
-                                color = Color.White
-                            )
-                        }
-
-                        // Right: Circular Speaker Playback Button
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF2563EB).copy(alpha = 0.9f),
-                            border = BorderStroke(2.dp, Color(0xFF93C5FD)),
+                        Image(
+                            painter = painterResource(id = resolveStudentAvatarDrawable(selectedAvatarId)),
+                            contentDescription = "Your avatar",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(52.dp)
-                                .clickable {
-                                    viewModel.speakAudio(tipText)
-                                }
-                                .testTag("fluency_tip_audio_btn")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.VolumeUp,
-                                    contentDescription = "Listen to Pro Tip",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Campus Announcements Card (Matching EXACT screenshot)
-        item {
-            Card(
-                shape = RoundedCornerShape(26.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.5.dp, Color(0xFF0284C7).copy(alpha = 0.9f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("campus_announcement_card")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFF06336B).copy(alpha = 0.95f),
-                                    Color(0xFF0B2154).copy(alpha = 0.92f),
-                                    Color(0xFF2E0858).copy(alpha = 0.95f)
-                                )
-                            )
+                                .fillMaxSize()
+                                .clip(CircleShape)
                         )
-                ) {
-                    // Golden Bookmark Ribbon in Top-Right
-                    Surface(
-                        shape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp),
-                        color = Color(0xFFF59E0B),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(end = 22.dp)
-                            .width(34.dp)
-                            .height(42.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("🔔", fontSize = 18.sp)
-                        }
                     }
 
+                    // Progress Details
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Header Row: Loudspeaker Icon + "Campus Announcements"
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("📢", fontSize = 22.sp)
-                            Box(
-                                modifier = Modifier
-                                    .width(2.dp)
-                                    .height(16.dp)
-                                    .background(Color.White.copy(alpha = 0.4f))
-                            )
-                            Text(
-                                text = "Campus Announcements",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = Color.White
-                            )
-                        }
-
-                        // Content Row: Golden Trophy Left + Announcement details Right
+                        Text(
+                            text = "My Progress",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                        Text(
+                            text = "Keep going! You're doing great!",
+                            fontFamily = BodyFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = PastelTokens.MidVioletText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            // Glowing Trophy on Pedestal Badge
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = Color(0xFF1E1B4B).copy(alpha = 0.7f),
-                                border = BorderStroke(1.5.dp, Color(0xFFFACC15).copy(alpha = 0.6f)),
-                                modifier = Modifier.size(72.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("🏆", fontSize = 38.sp)
-                                }
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Weekly Spoken English Tournament Begins!",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 14.5.sp,
-                                    color = Color.White,
-                                    lineHeight = 18.sp
+                                Icon(
+                                    Icons.Rounded.Star,
+                                    contentDescription = null,
+                                    tint = PastelTokens.SunnyGold,
+                                    modifier = Modifier.size(16.dp)
                                 )
-
-                                val annotatedText = buildAnnotatedString {
-                                    append("Compete in the 30-Second Speaking Challenge to win ")
-                                    withStyle(
-                                        style = SpanStyle(
-                                            color = Color(0xFFFBBF24),
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    ) {
-                                        append("500 bonus XP")
-                                    }
-                                    append(" and the ")
-                                }
-
                                 Text(
-                                    text = annotatedText,
+                                    text = "Level $levelNumber",
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    lineHeight = 16.sp,
-                                    color = Color(0xFFE2E8F0)
+                                    color = PastelTokens.DeepIndigoText
                                 )
-
-                                // Diamond League Crown Pill
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF4C1D95).copy(alpha = 0.85f),
-                                    border = BorderStroke(1.dp, Color(0xFFA855F7)),
-                                    modifier = Modifier.padding(top = 2.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "Diamond League crown. 👑",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.5.sp,
-                                            color = Color(0xFFE9D5FF)
-                                        )
-                                    }
-                                }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. Redesigned Student Panel Footer Card: Fluency Affirmation, Stats & Quick Voice Hub
-        item {
-            StudentPanelFooterCard(
-                userName = user.name,
-                streakDays = profile.streakDays,
-                xpPoints = profile.xpPoints,
-                league = profile.league,
-                onQuickPracticeClick = { viewModel.selectStudentTab(StudentTab.PRACTICE) },
-                onViewTasksClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
-            )
-        }
-
-        // Bottom space so nothing is occluded by bottom bar
-        item {
-            Spacer(modifier = Modifier.height(20.dp))
-        }
-    }
-}
-
-/**
- * Redesigned Student Panel Footer Card placed at the bottom of the Student Home dashboard.
- * Provides daily fluency affirmation, quick stats pills (Streak, XP, Practice),
- * shortcuts to Voice Practice & Tasks, and Speakly AI assistant status.
- */
-@Composable
-fun StudentPanelFooterCard(
-    userName: String,
-    streakDays: Int,
-    xpPoints: Int,
-    league: String,
-    onQuickPracticeClick: () -> Unit,
-    onViewTasksClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0F2B).copy(alpha = 0.95f)),
-        border = BorderStroke(
-            1.2.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    Color(0xFF38BDF8).copy(alpha = 0.4f),
-                    Color(0xFF8B5CF6).copy(alpha = 0.7f),
-                    Color(0xFFEC4899).copy(alpha = 0.4f)
-                )
-            )
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("student_panel_footer_card")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Header with owl badge and tagline
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF8B5CF6), Color(0xFF4F46E5))
-                                )
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("🦉", fontSize = 22.sp)
-                    }
-                    Column {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
                             Text(
-                                "Speakly Fluency Club",
+                                text = "$xpInLevel / $levelGoalXp XP",
+                                fontFamily = BodyFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White
+                                fontSize = 11.sp,
+                                color = PastelTokens.MidVioletText
                             )
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFF10B981).copy(alpha = 0.2f),
-                                border = BorderStroke(0.8.dp, Color(0xFF10B981))
-                            ) {
-                                Text(
-                                    "ACTIVE",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF34D399),
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                )
-                            }
                         }
-                        Text(
-                            "Daily English Mastery Portal",
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFFE4D5FF))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(progressFraction)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(PastelTokens.PrimaryPurpleGrad)
+                            )
+                        }
                     }
-                }
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF1E293B),
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("✨", fontSize = 16.sp)
-                    }
+                    // Trophy Artwork
+                    Image(
+                        painter = painterResource(id = R.drawable.trophy_laurel_3d_1797765877626),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(58.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                    )
                 }
             }
+        }
 
-            // Motivational daily quote
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF131A3E),
-                border = BorderStroke(1.dp, Color(0xFF263366))
+        // 5. Aim Higher! CTA Banner
+        item {
+            PastelGlassCard(
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.selectStudentTab(StudentTab.PRACTICE) }
+                    .testTag("home_aim_higher_card")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("💬", fontSize = 20.sp)
-                    Text(
-                        "\"The only way to master spoken English is to speak it with courage every single day.\"",
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        color = Color(0xFFE2E8F0),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            // Quick Stats Badges Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Streak Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFEA580C).copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, Color(0xFFEA580C).copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    Row(
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 7.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text("🔥", fontSize = 15.sp)
-                        Column {
-                            Text(
-                                "$streakDays Day Streak",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.sp,
-                                color = Color(0xFFFDBA74),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "Consistency",
-                                fontSize = 9.sp,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                // XP Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF8B5CF6).copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 7.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text("⚡", fontSize = 15.sp)
-                        Column {
-                            Text(
-                                "$xpPoints XP Earned",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.sp,
-                                color = Color(0xFFD8B4FE),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "Total Score",
-                                fontSize = 9.sp,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                // League Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF00D2FF).copy(alpha = 0.15f),
-                    border = BorderStroke(1.dp, Color(0xFF00D2FF).copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 7.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Text("👑", fontSize = 15.sp)
-                        Column {
-                            Text(
-                                league.ifBlank { "Diamond League" },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                lineHeight = 13.sp,
-                                color = Color(0xFF7DD3FC),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "Current Tier",
-                                fontSize = 9.sp,
-                                color = Color(0xFF94A3B8),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Quick Action Buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Button(
-                    onClick = onQuickPracticeClick,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4F46E5)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .testTag("footer_quick_practice_btn")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Rounded.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text("Voice Practice", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onViewTasksClick,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF38BDF8)
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(42.dp)
-                        .testTag("footer_view_tasks_btn")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("📝", fontSize = 14.sp)
-                        Text("Pending Tasks", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
-            }
-
-            // Bottom security & AI tag
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "Speakly AI Speech Engine • Assamese-English Bilingual Bridge",
-                    fontSize = 10.sp,
-                    color = Color(0xFF64748B),
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-}
-
-/**
- * Custom 4-quadrant action card exactly matching user's screenshot.
- * Features curved corner card, vibrant vertical gradient, round icon badge,
- * circular chevron button in top right, bold title, and clean subtitle.
- */
-@Composable
-fun ScreenshotActionCard(
-    title: String,
-    subtitle: String,
-    iconEmoji: String,
-    gradient: Brush,
-    borderColor: Color,
-    modifier: Modifier = Modifier,
-    isMicIcon: Boolean = false,
-    onClick: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.2.dp, borderColor.copy(alpha = 0.55f)),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(144.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .clickable { onClick() }
-            .testTag("screenshot_card_${title.lowercase().replace(" ", "_")}")
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(gradient)
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Top row with Icon Badge & Arrow circle button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Elevated icon badge
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.White.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(50.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (isMicIcon) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Mic,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(28.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(PastelTokens.CandyPink, PastelTokens.SoftCoral)
                                 )
-                            } else {
-                                Text(iconEmoji, fontSize = 26.sp)
-                            }
-                        }
+                            )
+                            .border(2.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TrackChanges,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
 
-                    // Circle arrow button
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.32f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                        modifier = Modifier.size(32.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Aim Higher!",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                            fontSize = 18.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                        Text(
+                            text = "Practice more. Speak better.",
+                            fontFamily = BodyFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 12.sp,
+                            color = PastelTokens.MidVioletText
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(PastelTokens.PrimaryPurpleGrad)
+                            .clickable { viewModel.selectStudentTab(StudentTab.PRACTICE) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Start Now",
+                                fontFamily = BodyFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                             Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
@@ -1169,28 +463,203 @@ fun ScreenshotActionCard(
                         }
                     }
                 }
+            }
+        }
 
-                // Text labels - fits on single line so all 4 cards have matching layout
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // 6. Pending Exam Notice (only shown if student has pending exams)
+        if (pendingExams.isNotEmpty()) {
+            item {
+                val nextExam = pendingExams.first()
+                PastelGlassCard(
+                    shape = RoundedCornerShape(22.dp),
+                    backgroundBrush = Brush.horizontalGradient(
+                        listOf(PastelTokens.TintBlueBg, PastelTokens.TintLavenderBg)
+                    ),
+                    borderColor = Color(0xFF93C5FD),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                        .testTag("home_exams_portal_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.PrimaryPurpleGrad),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.AssignmentTurnedIn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${pendingExams.size} Pending Exam${if (pendingExams.size == 1) "" else "s"}",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = PastelTokens.DeepIndigoText
+                            )
+                            Text(
+                                text = nextExam.title,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.5.sp,
+                                color = PastelTokens.MidVioletText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = PastelTokens.RoyalPurple
+                        ) {
+                            Text(
+                                text = "View →",
+                                fontFamily = BodyFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+@Composable
+private fun IllustratedFeatureCard(
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    badgeColor: Color,
+    @DrawableRes imageRes: Int,
+    bottomOverlayBrush: Brush,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+        border = BorderStroke(2.dp, Color.White.copy(alpha = 0.88f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(176.dp)
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = borderColor.copy(alpha = 0.55f),
+                spotColor = borderColor.copy(alpha = 0.55f)
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onClick() }
+            .testTag("screenshot_card_${title.lowercase().replace(" ", "_")}")
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            // Bottom gradient scrim for crisp white text legibility
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.55f)
+                    .align(Alignment.BottomCenter)
+                    .background(bottomOverlayBrush)
+            )
+
+            // Top-right category pill badge
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = badgeColor.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.5f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp)
+            ) {
+                Text(
+                    text = badgeText,
+                    fontFamily = BodyFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 9.5.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+
+            // Bottom title + subtitle + white circular chevron button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text(
                         text = title,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = if (title.length > 14) 15.sp else 17.sp,
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (title.length > 13) 14.5.sp else 16.5.sp,
+                        letterSpacing = (-0.2).sp,
                         color = Color.White,
-                        letterSpacing = 0.1.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
-                        fontSize = 12.sp,
+                        fontFamily = BodyFontFamily,
                         fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        softWrap = false,
+                        fontSize = 10.sp,
+                        lineHeight = 12.5.sp,
+                        color = Color.White.copy(alpha = 0.94f),
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White,
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Open $title",
+                            tint = badgeColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

@@ -3,136 +3,200 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Premium International EdTech & Language Palette - Elevated & Distinctive
-// Deep Sapphire & Electric Royal Blue
-val RoyalBlue = Color(0xFF3B82F6)
-val RoyalBlueDark = Color(0xFF1D4ED8)
-val ElectricIndigo = Color(0xFF4F46E5)
-val DeepNavy = Color(0xFF060919)
-val NavySurface = Color(0xFF0F1535)
-val NavyLight = Color(0xFF1E264F)
+// =============================================================================
+// Editorial Obsidian Glass Palette
+// Calm matte graphite-obsidian surfaces • crisp hairline borders • restrained flagship accents
+// =============================================================================
 
-// Vibrant Accent Colors (Luminous & Harmonious)
-val CoralAccent = Color(0xFFF43F5E)
-val RoseDark = Color(0xFFBE123C)
-val OrangeVibrant = Color(0xFFEA580C)
-val AmberGold = Color(0xFFF59E0B)
-val AmberDark = Color(0xFFD97706)
-val EmeraldSuccess = Color(0xFF10B981)
-val EmeraldDark = Color(0xFF059669)
+// Core Obsidian Glass Surfaces
+val ObsidianCanvas = Color(0xFF090B10)
+val ObsidianElevated = Color(0xFF10131C)
+val ObsidianSurface = Color(0xFF151924)
+val ObsidianSurfaceHigh = Color(0xFF1C2130)
+val HairlineBorder = Color(0xFFFFFFFF).copy(alpha = 0.08f)
+val HairlineBorderStrong = Color(0xFFFFFFFF).copy(alpha = 0.14f)
+val TextPrimaryColor = Color(0xFFF8FAFC)
+val TextSecondaryColor = Color(0xFF9CA6B8)
+val TextTertiaryColor = Color(0xFF6B7487)
+
+// Signature Flagship Accent Trio
+val AccentCobalt = Color(0xFF5B8DEF)      // Primary crisp sapphire-cobalt
+val AccentCobaltDeep = Color(0xFF3B6BE0)
+val AccentIndigo = Color(0xFF7B7EF8)      // Soft electric iris
+val AccentMint = Color(0xFF34D399)        // Calm luminous mint (streaks, active, success)
+val AccentMintDeep = Color(0xFF059669)
+val AccentAmber = Color(0xFFF4BE4F)       // Warm champagne gold (XP, medals, tips)
+val AccentCoral = Color(0xFFFF7262)       // Soft warm coral (phonetics, alerts)
+val AccentSky = Color(0xFF56CCF2)         // Airy glacier blue
+
+// Backwards-compatible Liquid Glass token aliases (used across updated screens)
+val LiquidObsidian = ObsidianCanvas
+val LiquidDeepOcean = ObsidianElevated
+val LiquidGlassBase = ObsidianSurface
+val LiquidGlassSurface = Color(0xFF151924).copy(alpha = 0.78f)
+val LiquidGlassSurfaceStrong = Color(0xFF11141E).copy(alpha = 0.90f)
+val LiquidGlassSurfaceSoft = Color(0xFF1C2130).copy(alpha = 0.60f)
+val LiquidGlassTint = Color(0xFFFFFFFF).copy(alpha = 0.06f)
+val LiquidGlassBorderBright = Color(0xFFFFFFFF).copy(alpha = 0.18f)
+val LiquidGlassBorderSoft = Color(0xFFFFFFFF).copy(alpha = 0.08f)
+
+val LiquidSky = AccentCobalt
+val LiquidAqua = AccentSky
+val LiquidTeal = AccentMint
+val LiquidMint = AccentMint
+val LiquidIndigo = AccentIndigo
+val LiquidCoral = AccentCoral
+val LiquidPeach = Color(0xFFF59E56)
+val LiquidGold = AccentAmber
+val LiquidPearl = Color(0xFFE5EAF3)
+
+// Refined Hairline Specular Glass Brushes (NO garish neon rainbow borders)
+val LiquidGlassBorderBrush = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.18f),
+        Color.White.copy(alpha = 0.07f),
+        Color.White.copy(alpha = 0.04f),
+        Color.White.copy(alpha = 0.11f)
+    )
+)
+
+val LiquidGlassBorderSubtle = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.12f),
+        Color.White.copy(alpha = 0.05f),
+        Color.White.copy(alpha = 0.08f)
+    )
+)
+
+val LiquidGlassCardBrush = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFF1A1E2B).copy(alpha = 0.88f),
+        Color(0xFF12151F).copy(alpha = 0.94f)
+    )
+)
+
+val LiquidGlassPillBrush = Brush.horizontalGradient(
+    colors = listOf(
+        AccentCobalt.copy(alpha = 0.16f),
+        AccentIndigo.copy(alpha = 0.14f)
+    )
+)
+
+val LiquidGlassActiveTabBrush = Brush.horizontalGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.13f),
+        Color.White.copy(alpha = 0.08f)
+    )
+)
+
+// Semantic App Palette (unified across Student, Teacher, Admin)
+val RoyalBlue = AccentCobalt
+val RoyalBlueDark = AccentCobaltDeep
+val ElectricIndigo = AccentIndigo
+val DeepNavy = ObsidianCanvas
+val NavySurface = ObsidianSurface
+val NavyLight = ObsidianSurfaceHigh
+
+val CoralAccent = AccentCoral
+val RoseDark = Color(0xFFD94A4A)
+val OrangeVibrant = Color(0xFFF59E56)
+val AmberGold = AccentAmber
+val AmberDark = Color(0xFFD49724)
+val EmeraldSuccess = AccentMint
+val EmeraldDark = AccentMintDeep
 val MintLight = Color(0xFFD1FAE5)
 val MintContainer = Color(0xFFECFDF5)
-val PurpleAccent = Color(0xFF8B5CF6)
-val PurpleDark = Color(0xFF6D28D9)
-val VioletContainer = Color(0xFFF5F3FF)
-val SoftPink = Color(0xFFEC4899)
-val CyanAccent = Color(0xFF06B6D4)
+val PurpleAccent = AccentIndigo
+val PurpleDark = Color(0xFF5659D6)
+val VioletContainer = Color(0xFFEEF2FF)
+val SoftPink = Color(0xFFF48FB1)
+val CyanAccent = AccentSky
 val CyanContainer = Color(0xFFE0F2FE)
 
-// Light & Glass Surfaces
 val SoftCream = Color(0xFFF8FAFC)
 val SoftCreamSurface = Color(0xFFFFFFFF)
-val MutedGray = Color(0xFF94A3B8)
-val LightBorder = Color(0xFF263366)
-val DarkBorder = Color(0xFF263366)
+val MutedGray = TextSecondaryColor
+val LightBorder = Color(0xFF262C3D)
+val DarkBorder = Color(0xFF262C3D)
 
-// Gamification Level Colors
-val LeagueBronze = Color(0xFFCD7F32)
-val LeagueSilver = Color(0xFF94A3B8)
-val LeagueGold = Color(0xFFF59E0B)
-val LeagueEmerald = Color(0xFF10B981)
-val LeagueDiamond = Color(0xFF38BDF8)
+// Gamification League Colors (refined metallic)
+val LeagueBronze = Color(0xFFD08C60)
+val LeagueSilver = Color(0xFFC5CDD8)
+val LeagueGold = AccentAmber
+val LeagueEmerald = AccentMint
+val LeagueDiamond = AccentSky
 
-// Premium Design Gradients
-val PrimaryGrad = Brush.linearGradient(listOf(Color(0xFF4F46E5), Color(0xFF2563EB)))
-val RoyalSkyGrad = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF06B6D4)))
-val PurpleIrisGrad = Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFF6366F1)))
-val EmeraldTealGrad = Brush.linearGradient(listOf(Color(0xFF10B981), Color(0xFF059669)))
-val AmberSunsetGrad = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEA580C)))
-val RoseCoralGrad = Brush.linearGradient(listOf(Color(0xFFF43F5E), Color(0xFFE11D48)))
-val CyanGrad = Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF0284C7)))
-val SlateCardGrad = Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
+// Refined Modern Gradients
+val PrimaryGrad = Brush.linearGradient(listOf(AccentCobalt, AccentIndigo))
+val RoyalSkyGrad = Brush.linearGradient(listOf(AccentCobalt, AccentSky))
+val PurpleIrisGrad = Brush.linearGradient(listOf(AccentIndigo, AccentCobalt))
+val EmeraldTealGrad = Brush.linearGradient(listOf(AccentMint, Color(0xFF10B981)))
+val AmberSunsetGrad = Brush.linearGradient(listOf(AccentAmber, Color(0xFFF59E56)))
+val RoseCoralGrad = Brush.linearGradient(listOf(AccentCoral, Color(0xFFE85D5D)))
+val CyanGrad = Brush.linearGradient(listOf(AccentSky, AccentCobalt))
+val SlateCardGrad = Brush.linearGradient(
+    listOf(Color(0xFF181C28), Color(0xFF11141E))
+)
 val WarmGlowGrad = Brush.linearGradient(listOf(Color(0xFFFEF3C7), Color(0xFFFDE68A)))
 
-// Premium Cyber & Midnight Indigo Palette - Enhanced Contrast & Depth
-val CyberMidnightBg = Color(0xFF090E26)
-val CyberNavySurface = Color(0xFF141F48)
-val CyberCardBg = Color(0xFF162352)
-val CyberCardBorder = Color(0xFF2C3E75)
-val CyberCardBorderBright = Color(0xFF38BDF8)
+// Remapped Surface Tokens (every existing screen inherits calm Obsidian Glass)
+val CyberMidnightBg = ObsidianCanvas
+val CyberNavySurface = ObsidianSurface
+val CyberCardBg = Color(0xFF161A26)
+val CyberCardBorder = Color(0xFFFFFFFF).copy(alpha = 0.08f)
+val CyberCardBorderBright = AccentCobalt
 
-// Screenshot Card Gradients - 4 Quadrants
-val AISpeakingCardGrad = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFF027DFE), // Vibrant Electric Azure Blue
-        Color(0xFF0152D6),
-        Color(0xFF0369E8)
-    )
+// Home 4-Quadrant Bento Subtle Tinted Surfaces
+val AISpeakingCardGrad = Brush.linearGradient(
+    colors = listOf(Color(0xFF162036), Color(0xFF121622))
 )
-val RoleplaysCardGrad = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFF8C1BFA), // Deep Radiant Magenta-Purple
-        Color(0xFF5D12D9),
-        Color(0xFF700AE6)
-    )
+val RoleplaysCardGrad = Brush.linearGradient(
+    colors = listOf(Color(0xFF1B1B33), Color(0xFF121521))
 )
-val PhoneticsCardGrad = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFFF9500), // Vibrant Bright Amber-Orange
-        Color(0xFFFD5E3A),
-        Color(0xFFFF5252)
-    )
+val PhoneticsCardGrad = Brush.linearGradient(
+    colors = listOf(Color(0xFF281A1D), Color(0xFF15151E))
 )
-val MiniGamesCardGrad = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFF04C097), // Luminous Emerald Teal
-        Color(0xFF028A7A),
-        Color(0xFF04BA9A)
-    )
+val MiniGamesCardGrad = Brush.linearGradient(
+    colors = listOf(Color(0xFF122624), Color(0xFF11171F))
 )
 
+// Hero & Container Glass Surfaces
 val HeroBannerGrad = Brush.linearGradient(
-    colors = listOf(
-        Color(0xFF5A15C8).copy(alpha = 0.90f),
-        Color(0xFF8020E8).copy(alpha = 0.85f),
-        Color(0xFF5814C4).copy(alpha = 0.90f)
-    )
+    colors = listOf(Color(0xFF171C2B), Color(0xFF121621))
 )
-val HeroBannerBorder = Color(0xFFB565FF).copy(alpha = 0.8f)
+val HeroBannerBorder = Color.White.copy(alpha = 0.10f)
 
 val TasksContainerGrad = Brush.linearGradient(
-    colors = listOf(
-        Color(0xFF111E58).copy(alpha = 0.85f),
-        Color(0xFF0E1A4E).copy(alpha = 0.85f)
-    )
+    colors = listOf(Color(0xFF161C2B), Color(0xFF121621))
 )
-val TasksContainerBorder = Color(0xFF3860C8).copy(alpha = 0.7f)
+val TasksContainerBorder = Color.White.copy(alpha = 0.09f)
 
 val BottomBarGrad = Brush.verticalGradient(
-    listOf(Color(0xFF18154E).copy(alpha = 0.95f), Color(0xFF0C0A2E).copy(alpha = 0.98f))
+    listOf(Color(0xFF151925).copy(alpha = 0.94f), Color(0xFF0E111A).copy(alpha = 0.98f))
 )
-val BottomBarBorder = Color(0xFF5046B8).copy(alpha = 0.7f)
+val BottomBarBorder = Color.White.copy(alpha = 0.10f)
 
-val NeonBlueCardBg = Color(0xFF12234D)
-val NeonBlueBorder = Color(0xFF38BDF8)
-val NeonBlueGrad = Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF2563EB)))
+// Subtle Tinted Glass Accent Cards
+val NeonBlueCardBg = Color(0xFF131D30)
+val NeonBlueBorder = AccentCobalt.copy(alpha = 0.45f)
+val NeonBlueGrad = Brush.linearGradient(listOf(AccentCobalt, AccentCobaltDeep))
 
-val NeonPurpleCardBg = Color(0xFF24184C)
-val NeonPurpleBorder = Color(0xFFA855F7)
-val NeonPurpleGrad = Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF7C3AED)))
+val NeonPurpleCardBg = Color(0xFF17182E)
+val NeonPurpleBorder = AccentIndigo.copy(alpha = 0.45f)
+val NeonPurpleGrad = Brush.linearGradient(listOf(AccentIndigo, PurpleDark))
 
-val NeonGreenCardBg = Color(0xFF0C2B24)
-val NeonGreenBorder = Color(0xFF10B981)
-val NeonGreenGrad = Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF059669)))
+val NeonGreenCardBg = Color(0xFF102421)
+val NeonGreenBorder = AccentMint.copy(alpha = 0.45f)
+val NeonGreenGrad = Brush.linearGradient(listOf(AccentMint, AccentMintDeep))
 
-val NeonAmberCardBg = Color(0xFF2E2010)
-val NeonAmberBorder = Color(0xFFF59E0B)
-val NeonAmberGrad = Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFEA580C)))
+val NeonAmberCardBg = Color(0xFF251E12)
+val NeonAmberBorder = AccentAmber.copy(alpha = 0.45f)
+val NeonAmberGrad = Brush.linearGradient(listOf(AccentAmber, AmberDark))
 
-val NeonCyanCardBg = Color(0xFF0F2746)
-val NeonCyanBorder = Color(0xFF06B6D4)
-val NeonCyanGrad = Brush.linearGradient(listOf(Color(0xFF22D3EE), Color(0xFF0284C7)))
+val NeonCyanCardBg = Color(0xFF10212D)
+val NeonCyanBorder = AccentSky.copy(alpha = 0.45f)
+val NeonCyanGrad = Brush.linearGradient(listOf(AccentSky, AccentCobaltDeep))
 
-val NeonPinkCardBg = Color(0xFF2E1329)
-val NeonPinkBorder = Color(0xFFEC4899)
-val NeonPinkGrad = Brush.linearGradient(listOf(Color(0xFFF472B6), Color(0xFFBE185D)))
+val NeonPinkCardBg = Color(0xFF26161C)
+val NeonPinkBorder = AccentCoral.copy(alpha = 0.45f)
+val NeonPinkGrad = Brush.linearGradient(listOf(AccentCoral, RoseDark))

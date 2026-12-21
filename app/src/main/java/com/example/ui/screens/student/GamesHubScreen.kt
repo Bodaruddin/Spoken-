@@ -41,6 +41,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
@@ -95,6 +96,24 @@ fun GamesHubScreen(
     val grammarQuestions by viewModel.grammarChallenges.collectAsState()
     val pictureVocabs by viewModel.pictureVocabChallenges.collectAsState()
 
+    val studentProfile by viewModel.studentProfile.collectAsState()
+    var selectedCategory by remember { mutableStateOf("All Games") }
+
+    val filteredGames = remember(selectedCategory) {
+        when (selectedCategory) {
+            "Vocabulary" -> arcadeGameCatalog.filter {
+                it.gameType in listOf(ActiveGameType.WORD_MATCH, ActiveGameType.MISSING_LETTERS, ActiveGameType.FAST_VOCABULARY, ActiveGameType.PICTURE_VOCAB)
+            }
+            "Grammar" -> arcadeGameCatalog.filter {
+                it.gameType in listOf(ActiveGameType.GRAMMAR_CHALLENGE, ActiveGameType.SENTENCE_BUILDER)
+            }
+            "Speaking" -> arcadeGameCatalog.filter {
+                it.gameType in listOf(ActiveGameType.PRONUNCIATION_BATTLE, ActiveGameType.LISTEN_CHOOSE)
+            }
+            else -> arcadeGameCatalog
+        }
+    }
+
     if (activeGame != null) {
         ActiveGameRunner(
             gameType = activeGame!!,
@@ -103,53 +122,113 @@ fun GamesHubScreen(
             modifier = modifier
         )
     } else {
-        Box(
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 18.dp),
             modifier = modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF0F0624),
-                            Color(0xFF160935),
-                            Color(0xFF0C041E),
-                            Color(0xFF050110)
-                        )
-                    )
-                )
+                .testTag("arcade_games_grid")
         ) {
-            ArcadeBackgroundWaves()
+            item(span = { GridItemSpan(2) }) {
+                StudentBrandHeader(
+                    xpPoints = studentProfile.xpPoints,
+                    notificationCount = 0,
+                    lightTextOnDarkHeader = false,
+                    onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) },
+                    onBellClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.EXAMS) }
+                )
+            }
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(13.dp),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 28.dp),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("arcade_games_grid")
-            ) {
-                item(span = { GridItemSpan(2) }) {
-                    ArcadeHeroCard()
-                }
-
-                items(arcadeGameCatalog) { config ->
-                    val count = when (config.gameType) {
-                        ActiveGameType.WORD_MATCH -> wordMatches.size
-                        ActiveGameType.MISSING_LETTERS -> missingLetters.size
-                        ActiveGameType.SENTENCE_BUILDER -> sentenceBuilders.size
-                        ActiveGameType.LISTEN_CHOOSE -> listenChooses.size
-                        ActiveGameType.PRONUNCIATION_BATTLE -> pronunciationBattles.size
-                        ActiveGameType.PICTURE_VOCAB -> pictureVocabs.size
-                        ActiveGameType.GRAMMAR_CHALLENGE -> grammarQuestions.size
-                        ActiveGameType.FAST_VOCABULARY -> fastVocabs.size
-                        else -> null
+            item(span = { GridItemSpan(2) }) {
+                ArcadeHeroCard(
+                    onStartPlaying = {
+                        val first = filteredGames.firstOrNull() ?: arcadeGameCatalog.first()
+                        viewModel.launchGame(first.gameType)
                     }
-                    ArcadeGameCard(
-                        config = config,
-                        challengeCount = count,
-                        onClick = { viewModel.launchGame(config.gameType) }
+                )
+            }
+
+            item(span = { GridItemSpan(2) }) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    val cats = listOf(
+                        "All Games" to Icons.Rounded.SportsEsports,
+                        "Vocabulary" to Icons.Rounded.MenuBook,
+                        "Grammar" to Icons.Rounded.TextFields,
+                        "Speaking" to Icons.Rounded.Mic,
+                        "Fun" to Icons.Rounded.Star
                     )
+                    cats.forEach { (cat, icon) ->
+                        val isSelected = selectedCategory == cat
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 42.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (isSelected) {
+                                        Brush.verticalGradient(listOf(Color(0xFFA95EFF), Color(0xFF6B21E8)))
+                                    } else {
+                                        Brush.verticalGradient(listOf(Color.White, Color(0xFFF6EEFF)))
+                                    }
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color = if (isSelected) Color(0xFFE9CEFF) else Color(0xFFE1D0FF),
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable { selectedCategory = cat }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color.White else PastelTokens.RoyalPurple,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = cat,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
                 }
+            }
+
+            items(filteredGames) { config ->
+                val count = when (config.gameType) {
+                    ActiveGameType.WORD_MATCH -> wordMatches.size
+                    ActiveGameType.MISSING_LETTERS -> missingLetters.size
+                    ActiveGameType.SENTENCE_BUILDER -> sentenceBuilders.size
+                    ActiveGameType.LISTEN_CHOOSE -> listenChooses.size
+                    ActiveGameType.PRONUNCIATION_BATTLE -> pronunciationBattles.size
+                    ActiveGameType.PICTURE_VOCAB -> pictureVocabs.size
+                    ActiveGameType.GRAMMAR_CHALLENGE -> grammarQuestions.size
+                    ActiveGameType.FAST_VOCABULARY -> fastVocabs.size
+                    else -> null
+                }
+                ArcadeGameCard(
+                    config = config,
+                    challengeCount = count,
+                    onClick = { viewModel.launchGame(config.gameType) }
+                )
             }
         }
     }
@@ -160,127 +239,108 @@ fun GamesHubScreen(
  * 🌿 🎮 🌿 English Learning Arcade, stack of books, golden trophy, and controller.
  */
 @Composable
-fun ArcadeHeroCard(modifier: Modifier = Modifier) {
-    Card(
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(
-            1.8.dp,
-            Brush.linearGradient(
-                listOf(
-                    Color(0xFF8B5CF6),
-                    Color(0xFF06B6D4),
-                    Color(0xFFD946EF),
-                    Color(0xFF8B5CF6)
-                )
-            )
-        ),
+fun ArcadeHeroCard(
+    onStartPlaying: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val bannerShape = RoundedCornerShape(28.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .height(184.dp)
+            .clip(bannerShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFFFDFBFF), Color(0xFFEEDDFF))
+                )
+            )
+            .border(
+                width = 2.dp,
+                brush = Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.96f), Color(0xFFDDC3FF))
+                ),
+                shape = bannerShape
+            )
             .testTag("arcade_hero_card")
     ) {
+        // Full-bleed edge-to-edge 16:9 boy gaming banner anchored right
+        Image(
+            painter = painterResource(id = R.drawable.games_banner_boy_1797765851815),
+            contentDescription = "Boy playing English games",
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.CenterEnd,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Subtle left-side white-lavender veil so title & button pop cleanly over open canvas
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF1B144E).copy(alpha = 0.95f),
-                            Color(0xFF110B38).copy(alpha = 0.98f),
-                            Color(0xFF090622).copy(alpha = 0.98f)
-                        )
+                    Brush.horizontalGradient(
+                        0.0f to Color(0xFFFAF6FF).copy(alpha = 0.80f),
+                        0.46f to Color(0xFFF5EBFF).copy(alpha = 0.56f),
+                        0.66f to Color.Transparent
                     )
                 )
-                .padding(16.dp)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(0.58f)
+                .padding(start = 18.dp, top = 16.dp, bottom = 16.dp, end = 6.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Left Column: Title, Subtitle, and Pill Badge
-                Column(
-                    modifier = Modifier.weight(1.35f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    // Title row with laurel leaves & glowing gamepad
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("🌿", fontSize = 16.sp)
-                        Text("🎮", fontSize = 26.sp)
-                        Column {
-                            Text(
-                                text = "English Learning",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.5.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Arcade",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 17.5.sp,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text("🌿", fontSize = 16.sp)
-                            }
-                        }
-                    }
-
-                    // Subtitle
-                    Text(
-                        text = "Interactive games created by teachers & academy curriculum to accelerate spoken mastery!",
-                        fontSize = 11.sp,
-                        color = Color(0xFFCBD5E1),
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(vertical = 2.dp)
+            Text(
+                text = "English Learning\nGames 🎮",
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 21.sp,
+                lineHeight = 25.sp,
+                color = PastelTokens.DeepIndigoText
+            )
+            Text(
+                text = "Play, Learn and Level Up!\nMake your English stronger with fun games.",
+                fontFamily = BodyFontFamily,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF422C75),
+                lineHeight = 15.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 40.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFA95EFF), Color(0xFF6B21E8))
+                        )
                     )
-
-                    // Pill Badge: [ 🎮 Learn • Play • Improve • Earn XP ]
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF241A5C).copy(alpha = 0.9f),
-                        border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.85f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text("🎮", fontSize = 12.sp)
-                            Text(
-                                text = "Learn • Play • Improve • Earn XP",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFDDD6FE),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-
-                // Right: 3D Illustration Graphic of Golden Trophy, stack of books, and gamepad
-                Box(
-                    modifier = Modifier
-                        .size(126.dp)
-                        .clip(RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center
+                    .border(1.4.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(50))
+                    .clickable { onStartPlaying() }
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_arcade_trophy),
-                        contentDescription = "Arcade Trophy & Gamepad",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = "Start Playing",
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -293,50 +353,7 @@ fun ArcadeHeroCard(modifier: Modifier = Modifier) {
  */
 @Composable
 fun ArcadeBackgroundWaves(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val width = size.width
-        val height = size.height
-
-        // Top-left glowing magenta/violet wave
-        val topWave = Path().apply {
-            moveTo(-50f, height * 0.08f)
-            cubicTo(
-                width * 0.25f, height * 0.02f,
-                width * 0.6f, height * 0.04f,
-                width * 0.95f, -30f
-            )
-        }
-        drawPath(
-            path = topWave,
-            color = Color(0xFFC084FC).copy(alpha = 0.3f),
-            style = Stroke(width = 6.dp.toPx())
-        )
-        drawPath(
-            path = topWave,
-            color = Color(0xFF9333EA).copy(alpha = 0.15f),
-            style = Stroke(width = 16.dp.toPx())
-        )
-
-        // Bottom glowing neon streak
-        val bottomWave = Path().apply {
-            moveTo(width * 0.1f, height)
-            cubicTo(
-                width * 0.45f, height * 0.88f,
-                width * 0.75f, height * 0.91f,
-                width + 60f, height * 0.83f
-            )
-        }
-        drawPath(
-            path = bottomWave,
-            color = Color(0xFF8B5CF6).copy(alpha = 0.35f),
-            style = Stroke(width = 7.dp.toPx())
-        )
-        drawPath(
-            path = bottomWave,
-            color = Color(0xFFD946EF).copy(alpha = 0.15f),
-            style = Stroke(width = 18.dp.toPx())
-        )
-    }
+    GamePastelBackdrop(modifier = modifier)
 }
 
 /**
@@ -369,11 +386,11 @@ enum class ArcadeIconType {
  * Catalog list representing all 8 cards with exact radiant colors from the screenshot.
  */
 val arcadeGameCatalog = listOf(
-    // Row 1 Left: Vocabulary Challenge (Electric Cyan-Blue)
+    // Row 1 Left: Vocabulary Challenge (Sky Blue)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.WORD_MATCH,
         title = "Vocabulary Challenge",
-        desc = "Picture Match, Meanings, Synonyms, Opposites & Scramble",
+        desc = "Match the correct words",
         borderColor = Color(0xFF0084FF),
         accentColor = Color(0xFF0070F3),
         glowColor = Color(0xFF00D2FF),
@@ -385,91 +402,11 @@ val arcadeGameCatalog = listOf(
         pillBgColor = Color(0xFF002266).copy(alpha = 0.85f),
         iconType = ArcadeIconType.PUZZLE_MATCH
     ),
-    // Row 1 Right: Missing Letters (Luminous Violet-Purple)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.MISSING_LETTERS,
-        title = "Missing Letters",
-        desc = "Complete the word spelling correctly",
-        borderColor = Color(0xFFA855F7),
-        accentColor = Color(0xFF9333EA),
-        glowColor = Color(0xFFD946EF),
-        bgGradients = listOf(
-            Color(0xFF4A1A94),
-            Color(0xFF2E136E),
-            Color(0xFF1E0C4A)
-        ),
-        pillBgColor = Color(0xFF381072).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.LETTER_BLOCKS
-    ),
-    // Row 2 Left: Sentence Builder (Rich Amber-Bronze Orange)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.SENTENCE_BUILDER,
-        title = "Sentence Builder",
-        desc = "Arrange words into grammatical syntax",
-        borderColor = Color(0xFFF97316),
-        accentColor = Color(0xFFEA580C),
-        glowColor = Color(0xFFFB923C),
-        bgGradients = listOf(
-            Color(0xFF633223),
-            Color(0xFF421E14),
-            Color(0xFF280F08)
-        ),
-        pillBgColor = Color(0xFF4A1D0B).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.NOTEPAD_PENCIL
-    ),
-    // Row 2 Right: Listen & Choose (Deep Petrol Ocean Teal)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.LISTEN_CHOOSE,
-        title = "Listen & Choose",
-        desc = "Listen to audio speech & select answer",
-        borderColor = Color(0xFF06B6D4),
-        accentColor = Color(0xFF0D9488),
-        glowColor = Color(0xFF22D3EE),
-        bgGradients = listOf(
-            Color(0xFF014665),
-            Color(0xFF002F44),
-            Color(0xFF001A29)
-        ),
-        pillBgColor = Color(0xFF003046).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.HEADPHONES_SOUND
-    ),
-    // Row 3 Left: Pronunciation Battle (Hot Neon Magenta-Pink)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.PRONUNCIATION_BATTLE,
-        title = "Pronunciation Battle",
-        desc = "Speak with high phoneme accuracy",
-        borderColor = Color(0xFFEC4899),
-        accentColor = Color(0xFFD946EF),
-        glowColor = Color(0xFFF43F5E),
-        bgGradients = listOf(
-            Color(0xFF5A155D),
-            Color(0xFF3D0E44),
-            Color(0xFF260528)
-        ),
-        pillBgColor = Color(0xFF450D47).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.SWORDS_SHIELD
-    ),
-    // Row 3 Right: Picture Vocabulary (Electric Sapphire Royal Blue)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.PICTURE_VOCAB,
-        title = "Picture Vocabulary",
-        desc = "Identify everyday objects & actions",
-        borderColor = Color(0xFF0084FF),
-        accentColor = Color(0xFF2563EB),
-        glowColor = Color(0xFF38BDF8),
-        bgGradients = listOf(
-            Color(0xFF00348A),
-            Color(0xFF002268),
-            Color(0xFF001242)
-        ),
-        pillBgColor = Color(0xFF002568).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.PICTURE_FRAME
-    ),
-    // Row 4 Left: Grammar Challenge (Electric Violet-Indigo)
+    // Row 1 Right: Grammar Challenge (Mint Green)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.GRAMMAR_CHALLENGE,
         title = "Grammar Challenge",
-        desc = "Rapid-fire tenses and prepositions quiz",
+        desc = "Choose the right answer",
         borderColor = Color(0xFF8B5CF6),
         accentColor = Color(0xFF7C3AED),
         glowColor = Color(0xFFA855F7),
@@ -481,11 +418,27 @@ val arcadeGameCatalog = listOf(
         pillBgColor = Color(0xFF260960).copy(alpha = 0.85f),
         iconType = ArcadeIconType.LIGHTNING_BOLT
     ),
-    // Row 4 Right: Fast Vocabulary (Luminous Emerald-Mint Green)
+    // Row 2 Left: Sentence Builder (Warm Peach)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.SENTENCE_BUILDER,
+        title = "Sentence Builder",
+        desc = "Arrange words into sentences",
+        borderColor = Color(0xFFF97316),
+        accentColor = Color(0xFFEA580C),
+        glowColor = Color(0xFFFB923C),
+        bgGradients = listOf(
+            Color(0xFF633223),
+            Color(0xFF421E14),
+            Color(0xFF280F08)
+        ),
+        pillBgColor = Color(0xFF4A1D0B).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.NOTEPAD_PENCIL
+    ),
+    // Row 2 Right: Fast Vocabulary (Candy Pink)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.FAST_VOCABULARY,
         title = "Fast Vocabulary",
-        desc = "30-second rapid word recognition blitz",
+        desc = "Complete words quickly",
         borderColor = Color(0xFF10B981),
         accentColor = Color(0xFF059669),
         glowColor = Color(0xFF34D399),
@@ -496,6 +449,70 @@ val arcadeGameCatalog = listOf(
         ),
         pillBgColor = Color(0xFF003324).copy(alpha = 0.85f),
         iconType = ArcadeIconType.STOPWATCH_TIMER
+    ),
+    // Row 3 Left: Listen & Choose (Aqua Cyan)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.LISTEN_CHOOSE,
+        title = "Listen & Choose",
+        desc = "Listen and select answer",
+        borderColor = Color(0xFF06B6D4),
+        accentColor = Color(0xFF0D9488),
+        glowColor = Color(0xFF22D3EE),
+        bgGradients = listOf(
+            Color(0xFF014665),
+            Color(0xFF002F44),
+            Color(0xFF001A29)
+        ),
+        pillBgColor = Color(0xFF003046).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.HEADPHONES_SOUND
+    ),
+    // Row 3 Right: Missing Letters (Periwinkle Lavender)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.MISSING_LETTERS,
+        title = "Missing Letters",
+        desc = "Complete word spelling",
+        borderColor = Color(0xFFA855F7),
+        accentColor = Color(0xFF9333EA),
+        glowColor = Color(0xFFD946EF),
+        bgGradients = listOf(
+            Color(0xFF4A1A94),
+            Color(0xFF2E136E),
+            Color(0xFF1E0C4A)
+        ),
+        pillBgColor = Color(0xFF381072).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.LETTER_BLOCKS
+    ),
+    // Row 4 Left: Pronunciation Battle (Rose Pink)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.PRONUNCIATION_BATTLE,
+        title = "Pronunciation Battle",
+        desc = "Speak with clear accuracy",
+        borderColor = Color(0xFFEC4899),
+        accentColor = Color(0xFFD946EF),
+        glowColor = Color(0xFFF43F5E),
+        bgGradients = listOf(
+            Color(0xFF5A155D),
+            Color(0xFF3D0E44),
+            Color(0xFF260528)
+        ),
+        pillBgColor = Color(0xFF450D47).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.SWORDS_SHIELD
+    ),
+    // Row 4 Right: Picture Vocabulary (Butter Gold)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.PICTURE_VOCAB,
+        title = "Picture Vocabulary",
+        desc = "Identify objects & actions",
+        borderColor = Color(0xFF0084FF),
+        accentColor = Color(0xFF2563EB),
+        glowColor = Color(0xFF38BDF8),
+        bgGradients = listOf(
+            Color(0xFF00348A),
+            Color(0xFF002268),
+            Color(0xFF001242)
+        ),
+        pillBgColor = Color(0xFF002568).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.PICTURE_FRAME
     )
 )
 
@@ -510,171 +527,379 @@ fun ArcadeGameCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.8.dp, config.borderColor),
+    val (bgTop, bgBottom, rimBorder) = when (config.gameType) {
+        ActiveGameType.WORD_MATCH -> Triple(Color(0xFFC1E2FF), Color(0xFFF2F7FF), Color(0xFFA7CFFF))
+        ActiveGameType.MISSING_LETTERS -> Triple(Color(0xFFD0CCFF), Color(0xFFF4F3FF), Color(0xFFB5AEFF))
+        ActiveGameType.SENTENCE_BUILDER -> Triple(Color(0xFFFFD8B0), Color(0xFFFFF6EA), Color(0xFFF8BF87))
+        ActiveGameType.LISTEN_CHOOSE -> Triple(Color(0xFFAEF0F6), Color(0xFFEEFCFF), Color(0xFF88DEE9))
+        ActiveGameType.PRONUNCIATION_BATTLE -> Triple(Color(0xFFFFD1E7), Color(0xFFFFF2F8), Color(0xFFF9A8CE))
+        ActiveGameType.PICTURE_VOCAB -> Triple(Color(0xFFFFEBA8), Color(0xFFFFFAED), Color(0xFFF6D072))
+        ActiveGameType.GRAMMAR_CHALLENGE -> Triple(Color(0xFFA8F1CF), Color(0xFFEDFFF6), Color(0xFF7FDDAE))
+        ActiveGameType.FAST_VOCABULARY -> Triple(Color(0xFFFFC9E0), Color(0xFFFFF1F7), Color(0xFFF7A2C6))
+        else -> Triple(Color(0xFFE7DAFF), Color(0xFFF9F6FF), Color(0xFFCBB2FF))
+    }
+
+    val cardShape = RoundedCornerShape(24.dp)
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(168.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .height(172.dp)
+            .clip(cardShape)
+            .background(Brush.verticalGradient(listOf(bgTop, bgBottom)))
+            .border(width = 2.dp, color = rimBorder, shape = cardShape)
             .clickable { onClick() }
             .testTag("game_card_${config.gameType.name.lowercase()}")
     ) {
+        // Soft curved white wave separating illustration area & title area
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val wave = Path().apply {
+                moveTo(0f, h * 0.56f)
+                cubicTo(w * 0.30f, h * 0.44f, w * 0.65f, h * 0.66f, w, h * 0.48f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(path = wave, color = Color.White.copy(alpha = 0.66f))
+        }
+
+        // Top-left custom rich 3D-style game illustration
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .align(Alignment.TopStart)
+                .padding(start = 10.dp, top = 8.dp)
+        ) {
+            GameCardIllustration(gameType = config.gameType)
+        }
+
+        // Top-right glossy purple "+40 XP" star pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 10.dp, end = 9.dp)
+                .clip(RoundedCornerShape(50))
                 .background(
                     Brush.verticalGradient(
-                        colors = config.bgGradients
+                        listOf(Color(0xFFA252FF), Color(0xFF6B21E8))
                     )
                 )
-                .padding(13.dp)
+                .border(1.2.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(50))
+                .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            // Luminous bottom-right fluid neon wave matching screenshot
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-
-                // Radial corner glow
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            config.glowColor.copy(alpha = 0.55f),
-                            config.glowColor.copy(alpha = 0.22f),
-                            Color.Transparent
-                        ),
-                        center = Offset(w * 0.95f, h * 0.95f),
-                        radius = w * 0.70f
-                    ),
-                    radius = w * 0.70f,
-                    center = Offset(w * 0.95f, h * 0.95f)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Star,
+                    contentDescription = null,
+                    tint = Color(0xFFFFD53D),
+                    modifier = Modifier.size(13.dp)
                 )
+                Text(
+                    "+40 XP",
+                    fontFamily = DisplayFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
 
-                // Flowing bottom-right fluid wave shape
-                val wave = Path().apply {
-                    moveTo(w * 0.30f, h)
-                    cubicTo(
-                        w * 0.55f, h * 0.82f,
-                        w * 0.80f, h * 0.86f,
-                        w, h * 0.70f
-                    )
-                    lineTo(w, h)
-                    close()
-                }
-
-                drawPath(
-                    path = wave,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            config.glowColor.copy(alpha = 0.45f),
-                            config.accentColor.copy(alpha = 0.75f)
-                        ),
-                        startY = h * 0.72f,
-                        endY = h
-                    )
+        // Bottom Row: Title + Short Subtitle | Glossy Circular Purple Play Button
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 10.dp, bottom = 11.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = config.title,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.5.sp,
+                    lineHeight = 17.sp,
+                    color = PastelTokens.DeepIndigoText,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (challengeCount != null && challengeCount > 0) {
+                        "$challengeCount drills • ${config.desc}"
+                    } else {
+                        config.desc
+                    },
+                    fontFamily = BodyFontFamily,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4B377B),
+                    lineHeight = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFB366FF), Color(0xFF6B21E8))
+                        )
+                    )
+                    .border(2.dp, Color.White.copy(alpha = 0.92f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                // Top Row: Custom Icon + Star XP Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ArcadeGameIcon(config.iconType)
+                Icon(
+                    imageVector = Icons.Rounded.PlayArrow,
+                    contentDescription = "Play ${config.title}",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
 
-                    // +40 XP Pill matching card theme
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = config.pillBgColor,
-                        border = BorderStroke(1.dp, config.borderColor.copy(alpha = 0.75f))
+@Composable
+private fun GameCardIllustration(gameType: ActiveGameType) {
+    when (gameType) {
+        ActiveGameType.WORD_MATCH -> {
+            // Two tilted flashcards ("Apple" + "Book") matching screenshot Card 1
+            Box(modifier = Modifier.size(width = 96.dp, height = 74.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, Color(0xFFBFDBFE)),
+                    shadowElevation = 5.dp,
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 54.dp)
+                        .offset(x = 2.dp, y = 10.dp)
+                        .rotate(-12f)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(2.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text("⭐", fontSize = 10.sp)
-                            Text(
-                                "+40 XP",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        Text("Apple", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E3A8A))
+                        Text("🍎", fontSize = 20.sp)
                     }
                 }
-
-                // Middle: Title & Description
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, Color(0xFFDDD6FE)),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .size(width = 44.dp, height = 54.dp)
+                        .offset(x = 42.dp, y = 6.dp)
+                        .rotate(10f)
                 ) {
-                    Text(
-                        text = config.title,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        text = config.desc,
-                        fontSize = 11.sp,
-                        color = Color(0xFFCBD5E1),
-                        lineHeight = 14.5.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Bottom Row: Drill count indicator & circular action button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (challengeCount != null) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.Black.copy(alpha = 0.45f),
-                            border = BorderStroke(0.8.dp, config.borderColor.copy(alpha = 0.6f))
-                        ) {
-                            Text(
-                                text = "🎮 $challengeCount Drills",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
-                        }
-                    } else {
-                        Spacer(Modifier.width(1.dp))
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = config.accentColor,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
-                        modifier = Modifier.size(34.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(2.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = "Play",
-                                tint = Color.White,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
+                        Text("Book", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4C1D95))
+                        Text("📖", fontSize = 20.sp)
                     }
                 }
+                Text("✨", fontSize = 13.sp, modifier = Modifier.offset(x = 78.dp, y = 44.dp))
+            }
+        }
+        ActiveGameType.GRAMMAR_CHALLENGE -> {
+            // Cute purple owl mascot matching screenshot Card 2
+            Box(modifier = Modifier.size(width = 88.dp, height = 74.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(66.dp)
+                        .offset(x = 4.dp, y = 4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .border(2.2.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.owl_brand_mascot_1797765877696),
+                        contentDescription = "Grammar Owl",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Text("⭐", fontSize = 15.sp, modifier = Modifier.offset(x = 66.dp, y = 36.dp))
+            }
+        }
+        ActiveGameType.SENTENCE_BUILDER -> {
+            // Stacked 3D glossy A / B / C blocks matching screenshot Card 3
+            Box(modifier = Modifier.size(width = 92.dp, height = 74.dp)) {
+                // Bottom-left B (orange)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .offset(x = 12.dp, y = 36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFFFFB046), Color(0xFFF26D0D))))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("B", fontFamily = DisplayFontFamily, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                // Bottom-right C (green)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .offset(x = 43.dp, y = 36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF42E082), Color(0xFF10A84F))))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("C", fontFamily = DisplayFontFamily, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                // Top A (sky blue)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .offset(x = 27.dp, y = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF44B8FF), Color(0xFF0B7AE6))))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("A", fontFamily = DisplayFontFamily, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                }
+                Text("✨", fontSize = 13.sp, modifier = Modifier.offset(x = 0.dp, y = 16.dp))
+                Text("⭐", fontSize = 14.sp, modifier = Modifier.offset(x = 68.dp, y = 18.dp))
+            }
+        }
+        ActiveGameType.FAST_VOCABULARY -> {
+            // Glossy blue stopwatch with speed lines matching screenshot Card 4
+            Box(modifier = Modifier.size(width = 88.dp, height = 74.dp)) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    // Speed lines on left
+                    val lineColor = Color(0xFFEC4899)
+                    drawLine(lineColor, Offset(4f, 34.dp.toPx()), Offset(20.dp.toPx(), 34.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(lineColor.copy(alpha = 0.7f), Offset(0f, 44.dp.toPx()), Offset(18.dp.toPx(), 44.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(Color(0xFF7C3AED).copy(alpha = 0.6f), Offset(7.dp.toPx(), 54.dp.toPx()), Offset(22.dp.toPx(), 54.dp.toPx()), strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                }
+                // Crown knob
+                Box(
+                    modifier = Modifier
+                        .size(width = 18.dp, height = 8.dp)
+                        .offset(x = 40.dp, y = 4.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFF2563EB))
+                )
+                // Outer blue ring
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .offset(x = 20.dp, y = 10.dp)
+                        .clip(CircleShape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8))))
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        drawLine(Color(0xFF1E3A8A), c, Offset(c.x, c.y - 14.dp.toPx()), strokeWidth = 2.8.dp.toPx(), cap = StrokeCap.Round)
+                        drawLine(Color(0xFF4F46E5), c, Offset(c.x + 10.dp.toPx(), c.y - 6.dp.toPx()), strokeWidth = 2.6.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(Color(0xFF2563EB), radius = 3.dp.toPx(), center = c)
+                    }
+                }
+            }
+        }
+        ActiveGameType.LISTEN_CHOOSE -> {
+            // Golden trophy laurel artwork matching screenshot Card 5
+            Box(modifier = Modifier.size(width = 86.dp, height = 74.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(66.dp)
+                        .offset(x = 6.dp, y = 4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.85f))
+                        .border(2.2.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.trophy_laurel_3d_1797765877626),
+                        contentDescription = "Quiz Trophy",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
+        ActiveGameType.MISSING_LETTERS -> {
+            // Cute tilted purple 3D game controller matching screenshot Card 6
+            Box(modifier = Modifier.size(width = 92.dp, height = 74.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 46.dp)
+                        .offset(x = 4.dp, y = 16.dp)
+                        .rotate(-10f)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF6B5CE7), Color(0xFF3E2D9C))))
+                        .border(2.dp, Color(0xFFA78BFA), RoundedCornerShape(22.dp))
+                ) {
+                    // D-pad left
+                    Box(modifier = Modifier.size(width = 16.dp, height = 6.dp).offset(x = 12.dp, y = 18.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF1F1654)))
+                    Box(modifier = Modifier.size(width = 6.dp, height = 16.dp).offset(x = 17.dp, y = 13.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF1F1654)))
+                    // Action buttons right
+                    Box(modifier = Modifier.size(8.dp).offset(x = 50.dp, y = 12.dp).clip(CircleShape).background(Color(0xFFFACC15)))
+                    Box(modifier = Modifier.size(8.dp).offset(x = 58.dp, y = 20.dp).clip(CircleShape).background(Color(0xFFFB7185)))
+                    Box(modifier = Modifier.size(8.dp).offset(x = 42.dp, y = 20.dp).clip(CircleShape).background(Color(0xFF38BDF8)))
+                    Box(modifier = Modifier.size(8.dp).offset(x = 50.dp, y = 28.dp).clip(CircleShape).background(Color(0xFF4ADE80)))
+                }
+                Text("✨", fontSize = 13.sp, modifier = Modifier.offset(x = 70.dp, y = 44.dp))
+            }
+        }
+        ActiveGameType.PRONUNCIATION_BATTLE -> {
+            // Glossy purple microphone badge
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .offset(x = 6.dp, y = 6.dp)
+                    .clip(CircleShape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF472B6), Color(0xFF9333EA))))
+                    .border(2.2.dp, Color.White, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Mic, contentDescription = "Pronunciation", tint = Color.White, modifier = Modifier.size(34.dp))
+            }
+        }
+        else -> {
+            // Glossy colorful picture vocabulary cards
+            Box(modifier = Modifier.size(width = 88.dp, height = 74.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, Color(0xFFFCD34D)),
+                    shadowElevation = 5.dp,
+                    modifier = Modifier
+                        .size(width = 48.dp, height = 52.dp)
+                        .offset(x = 4.dp, y = 10.dp)
+                        .rotate(-8f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("🖼️", fontSize = 26.sp) }
+                }
+                Text("⭐", fontSize = 15.sp, modifier = Modifier.offset(x = 56.dp, y = 26.dp))
             }
         }
     }
@@ -999,53 +1224,41 @@ fun ActiveGameRunner(
         }
         else -> {
             val gamesScrollState = rememberScrollState()
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .verticalScroll(gamesScrollState)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Game Header Bar (Custom integrated hero banner is rendered inside PronunciationBattleGame)
-                if (gameType != ActiveGameType.PRONUNCIATION_BATTLE) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(gameType.emoji, fontSize = 28.sp)
-                            Column {
-                                Text(gameType.title, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                                Text("Interactive Learning Challenge", fontSize = 11.sp, color = MutedGray)
-                            }
-                        }
-                        IconButton(
-                            onClick = onClose,
-                            modifier = Modifier.testTag("close_game_button")
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Close Game")
-                        }
+            Box(modifier = modifier.fillMaxSize()) {
+                GamePastelBackdrop()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(gamesScrollState)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    // Game Header Bar (Custom integrated hero banner is rendered inside PronunciationBattleGame)
+                    if (gameType != ActiveGameType.PRONUNCIATION_BATTLE) {
+                        GamePastelHeader(
+                            title = gameType.title,
+                            subtitle = "Interactive Learning Challenge",
+                            leadingEmoji = gameType.emoji,
+                            onBack = onClose,
+                            backTestTag = "close_game_button"
+                        )
                     }
-                }
 
-                // Dedicated games with real, validated logic
-                when (gameType) {
-                    ActiveGameType.WORD_MATCH -> VocabularyChallengeGame(viewModel, onClose)
-                    ActiveGameType.MISSING_LETTERS -> MissingLettersGame(viewModel, onClose)
-                    ActiveGameType.SENTENCE_BUILDER -> SentenceBuilderGame(viewModel, onClose)
-                    ActiveGameType.LISTEN_CHOOSE -> ListenAndChooseGame(viewModel, onClose)
-                    ActiveGameType.PRONUNCIATION_BATTLE -> PronunciationBattleGame(viewModel, onClose, gamesScrollState)
-                    ActiveGameType.FAST_VOCABULARY -> FastVocabularyGame(viewModel)
-                    ActiveGameType.GRAMMAR_CHALLENGE -> GrammarChallengeGame(viewModel, onClose)
-                    ActiveGameType.PICTURE_VOCAB -> PictureVocabGame(viewModel, onClose)
-                    ActiveGameType.SPEAK_30_SECONDS -> Speak30SecondsGame(viewModel)
-                    ActiveGameType.STORY_BUILDER -> StoryBuilderGame(viewModel)
-                    ActiveGameType.CONVERSATION_CHALLENGE -> ConversationChallengeGame(viewModel)
-                    ActiveGameType.SPELLING_CHALLENGE -> SpellingBeeGame(viewModel)
+                    // Dedicated games with real, validated logic
+                    when (gameType) {
+                        ActiveGameType.WORD_MATCH -> VocabularyChallengeGame(viewModel, onClose)
+                        ActiveGameType.MISSING_LETTERS -> MissingLettersGame(viewModel, onClose)
+                        ActiveGameType.SENTENCE_BUILDER -> SentenceBuilderGame(viewModel, onClose)
+                        ActiveGameType.LISTEN_CHOOSE -> ListenAndChooseGame(viewModel, onClose)
+                        ActiveGameType.PRONUNCIATION_BATTLE -> PronunciationBattleGame(viewModel, onClose, gamesScrollState)
+                        ActiveGameType.FAST_VOCABULARY -> FastVocabularyGame(viewModel)
+                        ActiveGameType.GRAMMAR_CHALLENGE -> GrammarChallengeGame(viewModel, onClose)
+                        ActiveGameType.PICTURE_VOCAB -> PictureVocabGame(viewModel, onClose)
+                        ActiveGameType.SPEAK_30_SECONDS -> Speak30SecondsGame(viewModel)
+                        ActiveGameType.STORY_BUILDER -> StoryBuilderGame(viewModel)
+                        ActiveGameType.CONVERSATION_CHALLENGE -> ConversationChallengeGame(viewModel)
+                        ActiveGameType.SPELLING_CHALLENGE -> SpellingBeeGame(viewModel)
+                    }
                 }
             }
         }
@@ -1186,126 +1399,24 @@ fun MissingLettersGame(
         scrollState.animateScrollTo(0)
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF060921),
-                        Color(0xFF0C123B),
-                        Color(0xFF100930),
-                        Color(0xFF060418)
-                    )
-                )
-            )
-    ) {
-        ArcadeBackgroundWaves()
+    Box(modifier = modifier.fillMaxSize()) {
+        GamePastelBackdrop()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Glowing Cosmic Header Banner
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Transparent,
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFF818CF8), Color(0xFF38BDF8), Color(0xFF22D3EE))
-                    )
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("missing_letters_header_card")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFF131946).copy(alpha = 0.94f),
-                                    Color(0xFF1A2660).copy(alpha = 0.92f),
-                                    Color(0xFF0F1B49).copy(alpha = 0.94f)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 14.dp, vertical = 11.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFFC084FC), Color(0xFF8B5CF6), Color(0xFF6366F1))
-                                        )
-                                    )
-                                    .border(
-                                        1.dp,
-                                        Color(0xFFE9D5FF).copy(alpha = 0.55f),
-                                        RoundedCornerShape(12.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "abc",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 17.sp,
-                                    color = Color.White
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Missing Letters",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Interactive Learning Challenge",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFCBD5E1),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        IconButton(
-                            onClick = onClose,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("close_game_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close Game",
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            GamePastelHeader(
+                title = "Missing Letters",
+                subtitle = "Interactive Learning Challenge",
+                leadingEmoji = "🔤",
+                onBack = onClose,
+                backTestTag = "close_game_button",
+                modifier = Modifier.testTag("missing_letters_header_card")
+            )
 
             // Category Selector Chips Row
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1316,6 +1427,7 @@ fun MissingLettersGame(
                 ) {
                     Text(
                         text = "Select Word Category:",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = Color.White
@@ -1326,7 +1438,7 @@ fun MissingLettersGame(
                             .height(1.dp)
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(Color(0xFF6366F1).copy(alpha = 0.65f), Color.Transparent)
+                                    listOf(Color.White.copy(alpha = 0.6f), Color.Transparent)
                                 )
                             )
                     )
@@ -1347,35 +1459,26 @@ fun MissingLettersGame(
                             challenges.count { it.category.equals(cat, ignoreCase = true) }
                         }
                         val (catIcon, catTint) = when (cat.lowercase()) {
-                            "all" -> Icons.Rounded.Star to Color(0xFFFACC15)
-                            "animals" -> Icons.Rounded.Pets to Color(0xFF38BDF8)
-                            "vegetables" -> Icons.Rounded.Eco to Color(0xFF4ADE80)
-                            "fruits" -> Icons.Rounded.LocalFlorist to Color(0xFFFB7185)
-                            "general" -> Icons.Rounded.MenuBook to Color(0xFFFDE047)
-                            "objects" -> Icons.Rounded.Inventory2 to Color(0xFFFDBA74)
-                            "grammar" -> Icons.Rounded.Bolt to Color(0xFFFACC15)
-                            else -> Icons.Rounded.Label to Color(0xFFC4B5FD)
+                            "all" -> Icons.Rounded.Star to GamePastelColors.GoldStar
+                            "animals" -> Icons.Rounded.Pets to if (isSelected) Color.White else Color(0xFF2563EB)
+                            "vegetables" -> Icons.Rounded.Eco to if (isSelected) Color.White else Color(0xFF059669)
+                            "fruits" -> Icons.Rounded.LocalFlorist to if (isSelected) Color.White else Color(0xFFE11D48)
+                            "general" -> Icons.Rounded.MenuBook to if (isSelected) Color.White else Color(0xFFD97706)
+                            "objects" -> Icons.Rounded.Inventory2 to if (isSelected) Color.White else Color(0xFFEA580C)
+                            "grammar" -> Icons.Rounded.Bolt to if (isSelected) Color.White else Color(0xFF7C3AED)
+                            else -> Icons.Rounded.Label to if (isSelected) Color.White else Color(0xFF6D28D9)
                         }
 
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = Color.Transparent,
+                            shadowElevation = if (isSelected) 6.dp else 3.dp,
                             border = BorderStroke(
                                 width = if (isSelected) 1.5.dp else 1.2.dp,
-                                brush = if (isSelected) {
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF7DD3FC), Color(0xFF38BDF8), Color(0xFFBAE6FD))
-                                    )
-                                } else {
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFF38BDF8).copy(alpha = 0.45f),
-                                            Color(0xFF8B5CF6).copy(alpha = 0.55f)
-                                        )
-                                    )
-                                }
+                                color = if (isSelected) Color.White.copy(alpha = 0.85f) else Color.White
                             ),
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(50))
                                 .clickable { startNewRound(cat) }
                                 .testTag("missing_letters_cat_${cat.lowercase().replace(" ", "_")}")
@@ -1384,23 +1487,14 @@ fun MissingLettersGame(
                                 modifier = Modifier
                                     .background(
                                         brush = if (isSelected) {
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFF0077FF),
-                                                    Color(0xFF00B4FF),
-                                                    Color(0xFF00D4FF)
-                                                )
-                                            )
+                                            GamePastelColors.PrimaryBtnBrush
                                         } else {
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFF0D1438).copy(alpha = 0.92f),
-                                                    Color(0xFF13143F).copy(alpha = 0.92f)
-                                                )
+                                            Brush.verticalGradient(
+                                                listOf(Color.White, Color(0xFFF3E8FF))
                                             )
                                         }
                                     )
-                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1412,9 +1506,10 @@ fun MissingLettersGame(
                                 )
                                 Text(
                                     text = "$cat ($count)",
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
                                     fontSize = 12.5.sp,
-                                    color = if (isSelected) Color.White else Color(0xFFE2E8F0)
+                                    color = if (isSelected) Color.White else GamePastelColors.InkDark
                                 )
                             }
                         }
@@ -1423,54 +1518,46 @@ fun MissingLettersGame(
             }
 
             if (current == null || filteredChallenges.isEmpty()) {
-                // Cosmic Empty State
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.5.dp,
-                        Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA855F7)))
-                    ),
+                GamePastelCard(
+                    contentPadding = PaddingValues(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color(0xFF090F2E), Color(0xFF141142))
-                                )
-                            )
-                            .padding(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Label,
                             contentDescription = null,
-                            tint = Color(0xFF38BDF8),
+                            tint = Color(0xFF7C3AED),
                             modifier = Modifier.size(40.dp)
                         )
                         Text(
                             text = "No words in category '$selectedCategory' yet",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = Color.White,
+                            color = GamePastelColors.InkDark,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "Teachers can add new words to this category from the Teacher Panel.",
-                            fontSize = 12.sp,
-                            color = Color(0xFF94A3B8),
+                            fontFamily = BodyFontFamily,
+                            fontSize = 12.5.sp,
+                            color = GamePastelColors.InkMuted,
                             textAlign = TextAlign.Center
                         )
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = { startNewRound("All") },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.padding(top = 4.dp)
                         ) {
-                            Text("View All Categories", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(
+                                "View All Categories",
+                                fontFamily = DisplayFontFamily,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
@@ -1499,37 +1586,14 @@ fun MissingLettersGame(
                 var isVerified by remember(roundNumber, current.id) { mutableStateOf<Boolean?>(null) }
                 var hasAwarded by remember(roundNumber, current.id) { mutableStateOf(false) }
 
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.8.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF38BDF8),
-                                Color(0xFF2563EB),
-                                Color(0xFFA855F7),
-                                Color(0xFF22D3EE)
-                            )
-                        )
-                    ),
+                GamePastelCard(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("missing_letters_challenge_card")
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF090F2E),
-                                        Color(0xFF0D153D),
-                                        Color(0xFF151245)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(15.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -1546,42 +1610,28 @@ fun MissingLettersGame(
                                 Icon(
                                     imageVector = Icons.Rounded.EmojiEvents,
                                     contentDescription = null,
-                                    tint = Color(0xFFFACC15),
+                                    tint = Color(0xFFD97706),
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Text(
                                     text = "Complete Spelling:",
+                                    fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 16.5.sp,
-                                    color = Color.White
+                                    color = GamePastelColors.InkDark
                                 )
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF2E1065).copy(alpha = 0.88f),
-                                border = BorderStroke(1.2.dp, Color(0xFFA855F7))
-                            ) {
-                                Text(
-                                    text = "Word ${safeIndex + 1}/${sessionChallenges.size}",
-                                    fontSize = 12.sp,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
-                            }
+                            GamePastelBadge(
+                                text = "Word ${safeIndex + 1}/${sessionChallenges.size}"
+                            )
                         }
 
-                        // Clue & Meaning Inner Neon Box
+                        // Clue & Meaning Soft Lavender Box
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF06102C).copy(alpha = 0.92f),
-                            border = BorderStroke(
-                                1.3.dp,
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF0284C7), Color(0xFF38BDF8), Color(0xFF6366F1))
-                                )
-                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFFF3E8FF),
+                            border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1595,27 +1645,29 @@ fun MissingLettersGame(
                                     Icon(
                                         imageVector = Icons.Rounded.Lightbulb,
                                         contentDescription = null,
-                                        tint = Color(0xFFFACC15),
+                                        tint = Color(0xFFD97706),
                                         modifier = Modifier.size(17.dp)
                                     )
                                     Text(
                                         text = "Clue & Meaning:",
+                                        fontFamily = DisplayFontFamily,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF22D3EE)
+                                        color = Color(0xFF6D28D9)
                                     )
                                 }
                                 Text(
                                     text = current.hint,
+                                    fontFamily = BodyFontFamily,
                                     fontSize = 14.5.sp,
                                     lineHeight = 20.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color.White
+                                    color = GamePastelColors.InkDark
                                 )
                             }
                         }
 
-                        // Word Letter Slots (Adaptive width keeping standard 8-9 letter words on one clean row)
+                        // Word Letter Slots
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                             val count = maxOf(1, targetWord.length)
                             val spacing = if (count > 8) 3.dp else 5.dp
@@ -1639,28 +1691,28 @@ fun MissingLettersGame(
 
                                     val slotBrush = when {
                                         isVerified == true && isMissing -> Brush.verticalGradient(
-                                            listOf(Color(0xFF065F46), Color(0xFF064E3B))
+                                            listOf(Color(0xFF10B981), Color(0xFF059669))
                                         )
                                         isVerified == false && isMissing && placedChoice != null -> Brush.verticalGradient(
-                                            listOf(Color(0xFF7F1D1D), Color(0xFF450A0A))
+                                            listOf(Color(0xFFEF4444), Color(0xFFDC2626))
                                         )
                                         isMissing && placedChoice != null -> Brush.verticalGradient(
-                                            listOf(Color(0xFF00B4FF), Color(0xFF0066FF))
+                                            listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9))
                                         )
                                         isMissing -> Brush.verticalGradient(
-                                            listOf(Color(0xFF060E28), Color(0xFF081130))
+                                            listOf(Color(0xFFF3E8FF), Color(0xFFE9D5FF))
                                         )
                                         else -> Brush.verticalGradient(
-                                            listOf(Color(0xFF172554), Color(0xFF0B1332))
+                                            listOf(Color.White, Color(0xFFF8F2FF))
                                         )
                                     }
 
                                     val borderColor = when {
-                                        isVerified == true -> EmeraldSuccess
-                                        isVerified == false && isMissing -> CoralAccent
-                                        isMissing && placedChoice != null -> Color(0xFF7DD3FC)
-                                        isMissing -> Color(0xFF00D4FF)
-                                        else -> Color(0xFF3B82F6).copy(alpha = 0.55f)
+                                        isVerified == true -> GamePastelColors.SuccessBorder
+                                        isVerified == false && isMissing -> GamePastelColors.ErrorBorder
+                                        isMissing && placedChoice != null -> Color.White
+                                        isMissing -> Color(0xFF7C3AED)
+                                        else -> Color(0xFFC4B5FD)
                                     }
 
                                     Box(
@@ -1674,7 +1726,6 @@ fun MissingLettersGame(
                                                 shape = RoundedCornerShape(if (computedSize < 30.dp) 7.dp else 9.dp)
                                             )
                                             .clickable(enabled = isMissing && placedChoice != null) {
-                                                // Remove placed letter and restore into choice pool
                                                 if (placedChoice != null) {
                                                     val updatedSlots = placedSlots.toMutableMap()
                                                     updatedSlots[idx] = null
@@ -1696,13 +1747,13 @@ fun MissingLettersGame(
                                         }
                                         Text(
                                             text = charText,
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = slotFontSize,
                                             color = when {
-                                                isVerified == true -> Color(0xFF6EE7B7)
-                                                isVerified == false && isMissing && placedChoice != null -> Color(0xFFFCA5A5)
-                                                isMissing && placedChoice == null -> Color(0xFFBAE6FD)
-                                                else -> Color.White
+                                                isMissing && placedChoice != null -> Color.White
+                                                isMissing && placedChoice == null -> Color(0xFF6D28D9)
+                                                else -> GamePastelColors.InkDark
                                             }
                                         )
                                     }
@@ -1710,19 +1761,11 @@ fun MissingLettersGame(
                             }
                         }
 
-                        // Translucent Inner Panel for Tap Instruction + Letter Choice Bank
+                        // Soft Lavender Panel for Tap Instruction + Letter Choice Bank
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF121642).copy(alpha = 0.72f),
-                            border = BorderStroke(
-                                1.dp,
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF4F46E5).copy(alpha = 0.45f),
-                                        Color(0xFF1E293B).copy(alpha = 0.35f)
-                                    )
-                                )
-                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color(0xFFF5EEFF),
+                            border = BorderStroke(1.2.dp, Color(0xFFE9D5FF)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1739,17 +1782,17 @@ fun MissingLettersGame(
                                     Icon(
                                         imageVector = Icons.Rounded.Info,
                                         contentDescription = null,
-                                        tint = Color(0xFFE2E8F0),
+                                        tint = Color(0xFF6D28D9),
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Tap letters below to fill blanks (tap a placed letter to undo):",
+                                        fontFamily = BodyFontFamily,
                                         fontSize = 11.5.sp,
-                                        color = Color(0xFFCBD5E1)
+                                        color = GamePastelColors.InkMuted
                                     )
                                 }
 
-                                // Glossy Electric-Blue Letter Choice Bank
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1759,26 +1802,29 @@ fun MissingLettersGame(
                                         val isUsed = choice.isUsed
                                         Box(
                                             modifier = Modifier
-                                                .size(44.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .size(48.dp)
+                                                .shadow(
+                                                    elevation = if (isUsed) 0.dp else 4.dp,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    ambientColor = GamePastelColors.CardShadow,
+                                                    spotColor = GamePastelColors.CardShadow
+                                                )
+                                                .clip(RoundedCornerShape(12.dp))
                                                 .background(
                                                     brush = if (isUsed) {
                                                         Brush.verticalGradient(
-                                                            listOf(
-                                                                Color(0xFF0B112B).copy(alpha = 0.75f),
-                                                                Color(0xFF0A1026).copy(alpha = 0.75f)
-                                                            )
+                                                            listOf(Color(0xFFE9D5FF).copy(alpha = 0.55f), Color(0xFFDDD6FE).copy(alpha = 0.55f))
                                                         )
                                                     } else {
                                                         Brush.verticalGradient(
-                                                            listOf(Color(0xFF00B4FF), Color(0xFF0066FF))
+                                                            listOf(Color.White, Color(0xFFF3E8FF))
                                                         )
                                                     }
                                                 )
                                                 .border(
-                                                    width = 1.2.dp,
-                                                    color = if (isUsed) Color(0xFF334155) else Color(0xFF7DD3FC),
-                                                    shape = RoundedCornerShape(10.dp)
+                                                    width = 1.4.dp,
+                                                    color = if (isUsed) Color(0xFFD8B4FE).copy(alpha = 0.5f) else Color(0xFFA78BFA),
+                                                    shape = RoundedCornerShape(12.dp)
                                                 )
                                                 .clickable(enabled = !isUsed) {
                                                     val firstEmptySlot = missingIndices.sorted().firstOrNull { placedSlots[it] == null }
@@ -1798,9 +1844,10 @@ fun MissingLettersGame(
                                         ) {
                                             Text(
                                                 text = choice.char.toString(),
+                                                fontFamily = DisplayFontFamily,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 18.sp,
-                                                color = if (isUsed) Color(0xFF475569) else Color.White
+                                                color = if (isUsed) GamePastelColors.InkSoft.copy(alpha = 0.4f) else GamePastelColors.InkDark
                                             )
                                         }
                                     }
@@ -1813,137 +1860,114 @@ fun MissingLettersGame(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF0B102E),
-                                border = BorderStroke(
-                                    1.3.dp,
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFF475569))
-                                    )
-                                ),
+                            GamePastelSecondaryButton(
+                                onClick = {
+                                    placedSlots = missingIndices.associateWith { null }
+                                    choicePool = choicePool.map { it.copy(isUsed = false) }
+                                    isVerified = null
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        placedSlots = missingIndices.associateWith { null }
-                                        choicePool = choicePool.map { it.copy(isUsed = false) }
-                                        isVerified = null
-                                    }
                                     .testTag("missing_letters_clear_btn")
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Clear All",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Clear All",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color.White
+                                )
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.2.dp, Color(0xFF93C5FD).copy(alpha = 0.65f)),
+                            GamePastelPrimaryButton(
+                                onClick = {
+                                    val allFilled = missingIndices.all { placedSlots[it] != null }
+                                    if (!allFilled) {
+                                        isVerified = false
+                                        return@GamePastelPrimaryButton
+                                    }
+                                    val assembled = targetWord.mapIndexed { idx, ch ->
+                                        if (missingIndices.contains(idx)) {
+                                            placedSlots[idx]?.char ?: ' '
+                                        } else {
+                                            ch
+                                        }
+                                    }.joinToString("")
+
+                                    if (assembled.equals(targetWord, ignoreCase = true)) {
+                                        isVerified = true
+                                        completedWordIds = completedWordIds + current.id
+                                        if (!hasAwarded) {
+                                            hasAwarded = true
+                                            viewModel.rewardGameWin(40, 15)
+                                        }
+                                        viewModel.speakAudio(targetWord)
+                                    } else {
+                                        isVerified = false
+                                    }
+                                },
                                 modifier = Modifier
                                     .weight(1.25f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        val allFilled = missingIndices.all { placedSlots[it] != null }
-                                        if (!allFilled) {
-                                            isVerified = false
-                                            return@clickable
-                                        }
-                                        val assembled = targetWord.mapIndexed { idx, ch ->
-                                            if (missingIndices.contains(idx)) {
-                                                placedSlots[idx]?.char ?: ' '
-                                            } else {
-                                                ch
-                                            }
-                                        }.joinToString("")
-
-                                        if (assembled.equals(targetWord, ignoreCase = true)) {
-                                            isVerified = true
-                                            completedWordIds = completedWordIds + current.id
-                                            if (!hasAwarded) {
-                                                hasAwarded = true
-                                                viewModel.rewardGameWin(40, 15)
-                                            }
-                                            viewModel.speakAudio(targetWord)
-                                        } else {
-                                            isVerified = false
-                                        }
-                                    }
                                     .testTag("missing_letters_verify_btn")
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFFA855F7),
-                                                    Color(0xFF3B82F6),
-                                                    Color(0xFF00D4FF)
-                                                )
-                                            )
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Verify Spelling",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Verify Spelling",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = Color.White
+                                )
                             }
                         }
 
                         // Verification Feedback
                         isVerified?.let { correct ->
-                            Text(
-                                text = if (correct) {
-                                    "🎉 Correct! Perfect spelling."
-                                } else {
-                                    "❌ Incorrect letter placed. Tap any placed tile to remove and retry!"
-                                },
-                                color = if (correct) EmeraldSuccess else CoralAccent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (correct) GamePastelColors.SuccessBg else GamePastelColors.ErrorBg,
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (correct) GamePastelColors.SuccessBorder else GamePastelColors.ErrorBorder
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (correct) {
+                                        "🎉 Correct! Perfect spelling."
+                                    } else {
+                                        "❌ Incorrect letter placed. Tap any placed tile to remove and retry!"
+                                    },
+                                    color = if (correct) GamePastelColors.SuccessInk else GamePastelColors.ErrorInk,
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
                         }
 
                         if (isVerified == true) {
                             val isLastWord = safeIndex >= sessionChallenges.lastIndex
                             if (isLastWord && completedWordIds.size >= sessionChallenges.size) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF131444).copy(alpha = 0.94f),
-                                    border = BorderStroke(1.3.dp, Color(0xFFFACC15).copy(alpha = 0.7f)),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color(0xFFFFFBEB),
+                                    border = BorderStroke(1.4.dp, Color(0xFFF59E0B)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -1953,9 +1977,10 @@ fun MissingLettersGame(
                                     ) {
                                         Text(
                                             text = "🏆 Round Completed!",
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 15.5.sp,
-                                            color = Color(0xFFFDE047)
+                                            color = Color(0xFFB45309)
                                         )
                                         Text(
                                             text = if (filteredChallenges.size > sessionChallenges.size) {
@@ -1963,125 +1988,86 @@ fun MissingLettersGame(
                                             } else {
                                                 "Great job completing all ${sessionChallenges.size} words! Tap Play Again for a reshuffled round."
                                             },
-                                            fontSize = 12.sp,
-                                            color = Color(0xFFCBD5E1),
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 12.5.sp,
+                                            color = GamePastelColors.InkMuted,
                                             textAlign = TextAlign.Center
                                         )
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = Color.Transparent,
-                                                border = BorderStroke(1.2.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f)),
+                                            GamePastelPrimaryButton(
+                                                onClick = { startNewRound(selectedCategory) },
                                                 modifier = Modifier
                                                     .weight(1.25f)
-                                                    .height(48.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .clickable { startNewRound(selectedCategory) }
                                                     .testTag("missing_letters_play_again_btn")
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(
-                                                            Brush.horizontalGradient(
-                                                                listOf(Color(0xFF0077FF), Color(0xFF00C6FF))
-                                                            )
-                                                        ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Refresh,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "Play Again",
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 14.sp,
-                                                        color = Color.White
-                                                    )
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Refresh,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Play Again",
+                                                    fontFamily = DisplayFontFamily,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 14.sp,
+                                                    color = Color.White
+                                                )
                                             }
 
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = Color(0xFF0B102E),
-                                                border = BorderStroke(1.2.dp, Color(0xFF94A3B8).copy(alpha = 0.7f)),
+                                            GamePastelSecondaryButton(
+                                                onClick = {
+                                                    if (selectedCategory != "All") {
+                                                        startNewRound("All")
+                                                    } else {
+                                                        onClose()
+                                                    }
+                                                },
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(48.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .clickable {
-                                                        if (selectedCategory != "All") {
-                                                            startNewRound("All")
-                                                        } else {
-                                                            onClose()
-                                                        }
-                                                    }
                                                     .testTag("missing_letters_secondary_finish_btn")
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = if (selectedCategory != "All") "All Words" else "Done",
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 13.5.sp,
-                                                        color = Color.White
-                                                    )
-                                                }
+                                                Text(
+                                                    text = if (selectedCategory != "All") "All Words" else "Done",
+                                                    fontFamily = DisplayFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.5.sp,
+                                                    color = Color.White
+                                                )
                                             }
                                         }
                                     }
                                 }
                             } else {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.Transparent,
-                                    border = BorderStroke(1.2.dp, Color(0xFF6EE7B7).copy(alpha = 0.7f)),
+                                GamePastelPrimaryButton(
+                                    onClick = {
+                                        challengeIndex = (safeIndex + 1) % sessionChallenges.size
+                                        isVerified = null
+                                        hasAwarded = false
+                                    },
+                                    brush = Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669))),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable {
-                                            challengeIndex = (safeIndex + 1) % sessionChallenges.size
-                                            isVerified = null
-                                            hasAwarded = false
-                                        }
                                         .testTag("missing_letters_next_btn")
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color(0xFF10B981), Color(0xFF059669))
-                                                )
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = "Next Word Challenge",
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.5.sp,
-                                            color = Color.White
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "Next Word Challenge",
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
@@ -2179,22 +2165,8 @@ fun SentenceBuilderGame(
         packs.firstOrNull { it.id == activePlayingPackId }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF10042B),
-                        Color(0xFF1D0B4F),
-                        Color(0xFF130638),
-                        Color(0xFF0A021D)
-                    )
-                )
-            )
-    ) {
-        // Ambient cosmic wave & orb backdrop
-        ArcadeBackgroundWaves()
+    Box(modifier = modifier.fillMaxSize()) {
+        GamePastelBackdrop()
 
         if (activePack == null) {
             SentenceBuilderChallengeSelector(
@@ -2378,186 +2350,53 @@ fun ListenAndChooseGame(
         onClose()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF060921),
-                        Color(0xFF0C123B),
-                        Color(0xFF100930),
-                        Color(0xFF060418)
-                    )
-                )
-            )
-    ) {
-        ArcadeBackgroundWaves()
+    Box(modifier = modifier.fillMaxSize()) {
+        GamePastelBackdrop()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Glowing Cosmic Header Card
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color.Transparent,
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFFBAE6FD), Color(0xFF38BDF8), Color(0xFF6366F1))
-                    )
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("listen_choose_header_card")
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFF211B63).copy(alpha = 0.94f),
-                                    Color(0xFF151E54).copy(alpha = 0.92f),
-                                    Color(0xFF0C2A6E).copy(alpha = 0.94f)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Glowing Headphones + Waveform Badge
-                            Box(
-                                modifier = Modifier
-                                    .size(50.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(
-                                                Color(0xFF38BDF8).copy(alpha = 0.35f),
-                                                Color(0xFF7C3AED).copy(alpha = 0.25f),
-                                                Color(0xFF13194A).copy(alpha = 0.85f)
-                                            )
-                                        )
-                                    )
-                                    .border(
-                                        1.2.dp,
-                                        Color(0xFF7DD3FC).copy(alpha = 0.65f),
-                                        RoundedCornerShape(14.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Headphones,
-                                    contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Listen & Choose",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 19.sp,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Interactive Learning Challenge",
-                                    fontSize = 12.sp,
-                                    color = Color(0xFFCBD5E1),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = Color(0xFF93C5FD).copy(alpha = 0.8f),
-                                modifier = Modifier.size(18.dp)
-                            )
-
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF0B133A).copy(alpha = 0.9f),
-                                border = BorderStroke(1.2.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f)),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onClose() }
-                                    .testTag("close_game_button")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Close Game",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            GamePastelHeader(
+                title = "Listen & Choose",
+                subtitle = "Interactive Learning Challenge",
+                leadingEmoji = "🎧",
+                onBack = onClose,
+                backTestTag = "close_game_button",
+                modifier = Modifier.testTag("listen_choose_header_card")
+            )
 
             if (current == null || sessionChallenges.isEmpty()) {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.5.dp,
-                        Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA855F7)))
-                    ),
+                GamePastelCard(
+                    contentPadding = PaddingValues(24.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(listOf(Color(0xFF090F2E), Color(0xFF141142)))
-                            )
-                            .padding(24.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Headphones,
                             contentDescription = null,
-                            tint = Color(0xFF38BDF8),
+                            tint = Color(0xFF7C3AED),
                             modifier = Modifier.size(42.dp)
                         )
                         Text(
                             text = "No listening drills available yet",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = Color.White
+                            color = GamePastelColors.InkDark
                         )
                         Text(
                             text = "Teachers can add Listen & Choose drills from the Teacher Panel.",
-                            fontSize = 12.sp,
-                            color = Color(0xFF94A3B8),
+                            fontFamily = BodyFontFamily,
+                            fontSize = 12.5.sp,
+                            color = GamePastelColors.InkMuted,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -2581,37 +2420,14 @@ fun ListenAndChooseGame(
                     }
                 }
 
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.8.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF8B5CF6),
-                                Color(0xFF3B82F6),
-                                Color(0xFF22D3EE),
-                                Color(0xFFA855F7)
-                            )
-                        )
-                    ),
+                GamePastelCard(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("listen_choose_main_card")
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF090F2E),
-                                        Color(0xFF0D153D),
-                                        Color(0xFF141142)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         // Drill Title Pill + Counter Pill
@@ -2620,117 +2436,52 @@ fun ListenAndChooseGame(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.2.dp, Color(0xFFA855F7).copy(alpha = 0.7f)),
-                                modifier = Modifier.weight(1f, fill = false)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFF4C1D95).copy(alpha = 0.9f),
-                                                    Color(0xFF2E1065).copy(alpha = 0.9f)
-                                                )
-                                            )
-                                        )
-                                        .padding(start = 5.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(Color(0xFFD946EF), Color(0xFF7C3AED))
-                                                )
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.TrackChanges,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = "Listening Comprehension Drill",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                            GamePastelBadge(
+                                text = "Listening Drill",
+                                fontSize = 12.sp,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.TrackChanges,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
-                            }
+                            )
 
-                            Spacer(Modifier.width(8.dp))
-
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF131A4A),
-                                border = BorderStroke(1.2.dp, Color(0xFF4F46E5).copy(alpha = 0.75f))
-                            ) {
-                                Text(
-                                    text = "${safeIndex + 1} / ${sessionChallenges.size}",
-                                    fontSize = 12.sp,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
+                            GamePastelBadge(
+                                text = "${safeIndex + 1} / ${sessionChallenges.size}",
+                                brush = GamePastelColors.SecondaryBtnBrush
+                            )
                         }
 
-                        // Audio Waveform Player Strip
+                        // Soft Lavender Audio Waveform Player Strip
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(
-                                1.2.dp,
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF6366F1).copy(alpha = 0.6f),
-                                        Color(0xFF0284C7).copy(alpha = 0.6f)
-                                    )
-                                )
-                            ),
+                            color = Color(0xFFF3E8FF),
+                            border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color(0xFF121A4B).copy(alpha = 0.94f),
-                                                Color(0xFF0B153D).copy(alpha = 0.94f)
-                                            )
-                                        )
-                                    )
                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                // Glowing Circular Play Button
+                                // Glossy Circular Play Button
                                 Box(
                                     modifier = Modifier
                                         .size(54.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(
-                                                    Color(0xFF38BDF8),
-                                                    Color(0xFF3B82F6),
-                                                    Color(0xFF9333EA)
-                                                )
-                                            )
+                                        .shadow(
+                                            elevation = 6.dp,
+                                            shape = CircleShape,
+                                            ambientColor = Color(0xFF7C3AED).copy(alpha = 0.4f),
+                                            spotColor = Color(0xFF7C3AED).copy(alpha = 0.4f)
                                         )
-                                        .border(1.8.dp, Color(0xFFBAE6FD), CircleShape)
+                                        .clip(CircleShape)
+                                        .background(GamePastelColors.PrimaryBtnBrush)
+                                        .border(1.6.dp, Color.White, CircleShape)
                                         .clickable {
                                             isWaveformPlaying = true
                                             viewModel.speakAudio(current.audioScript, slow = isSlowSpeed)
@@ -2746,7 +2497,6 @@ fun ListenAndChooseGame(
                                     )
                                 }
 
-                                // Glowing Waveform Visualization
                                 val barHeights = remember {
                                     listOf(
                                         0.28f, 0.45f, 0.35f, 0.68f, 0.50f,
@@ -2766,10 +2516,10 @@ fun ListenAndChooseGame(
                                     val gap = ((size.width - totalBarsWidth) / maxOf(1, barCount - 1)).coerceAtLeast(2.dp.toPx())
                                     val brush = Brush.horizontalGradient(
                                         listOf(
-                                            Color(0xFF818CF8),
-                                            Color(0xFFA855F7),
-                                            Color(0xFF38BDF8),
-                                            Color(0xFF6366F1)
+                                            Color(0xFF8B5CF6),
+                                            Color(0xFFD946EF),
+                                            Color(0xFF6D28D9),
+                                            Color(0xFF5B3AF5)
                                         )
                                     )
                                     barHeights.forEachIndexed { idx, factor ->
@@ -2782,7 +2532,7 @@ fun ListenAndChooseGame(
                                             topLeft = Offset(x, y),
                                             size = Size(barWidth, h),
                                             cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
-                                            alpha = if (idx >= barCount - 2) 0.4f else 0.95f
+                                            alpha = if (idx >= barCount - 2) 0.45f else 0.95f
                                         )
                                     }
                                 }
@@ -2791,10 +2541,10 @@ fun ListenAndChooseGame(
                                 Box {
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = Color(0xFF0A143A),
-                                        border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+                                        color = Color.White,
+                                        border = BorderStroke(1.2.dp, Color(0xFFC4B5FD)),
                                         modifier = Modifier
-                                            .heightIn(min = 42.dp)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(50))
                                             .clickable { showSpeedMenu = true }
                                             .testTag("listen_choose_speed_btn")
@@ -2807,19 +2557,20 @@ fun ListenAndChooseGame(
                                             Icon(
                                                 imageVector = Icons.Rounded.Speed,
                                                 contentDescription = "Playback Speed",
-                                                tint = Color(0xFF93C5FD),
+                                                tint = Color(0xFF7C3AED),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
                                                 text = if (isSlowSpeed) "0.75x" else "1.0x",
-                                                color = Color.White,
+                                                color = GamePastelColors.InkDark,
+                                                fontFamily = BodyFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.5.sp
                                             )
                                             Icon(
                                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                                 contentDescription = null,
-                                                tint = Color(0xFFCBD5E1),
+                                                tint = GamePastelColors.InkMuted,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -2828,13 +2579,13 @@ fun ListenAndChooseGame(
                                     DropdownMenu(
                                         expanded = showSpeedMenu,
                                         onDismissRequest = { showSpeedMenu = false },
-                                        modifier = Modifier.background(Color(0xFF0F1742))
+                                        modifier = Modifier.background(Color.White)
                                     ) {
                                         DropdownMenuItem(
                                             text = {
                                                 Text(
                                                     "0.75x (Slow)",
-                                                    color = Color.White,
+                                                    color = GamePastelColors.InkDark,
                                                     fontWeight = if (isSlowSpeed) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -2849,7 +2600,7 @@ fun ListenAndChooseGame(
                                             text = {
                                                 Text(
                                                     "1.0x (Normal)",
-                                                    color = Color.White,
+                                                    color = GamePastelColors.InkDark,
                                                     fontWeight = if (!isSlowSpeed) FontWeight.Bold else FontWeight.Normal
                                                 )
                                             },
@@ -2876,16 +2627,8 @@ fun ListenAndChooseGame(
                                     .padding(top = 2.dp)
                                     .size(34.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFFC084FC), Color(0xFF7C3AED))
-                                        )
-                                    )
-                                    .border(
-                                        1.dp,
-                                        Color(0xFFE9D5FF).copy(alpha = 0.55f),
-                                        RoundedCornerShape(10.dp)
-                                    ),
+                                    .background(GamePastelColors.PillPurpleBrush)
+                                    .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -2898,60 +2641,46 @@ fun ListenAndChooseGame(
 
                             Text(
                                 text = current.question,
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.5.sp,
                                 lineHeight = 22.sp,
-                                color = Color.White,
+                                color = GamePastelColors.InkDark,
                                 modifier = Modifier.weight(1f)
                             )
                         }
 
-                        // Multiple Choice Option Pills (options shuffled per round)
+                        // Multiple Choice Option Pills (detached light frosted cards)
                         shuffledOptions.forEachIndexed { displayIdx, (originalIndex, opt) ->
                             val isSelected = selectedOption == originalIndex
                             val isCorrectAnswer = originalIndex == current.correctIndex
                             val verifiedState = isVerified
 
-                            val pillBackground = when {
-                                verifiedState != null && isCorrectAnswer -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF065F46).copy(alpha = 0.88f), Color(0xFF064E3B).copy(alpha = 0.88f))
-                                )
-                                verifiedState == false && isSelected && !isCorrectAnswer -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF7F1D1D).copy(alpha = 0.88f), Color(0xFF450A0A).copy(alpha = 0.88f))
-                                )
-                                isSelected -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF1D4ED8).copy(alpha = 0.72f), Color(0xFF3B0764).copy(alpha = 0.72f))
-                                )
-                                else -> Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF0E1642).copy(alpha = 0.92f),
-                                        Color(0xFF141D52).copy(alpha = 0.88f)
-                                    )
-                                )
+                            val pillBgColor = when {
+                                verifiedState != null && isCorrectAnswer -> GamePastelColors.SuccessBg
+                                verifiedState == false && isSelected && !isCorrectAnswer -> GamePastelColors.ErrorBg
+                                isSelected -> Color(0xFFEDE9FE)
+                                else -> Color.White.copy(alpha = 0.92f)
                             }
 
-                            val pillBorder = when {
-                                verifiedState != null && isCorrectAnswer -> Brush.horizontalGradient(
-                                    listOf(EmeraldSuccess, Color(0xFF6EE7B7))
-                                )
-                                verifiedState == false && isSelected && !isCorrectAnswer -> Brush.horizontalGradient(
-                                    listOf(CoralAccent, Color(0xFFFCA5A5))
-                                )
-                                isSelected -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF38BDF8), Color(0xFFA855F7))
-                                )
-                                else -> Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF38BDF8).copy(alpha = 0.55f),
-                                        Color(0xFF6366F1).copy(alpha = 0.5f)
-                                    )
-                                )
+                            val pillBorderColor = when {
+                                verifiedState != null && isCorrectAnswer -> GamePastelColors.SuccessBorder
+                                verifiedState == false && isSelected && !isCorrectAnswer -> GamePastelColors.ErrorBorder
+                                isSelected -> Color(0xFF7C3AED)
+                                else -> Color(0xFFD8B4FE)
+                            }
+
+                            val textColor = when {
+                                verifiedState != null && isCorrectAnswer -> GamePastelColors.SuccessInk
+                                verifiedState == false && isSelected && !isCorrectAnswer -> GamePastelColors.ErrorInk
+                                else -> GamePastelColors.InkDark
                             }
 
                             Surface(
                                 shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(if (isSelected || verifiedState != null) 1.6.dp else 1.2.dp, pillBorder),
+                                color = pillBgColor,
+                                shadowElevation = if (isSelected) 4.dp else 2.dp,
+                                border = BorderStroke(if (isSelected || verifiedState != null) 1.7.dp else 1.2.dp, pillBorderColor),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 52.dp)
@@ -2968,31 +2697,29 @@ fun ListenAndChooseGame(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(pillBackground)
                                         .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    // Radio Indicator Circle
                                     Box(
                                         modifier = Modifier
                                             .size(22.dp)
                                             .clip(CircleShape)
                                             .background(
                                                 when {
-                                                    verifiedState != null && isCorrectAnswer -> EmeraldSuccess
-                                                    verifiedState == false && isSelected -> CoralAccent
-                                                    isSelected -> Color(0xFF38BDF8)
-                                                    else -> Color.Transparent
+                                                    verifiedState != null && isCorrectAnswer -> GamePastelColors.SuccessBorder
+                                                    verifiedState == false && isSelected -> GamePastelColors.ErrorBorder
+                                                    isSelected -> Color(0xFF7C3AED)
+                                                    else -> Color(0xFFF3E8FF)
                                                 }
                                             )
                                             .border(
                                                 width = 1.6.dp,
                                                 color = when {
-                                                    verifiedState != null && isCorrectAnswer -> Color(0xFF6EE7B7)
-                                                    verifiedState == false && isSelected -> Color(0xFFFCA5A5)
-                                                    isSelected -> Color(0xFFBAE6FD)
-                                                    else -> Color(0xFF93C5FD).copy(alpha = 0.85f)
+                                                    verifiedState != null && isCorrectAnswer -> GamePastelColors.SuccessBorder
+                                                    verifiedState == false && isSelected -> GamePastelColors.ErrorBorder
+                                                    isSelected -> Color(0xFF6D28D9)
+                                                    else -> Color(0xFFA78BFA)
                                                 },
                                                 shape = CircleShape
                                             ),
@@ -3010,9 +2737,10 @@ fun ListenAndChooseGame(
 
                                     Text(
                                         text = opt,
+                                        fontFamily = BodyFontFamily,
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = textColor,
                                         modifier = Modifier.weight(1f)
                                     )
 
@@ -3020,7 +2748,7 @@ fun ListenAndChooseGame(
                                         verifiedState != null && isCorrectAnswer -> {
                                             Text(
                                                 text = "✓ Correct",
-                                                color = Color(0xFF6EE7B7),
+                                                color = GamePastelColors.SuccessInk,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp
                                             )
@@ -3028,7 +2756,7 @@ fun ListenAndChooseGame(
                                         verifiedState == false && isSelected && !isCorrectAnswer -> {
                                             Text(
                                                 text = "✗ Retry",
-                                                color = Color(0xFFFCA5A5),
+                                                color = GamePastelColors.ErrorInk,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp
                                             )
@@ -3037,7 +2765,7 @@ fun ListenAndChooseGame(
                                             Icon(
                                                 imageVector = Icons.Rounded.ChevronRight,
                                                 contentDescription = null,
-                                                tint = Color(0xFF93C5FD),
+                                                tint = Color(0xFF7C3AED),
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -3051,110 +2779,76 @@ fun ListenAndChooseGame(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFF0B102E),
-                                border = BorderStroke(
-                                    1.3.dp,
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF64748B), Color(0xFF94A3B8), Color(0xFF475569))
-                                    )
-                                ),
+                            GamePastelSecondaryButton(
+                                onClick = {
+                                    selectedOption = null
+                                    isVerified = null
+                                    missingSelectionWarning = false
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        selectedOption = null
-                                        isVerified = null
-                                        missingSelectionWarning = false
-                                    }
                                     .testTag("listen_choose_clear_btn")
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Clear All",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Clear All",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = Color.White
+                                )
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.2.dp, Color(0xFF93C5FD).copy(alpha = 0.65f)),
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        val picked = selectedOption
-                                        if (picked == null) {
-                                            missingSelectionWarning = true
-                                            return@clickable
-                                        }
-                                        missingSelectionWarning = false
-                                        val correct = picked == current.correctIndex
-                                        isVerified = correct
-                                        if (correct) {
-                                            correctQuestionIds = correctQuestionIds + current.id
-                                            if (!hasAwarded) {
-                                                hasAwarded = true
-                                                viewModel.rewardGameWin(40, 15)
-                                            }
+                            GamePastelPrimaryButton(
+                                onClick = {
+                                    val picked = selectedOption
+                                    if (picked == null) {
+                                        missingSelectionWarning = true
+                                        return@GamePastelPrimaryButton
+                                    }
+                                    missingSelectionWarning = false
+                                    val correct = picked == current.correctIndex
+                                    isVerified = correct
+                                    if (correct) {
+                                        correctQuestionIds = correctQuestionIds + current.id
+                                        if (!hasAwarded) {
+                                            hasAwarded = true
+                                            viewModel.rewardGameWin(40, 15)
                                         }
                                     }
+                                },
+                                modifier = Modifier
+                                    .weight(1.25f)
                                     .testTag("listen_choose_verify_btn")
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(
-                                                    Color(0xFFA855F7),
-                                                    Color(0xFF3B82F6),
-                                                    Color(0xFF00D4FF)
-                                                )
-                                            )
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(19.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Verify Answer",
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp,
-                                        color = Color.White
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Verify Answer",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp,
+                                    color = Color.White
+                                )
                             }
                         }
 
                         if (missingSelectionWarning) {
                             Text(
                                 text = "Select one answer option above before verifying.",
-                                color = Color(0xFFFACC15),
+                                color = Color(0xFFB45309),
+                                fontFamily = BodyFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.5.sp,
                                 textAlign = TextAlign.Center,
@@ -3163,27 +2857,38 @@ fun ListenAndChooseGame(
                         }
 
                         isVerified?.let { correct ->
-                            Text(
-                                text = if (correct) {
-                                    "🎉 Great listening! You earned +40 XP & +15 Coins."
-                                } else {
-                                    "❌ Not quite right. Tap another option or Clear All to try again!"
-                                },
-                                color = if (correct) Color(0xFF6EE7B7) else Color(0xFFFCA5A5),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                textAlign = TextAlign.Center,
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (correct) GamePastelColors.SuccessBg else GamePastelColors.ErrorBg,
+                                border = BorderStroke(
+                                    1.2.dp,
+                                    if (correct) GamePastelColors.SuccessBorder else GamePastelColors.ErrorBorder
+                                ),
                                 modifier = Modifier.fillMaxWidth()
-                            )
+                            ) {
+                                Text(
+                                    text = if (correct) {
+                                        "🎉 Great listening! You earned +40 XP & +15 Coins."
+                                    } else {
+                                        "❌ Not quite right. Tap another option or Clear All to try again!"
+                                    },
+                                    color = if (correct) GamePastelColors.SuccessInk else GamePastelColors.ErrorInk,
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                )
+                            }
                         }
 
                         if (isVerified != null) {
                             val isLastQuestion = safeIndex >= sessionChallenges.lastIndex
                             if (isLastQuestion) {
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = Color(0xFF131444).copy(alpha = 0.94f),
-                                    border = BorderStroke(1.3.dp, Color(0xFFFACC15).copy(alpha = 0.7f)),
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color(0xFFFFFBEB),
+                                    border = BorderStroke(1.4.dp, Color(0xFFF59E0B)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -3193,9 +2898,10 @@ fun ListenAndChooseGame(
                                     ) {
                                         Text(
                                             text = "🏆 Round Completed!",
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 15.5.sp,
-                                            color = Color(0xFFFDE047)
+                                            color = Color(0xFFB45309)
                                         )
                                         Text(
                                             text = if (challenges.size > sessionChallenges.size) {
@@ -3203,121 +2909,82 @@ fun ListenAndChooseGame(
                                             } else {
                                                 "Score: ${correctQuestionIds.size}/${sessionChallenges.size} correct! Tap Play Again for a reshuffled round."
                                             },
-                                            fontSize = 12.sp,
-                                            color = Color(0xFFCBD5E1),
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 12.5.sp,
+                                            color = GamePastelColors.InkMuted,
                                             textAlign = TextAlign.Center
                                         )
                                         Row(
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = Color.Transparent,
-                                                border = BorderStroke(1.2.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f)),
+                                            GamePastelPrimaryButton(
+                                                onClick = { startNewRound() },
                                                 modifier = Modifier
                                                     .weight(1.25f)
-                                                    .height(48.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .clickable { startNewRound() }
                                                     .testTag("listen_choose_play_again_btn")
                                             ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(
-                                                            Brush.horizontalGradient(
-                                                                listOf(Color(0xFF0077FF), Color(0xFF00C6FF))
-                                                            )
-                                                        ),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Refresh,
-                                                        contentDescription = null,
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "Play Again",
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 14.sp,
-                                                        color = Color.White
-                                                    )
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Refresh,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Play Again",
+                                                    fontFamily = DisplayFontFamily,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontSize = 14.sp,
+                                                    color = Color.White
+                                                )
                                             }
 
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = Color(0xFF0B102E),
-                                                border = BorderStroke(1.2.dp, Color(0xFF94A3B8).copy(alpha = 0.7f)),
+                                            GamePastelSecondaryButton(
+                                                onClick = { onClose() },
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .height(48.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .clickable { onClose() }
                                                     .testTag("listen_choose_done_btn")
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = "Done",
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 13.5.sp,
-                                                        color = Color.White
-                                                    )
-                                                }
+                                                Text(
+                                                    text = "Done",
+                                                    fontFamily = DisplayFontFamily,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.5.sp,
+                                                    color = Color.White
+                                                )
                                             }
                                         }
                                     }
                                 }
                             } else {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.Transparent,
-                                    border = BorderStroke(1.2.dp, Color(0xFF6EE7B7).copy(alpha = 0.7f)),
+                                GamePastelPrimaryButton(
+                                    onClick = {
+                                        challengeIndex = (safeIndex + 1) % sessionChallenges.size
+                                        selectedOption = null
+                                        isVerified = null
+                                        missingSelectionWarning = false
+                                        hasAwarded = false
+                                    },
+                                    brush = Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669))),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable {
-                                            challengeIndex = (safeIndex + 1) % sessionChallenges.size
-                                            selectedOption = null
-                                            isVerified = null
-                                            missingSelectionWarning = false
-                                            hasAwarded = false
-                                        }
                                         .testTag("listen_choose_next_btn")
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color(0xFF10B981), Color(0xFF059669))
-                                                )
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = "Next Question",
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.5.sp,
-                                            color = Color.White
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "Next Question",
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
@@ -3513,146 +3180,126 @@ fun PronunciationBattleGame(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // -------------------------------------------------------------
-        // TOP HERO BANNER CARD (Deep Purple Gradient with Speakly Mascot & Close)
+        // TOP HERO BANNER CARD (Frosted Pastel Glass with Speakly Mascot & Back/Close)
         // -------------------------------------------------------------
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF1E0E45),
-            border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.5f)),
+        GamePastelCard(
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF2E1065),
-                                Color(0xFF1E1045),
-                                Color(0xFF11082E)
-                            )
-                        )
-                    )
-                    .padding(12.dp)
-            ) {
-                // Top Right Circular Close Button
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0x33FFFFFF),
-                    border = BorderStroke(1.dp, Color(0x44FFFFFF)),
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Top Right Circular Close Button (48.dp touch target)
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(30.dp)
-                        .clickable { onClose() }
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onClose() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(GamePastelColors.SecondaryBtnBrush)
+                            .border(1.3.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = "Close Game",
                             tint = Color.White,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 36.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Left Column: Crest, Title, Pill
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         // Shield Crest & Soundwave Pill
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF3B1578),
-                                border = BorderStroke(1.5.dp, Color(0xFFA855F7)),
-                                modifier = Modifier.size(32.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(GamePastelColors.PrimaryBtnBrush)
+                                    .border(1.2.dp, Color.White, RoundedCornerShape(11.dp)),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("⚔️", fontSize = 15.sp)
-                                }
+                                Text("⚔️", fontSize = 16.sp)
                             }
 
-                            // Small cyan soundwave badge
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF17133C),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                                modifier = Modifier.padding(start = 2.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
+                            GamePastelBadge(
+                                text = "Voice Duel",
+                                fontSize = 10.5.sp,
+                                leadingIcon = {
                                     Icon(
                                         Icons.Rounded.GraphicEq,
                                         contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(14.dp)
+                                        tint = GamePastelColors.GoldStar,
+                                        modifier = Modifier.size(13.dp)
                                     )
-                                    Text("✨", fontSize = 10.sp)
                                 }
-                            }
-                        }
-
-                        // Title with Golden Laurels
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text("🌿", fontSize = 15.sp)
-                            Text(
-                                "Pronunciation",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
                             )
-                            Text("🌿", fontSize = 15.sp)
                         }
 
-                        // Big Golden "Battle"
+                        // Title
                         Text(
-                            text = "Battle",
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFFFACC15)
+                            text = "Pronunciation",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = GamePastelColors.InkDark
                         )
 
-                        // Purple Ribbon Pill
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF7C3AED)
-                        ) {
-                            Text(
-                                text = "Interactive Learning Challenge",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
+                        // Radiant Purple-Magenta "Battle"
+                        Text(
+                            text = "Battle Arena",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFF9333EA)
+                        )
+
+                        // Capsule Badge
+                        GamePastelBadge(
+                            text = "Interactive Learning Challenge",
+                            fontSize = 10.5.sp
+                        )
                     }
 
                     // Right Mascot (Speakly Owl)
                     Box(
                         modifier = Modifier
-                            .size(76.dp)
-                            .padding(top = 4.dp),
+                            .size(80.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color.White)
+                            .border(2.dp, Color.White, RoundedCornerShape(20.dp))
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(20.dp),
+                                ambientColor = GamePastelColors.CardShadow,
+                                spotColor = GamePastelColors.CardShadow
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
                             painter = painterResource(R.drawable.app_logo),
                             contentDescription = "Speakly Mascot",
                             modifier = Modifier
-                                .size(72.dp)
+                                .fillMaxSize()
                                 .clip(RoundedCornerShape(18.dp)),
                             contentScale = ContentScale.Crop
                         )
@@ -3662,27 +3309,15 @@ fun PronunciationBattleGame(
         }
 
         // -------------------------------------------------------------
-        // MAIN ARENA CARD (Glowing Neon Gradient Border + Concentric Orb)
+        // MAIN ARENA CARD (Frosted Glass + Concentric Radiant Mic Orb)
         // -------------------------------------------------------------
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF090C28),
-            border = BorderStroke(
-                1.5.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color(0xFFA855F7),
-                        Color(0xFF38BDF8),
-                        Color(0xFF2563EB)
-                    )
-                )
-            ),
+        GamePastelCard(
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -3697,43 +3332,35 @@ fun PronunciationBattleGame(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E1045),
-                            border = BorderStroke(1.5.dp, Color(0xFFA855F7)),
-                            modifier = Modifier.size(34.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFF3E8FF))
+                                .border(1.3.dp, Color(0xFFD8B4FE), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("⚔️", fontSize = 16.sp)
-                            }
+                            Text("⚔️", fontSize = 16.sp)
                         }
                         Text(
-                            "Pronunciation Battle Arena",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Color.White,
+                            text = "Battle Progress",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp,
+                            color = GamePastelColors.InkDark,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF1A1A46),
-                        border = BorderStroke(1.dp, Color(0xFF4338CA))
-                    ) {
-                        Text(
-                            text = if (isRoundCompleted) {
-                                "${sessionChallenges.size} / ${sessionChallenges.size}"
-                            } else {
-                                "${safeIndex + 1} / ${sessionChallenges.size}"
-                            },
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
+                    GamePastelBadge(
+                        text = if (isRoundCompleted) {
+                            "${sessionChallenges.size} / ${sessionChallenges.size}"
+                        } else {
+                            "${safeIndex + 1} / ${sessionChallenges.size}"
+                        },
+                        fontSize = 12.sp
+                    )
                 }
 
                 // Live Battle Score & Reward Strip
@@ -3743,40 +3370,42 @@ fun PronunciationBattleGame(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF131B45),
-                        border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f))
+                        shape = RoundedCornerShape(50),
+                        color = GamePastelColors.SuccessBg,
+                        border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder)
                     ) {
                         Text(
                             text = "🏆 ${wonBattleIds.size} Won",
+                            fontFamily = BodyFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF4ADE80),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            color = GamePastelColors.SuccessInk,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF281906),
-                        border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
                         modifier = Modifier.testTag("pb_reward_counter")
                     ) {
                         Text(
                             text = "✨ +$earnedXpTotal XP • 🪙 +$earnedCoinsTotal Coins",
+                            fontFamily = BodyFontFamily,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFFDE047),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            color = Color(0xFF92400E),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
                 }
 
                 if (isRoundCompleted) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF12183A),
-                        border = BorderStroke(1.4.dp, Color(0xFFFACC15).copy(alpha = 0.75f)),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.8.dp, Color(0xFFF59E0B)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("pb_round_completed_card")
@@ -3788,24 +3417,26 @@ fun PronunciationBattleGame(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("🏆", fontSize = 48.sp)
+                            Text("🏆", fontSize = 50.sp)
                             Text(
                                 text = "Battle Round Completed!",
-                                color = Color(0xFFFDE047),
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 19.sp,
+                                fontSize = 20.sp,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "${wonBattleIds.size} of ${sessionChallenges.size} Battles Won",
-                                color = Color(0xFF4ADE80),
+                                fontFamily = BodyFontFamily,
+                                color = GamePastelColors.SuccessInk,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp
                             )
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF064E3B),
-                                border = BorderStroke(1.dp, Color(0xFFFACC15))
+                                color = GamePastelColors.SuccessBg,
+                                border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder)
                             ) {
                                 Text(
                                     text = if (wonBattleIds.isNotEmpty()) {
@@ -3813,11 +3444,12 @@ fun PronunciationBattleGame(
                                     } else {
                                         "Speak at least 75%+ on battles to earn +60 XP & +20 Coins per win!"
                                     },
-                                    color = Color(0xFFFDE047),
+                                    fontFamily = BodyFontFamily,
+                                    color = GamePastelColors.SuccessInk,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.sp,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                             Text(
@@ -3826,7 +3458,8 @@ fun PronunciationBattleGame(
                                 } else {
                                     "You finished all ${sessionChallenges.size} pronunciation battles! Tap Play Again for a reshuffled round."
                                 },
-                                color = Color(0xFFCBD5E1),
+                                fontFamily = BodyFontFamily,
+                                color = GamePastelColors.InkMuted,
                                 fontSize = 12.5.sp,
                                 textAlign = TextAlign.Center
                             )
@@ -3836,250 +3469,219 @@ fun PronunciationBattleGame(
                                     .padding(top = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = Color(0xFF1A1E46),
-                                    border = BorderStroke(1.2.dp, Color(0xFF64748B)),
+                                GamePastelSecondaryButton(
+                                    onClick = {
+                                        viewModel.clearEvaluation()
+                                        onClose()
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .clickable {
-                                            viewModel.clearEvaluation()
-                                            onClose()
-                                        }
                                         .testTag("pb_exit_arena_btn")
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = "Exit Arena",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.5.sp
-                                        )
-                                    }
+                                    Text(
+                                        text = "Exit Arena",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp
+                                    )
                                 }
 
-                                Surface(
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = Color.Transparent,
-                                    border = BorderStroke(1.2.dp, Color(0xFF7DD3FC).copy(alpha = 0.85f)),
+                                GamePastelPrimaryButton(
+                                    onClick = {
+                                        viewModel.clearEvaluation()
+                                        roundNumber += 1
+                                    },
                                     modifier = Modifier
                                         .weight(1.2f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .clickable {
-                                            viewModel.clearEvaluation()
-                                            roundNumber += 1
-                                        }
                                         .testTag("pb_play_again_btn")
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color(0xFF8B5CF6), Color(0xFF3B82F6), Color(0xFF06B6D4))
-                                                )
-                                            ),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Refresh,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "Play Again",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.sp
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Play Again",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    )
                                 }
                             }
                         }
                     }
                 } else {
-
-                // Phoneme Focus & Passing Target Bar
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF12183A),
-                    border = BorderStroke(1.dp, Color(0xFF2A3462)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Phoneme Focus & Passing Target Bar
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFFF3E8FF),
+                        border = BorderStroke(1.2.dp, Color(0xFFD8B4FE)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        // Left: Phoneme Focus
                         Row(
-                            modifier = Modifier.weight(1.3f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                tint = Color(0xFF67E8F9),
-                                modifier = Modifier.size(24.dp)
+                            // Left: Phoneme Focus
+                            Row(
+                                modifier = Modifier.weight(1.3f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.GraphicEq,
+                                    contentDescription = null,
+                                    tint = Color(0xFF7C3AED),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Phoneme Focus",
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkDark,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                    Text(
+                                        text = current.targetPhonemeFocus,
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkMuted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            // Divider
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(32.dp)
+                                    .background(Color(0xFFD8B4FE))
                             )
-                            Column {
-                                Text(
-                                    "Phoneme Focus",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+
+                            // Right: Passing Target
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.TrackChanges,
+                                    contentDescription = null,
+                                    tint = Color(0xFF9333EA),
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                Text(
-                                    current.targetPhonemeFocus,
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        text = "Passing Target",
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkSoft,
+                                        fontSize = 11.sp
+                                    )
+                                    Text(
+                                        text = "${current.passingScore}%",
+                                        fontFamily = DisplayFontFamily,
+                                        color = GamePastelColors.SuccessInk,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 15.sp
+                                    )
+                                }
                             }
                         }
+                    }
 
-                        // Divider
+                    // Sentence Quote Box
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(
+                            1.5.dp,
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFA855F7), Color(0xFFFF62D7))
+                            )
+                        ),
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Box(
                             modifier = Modifier
-                                .width(1.dp)
-                                .height(32.dp)
-                                .background(Color(0xFF2A3462))
-                        )
-
-                        // Right: Passing Target
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 20.dp)
                         ) {
-                            Icon(
-                                Icons.Rounded.TrackChanges,
-                                contentDescription = null,
-                                tint = Color(0xFFA855F7),
-                                modifier = Modifier.size(22.dp)
+                            Text(
+                                text = "“",
+                                color = Color(0xFFA855F7),
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .offset(x = 0.dp, y = (-12).dp)
                             )
-                            Column {
-                                Text(
-                                    "Passing Target",
-                                    color = Color(0xFF94A3B8),
-                                    fontSize = 11.sp
-                                )
-                                Text(
-                                    "${current.passingScore}%",
-                                    color = Color(0xFF4ADE80),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp
+
+                            Text(
+                                text = "\"${current.challengeSentence}\"",
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 25.sp,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                            )
+
+                            Text(
+                                text = "”",
+                                color = Color(0xFFA855F7),
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .offset(x = 0.dp, y = 12.dp)
+                            )
+                        }
+                    }
+
+                    // Listen to Native Guide (Flanked by violet soundwave bars)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Canvas(modifier = Modifier.width(34.dp).height(20.dp)) {
+                            val barWidth = 2.5.dp.toPx()
+                            val spacing = 3.dp.toPx()
+                            val heights = listOf(0.4f, 0.75f, 1f, 0.6f, 0.9f, 0.45f)
+                            heights.forEachIndexed { i, h ->
+                                val x = i * (barWidth + spacing)
+                                val barH = size.height * h
+                                drawLine(
+                                    color = Color(0xFF9333EA).copy(alpha = 0.65f),
+                                    start = Offset(x, (size.height - barH) / 2f),
+                                    end = Offset(x, (size.height + barH) / 2f),
+                                    strokeWidth = barWidth,
+                                    cap = StrokeCap.Round
                                 )
                             }
                         }
-                    }
-                }
 
-                // Sentence Box with Golden Quotes
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF10173F).copy(alpha = 0.85f),
-                    border = BorderStroke(
-                        1.5.dp,
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFF38BDF8),
-                                Color(0xFFA855F7)
-                            )
-                        )
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 20.dp)
-                    ) {
-                        Text(
-                            text = "“",
-                            color = Color(0xFFFACC15),
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .offset(x = 0.dp, y = (-12).dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
 
-                        Text(
-                            text = "\"${current.challengeSentence}\"",
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 24.sp,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
-
-                        Text(
-                            text = "”",
-                            color = Color(0xFFFACC15),
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .offset(x = 0.dp, y = 12.dp)
-                        )
-                    }
-                }
-
-                // Listen to Native Guide (Flanked by soundwaves)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    // Left Soundwave bars
-                    Canvas(modifier = Modifier.width(38.dp).height(20.dp)) {
-                        val barWidth = 2.5.dp.toPx()
-                        val spacing = 3.dp.toPx()
-                        val heights = listOf(0.4f, 0.75f, 1f, 0.6f, 0.9f, 0.45f)
-                        heights.forEachIndexed { i, h ->
-                            val x = i * (barWidth + spacing)
-                            val barH = size.height * h
-                            drawLine(
-                                color = Color(0xFF6366F1).copy(alpha = 0.65f),
-                                start = Offset(x, (size.height - barH) / 2f),
-                                end = Offset(x, (size.height + barH) / 2f),
-                                strokeWidth = barWidth
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF6366F1), Color(0xFF9333EA))
-                                ),
-                                RoundedCornerShape(24.dp)
-                            )
-                            .clickable { viewModel.speakAudio(current.challengeSentence) }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                        GamePastelPrimaryButton(
+                            onClick = { viewModel.speakAudio(current.challengeSentence) },
+                            height = 48.dp,
+                            contentPadding = PaddingValues(horizontal = 18.dp)
                         ) {
                             Icon(
                                 Icons.Rounded.VolumeUp,
@@ -4089,406 +3691,417 @@ fun PronunciationBattleGame(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Listen to Native Guide",
+                                text = "Listen to Native Guide",
+                                fontFamily = DisplayFontFamily,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                         }
-                    }
 
-                    Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(8.dp))
 
-                    // Right Soundwave bars
-                    Canvas(modifier = Modifier.width(38.dp).height(20.dp)) {
-                        val barWidth = 2.5.dp.toPx()
-                        val spacing = 3.dp.toPx()
-                        val heights = listOf(0.45f, 0.9f, 0.6f, 1f, 0.75f, 0.4f)
-                        heights.forEachIndexed { i, h ->
-                            val x = i * (barWidth + spacing)
-                            val barH = size.height * h
-                            drawLine(
-                                color = Color(0xFF6366F1).copy(alpha = 0.65f),
-                                start = Offset(x, (size.height - barH) / 2f),
-                                end = Offset(x, (size.height + barH) / 2f),
-                                strokeWidth = barWidth
-                            )
-                        }
-                    }
-                }
-
-                // Concentric Glowing Microphone Orb
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        // Left sound ripples
-                        Canvas(modifier = Modifier.width(30.dp).height(50.dp)) {
-                            drawArc(
-                                color = Color(0xFF38BDF8).copy(alpha = 0.6f),
-                                startAngle = 120f,
-                                sweepAngle = 120f,
-                                useCenter = false,
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                            drawArc(
-                                color = Color(0xFF818CF8).copy(alpha = 0.4f),
-                                startAngle = 130f,
-                                sweepAngle = 100f,
-                                useCenter = false,
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                        }
-
-                        Spacer(Modifier.width(10.dp))
-
-                        // 3-Tier Concentric Circle Orb
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF0C1033),
-                            border = BorderStroke(
-                                3.dp,
-                                Brush.sweepGradient(
-                                    listOf(
-                                        Color(0xFF00E5FF),
-                                        Color(0xFF3B82F6),
-                                        Color(0xFFA855F7),
-                                        Color(0xFFEC4899),
-                                        Color(0xFF00E5FF)
-                                    )
+                        Canvas(modifier = Modifier.width(34.dp).height(20.dp)) {
+                            val barWidth = 2.5.dp.toPx()
+                            val spacing = 3.dp.toPx()
+                            val heights = listOf(0.45f, 0.9f, 0.6f, 1f, 0.75f, 0.4f)
+                            heights.forEachIndexed { i, h ->
+                                val x = i * (barWidth + spacing)
+                                val barH = size.height * h
+                                drawLine(
+                                    color = Color(0xFF9333EA).copy(alpha = 0.65f),
+                                    start = Offset(x, (size.height - barH) / 2f),
+                                    end = Offset(x, (size.height + barH) / 2f),
+                                    strokeWidth = barWidth,
+                                    cap = StrokeCap.Round
                                 )
-                            ),
-                            modifier = Modifier.size(108.dp)
+                            }
+                        }
+                    }
+
+                    // Concentric Radiant Microphone Orb
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
+                            // Left sound ripples
+                            Canvas(modifier = Modifier.width(28.dp).height(50.dp)) {
+                                drawArc(
+                                    color = Color(0xFFB337F2).copy(alpha = 0.55f),
+                                    startAngle = 120f,
+                                    sweepAngle = 120f,
+                                    useCenter = false,
+                                    style = Stroke(width = 2.2.dp.toPx())
+                                )
+                                drawArc(
+                                    color = Color(0xFFFF62D7).copy(alpha = 0.45f),
+                                    startAngle = 130f,
+                                    sweepAngle = 100f,
+                                    useCenter = false,
+                                    style = Stroke(width = 1.6.dp.toPx())
+                                )
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            // 3-Tier Concentric Circle Orb
+                            Surface(
+                                shape = CircleShape,
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(
+                                    3.dp,
+                                    Brush.sweepGradient(
+                                        listOf(
+                                            Color(0xFFFF62D7),
+                                            Color(0xFFB337F2),
+                                            Color(0xFF5B3AF5),
+                                            Color(0xFFA855F7),
+                                            Color(0xFFFF62D7)
+                                        )
+                                    )
+                                ),
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.size(110.dp)
                             ) {
-                                // Middle Circle
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Color(0xFF151940),
-                                    border = BorderStroke(1.dp, Color(0xFF3B487A)),
-                                    modifier = Modifier.size(84.dp)
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
+                                    // Middle Circle
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color.White,
+                                        border = BorderStroke(1.2.dp, Color(0xFFD8B4FE)),
+                                        modifier = Modifier.size(86.dp)
                                     ) {
-                                        // Inner Clickable Orb
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = Color.Transparent,
-                                            modifier = Modifier
-                                                .size(64.dp)
-                                                .background(
-                                                    Brush.verticalGradient(
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            // Inner Clickable Orb
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = Color.Transparent,
+                                                shadowElevation = 6.dp,
+                                                modifier = Modifier
+                                                    .size(66.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            if (isListening) {
+                                                                listOf(
+                                                                    Color(0xFFFF416C),
+                                                                    Color(0xFFEF4444),
+                                                                    Color(0xFFB91C1C)
+                                                                )
+                                                            } else {
+                                                                GamePastelColors.PrimaryBtnColors
+                                                            }
+                                                        ),
+                                                        CircleShape
+                                                    )
+                                                    .border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                                                    .clickable {
                                                         if (isListening) {
-                                                            listOf(
-                                                                Color(0xFFFF416C),
-                                                                Color(0xFFFF4B2B),
-                                                                Color(0xFF991B1B)
-                                                            )
+                                                            viewModel.stopSpeakingPractice()
                                                         } else {
-                                                            listOf(
-                                                                Color(0xFF00E5FF),
-                                                                Color(0xFF2563EB),
-                                                                Color(0xFF7C3AED)
-                                                            )
-                                                        }
-                                                    ),
-                                                    CircleShape
-                                                )
-                                                .clickable {
-                                                    if (isListening) {
-                                                        viewModel.stopSpeakingPractice()
-                                                    } else {
-                                                        val hasPerm = ContextCompat.checkSelfPermission(
-                                                            context,
-                                                            Manifest.permission.RECORD_AUDIO
-                                                        ) == PackageManager.PERMISSION_GRANTED
-                                                        if (hasPerm) {
-                                                            viewModel.startSpeakingPractice()
-                                                        } else {
-                                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                            val hasPerm = ContextCompat.checkSelfPermission(
+                                                                context,
+                                                                Manifest.permission.RECORD_AUDIO
+                                                            ) == PackageManager.PERMISSION_GRANTED
+                                                            if (hasPerm) {
+                                                                viewModel.startSpeakingPractice()
+                                                            } else {
+                                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                                            }
                                                         }
                                                     }
-                                                }
-                                                .testTag("pb_mic_button")
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
+                                                    .testTag("pb_mic_button")
                                             ) {
-                                                Icon(
-                                                    imageVector = if (isListening) Icons.Filled.Stop else Icons.Filled.Mic,
-                                                    contentDescription = "Microphone",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(30.dp)
-                                                )
+                                                Box(
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isListening) Icons.Filled.Stop else Icons.Filled.Mic,
+                                                        contentDescription = "Microphone",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(30.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            // Right sound ripples
+                            Canvas(modifier = Modifier.width(28.dp).height(50.dp)) {
+                                drawArc(
+                                    color = Color(0xFFB337F2).copy(alpha = 0.55f),
+                                    startAngle = -60f,
+                                    sweepAngle = 120f,
+                                    useCenter = false,
+                                    style = Stroke(width = 2.2.dp.toPx())
+                                )
+                                drawArc(
+                                    color = Color(0xFFFF62D7).copy(alpha = 0.45f),
+                                    startAngle = -50f,
+                                    sweepAngle = 100f,
+                                    useCenter = false,
+                                    style = Stroke(width = 1.6.dp.toPx())
+                                )
+                            }
                         }
 
-                        Spacer(Modifier.width(10.dp))
+                        // Text prompt below orb
+                        Text(
+                            text = when {
+                                isListening -> "Listening... Tap to Stop"
+                                isProcessing -> "Analyzing Your Speech..."
+                                speechState is com.example.service.SpeechState.Error -> "Tap to Retry Speaking"
+                                evaluation != null -> "Tap to Speak Again"
+                                else -> "Tap to Speak"
+                            },
+                            fontFamily = DisplayFontFamily,
+                            color = if (isListening) GamePastelColors.ErrorInk else GamePastelColors.InkDark,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp
+                        )
 
-                        // Right sound ripples
-                        Canvas(modifier = Modifier.width(30.dp).height(50.dp)) {
-                            drawArc(
-                                color = Color(0xFF38BDF8).copy(alpha = 0.6f),
-                                startAngle = -60f,
-                                sweepAngle = 120f,
-                                useCenter = false,
-                                style = Stroke(width = 2.dp.toPx())
-                            )
-                            drawArc(
-                                color = Color(0xFF818CF8).copy(alpha = 0.4f),
-                                startAngle = -50f,
-                                sweepAngle = 100f,
-                                useCenter = false,
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                        }
-                    }
-
-                    // Text prompt below orb
-                    Text(
-                        text = when {
-                            isListening -> "Listening... Tap to Stop"
-                            isProcessing -> "Analyzing Your Speech..."
-                            speechState is com.example.service.SpeechState.Error -> "Tap to Retry Speaking"
-                            evaluation != null -> "Tap to Speak Again"
-                            else -> "Tap to Speak"
-                        },
-                        color = if (isListening) Color(0xFFFCA5A5) else Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-
-                    if (isListening && partialText.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1E1B4B),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f))
-                        ) {
-                            Text(
-                                text = "🎙️ \"$partialText\"",
-                                fontSize = 12.5.sp,
-                                color = Color(0xFFE0F2FE),
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
-                    // Live Processing / Error / Diagnostic Result immediately below Tap to Speak
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .bringIntoViewRequester(resultBringIntoViewRequester),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (isProcessing) {
+                        if (isListening && partialText.isNotBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF0F1E4A),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pb_processing_card")
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.2.dp, Color(0xFFA855F7))
+                            ) {
+                                Text(
+                                    text = "🎙️ \"$partialText\"",
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 12.5.sp,
+                                    color = GamePastelColors.InkDark,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        // Live Processing / Error / Diagnostic Result immediately below Tap to Speak
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .bringIntoViewRequester(resultBringIntoViewRequester),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (isProcessing) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFFF3E8FF),
+                                    border = BorderStroke(1.2.dp, Color(0xFF9333EA)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pb_processing_card")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = Color(0xFF9333EA),
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Scoring battle pronunciation...",
+                                            fontFamily = BodyFontFamily,
+                                            color = GamePastelColors.InkDark,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (speechState is com.example.service.SpeechState.Error) {
+                                val errMsg = (speechState as com.example.service.SpeechState.Error).message
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = GamePastelColors.ErrorBg,
+                                    border = BorderStroke(1.2.dp, GamePastelColors.ErrorBorder),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pb_error_banner")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Info,
+                                            contentDescription = null,
+                                            tint = GamePastelColors.ErrorInk,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = errMsg,
+                                            fontFamily = BodyFontFamily,
+                                            color = GamePastelColors.ErrorInk,
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+
+                            evaluation?.let { eval ->
+                                val passed = eval.pronunciationScore >= current.passingScore
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = if (passed) GamePastelColors.SuccessBg else Color(0xFFFFFBEB),
+                                    border = BorderStroke(
+                                        1.5.dp,
+                                        if (passed) GamePastelColors.SuccessBorder else Color(0xFFF59E0B)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("pb_evaluation_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = if (passed) "🏆 Battle Won! Accuracy: ${eval.pronunciationScore}%" else "⚡ Score: ${eval.pronunciationScore}% (Need ${current.passingScore}%)",
+                                            fontFamily = DisplayFontFamily,
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (passed) GamePastelColors.SuccessInk else Color(0xFF92400E),
+                                            textAlign = TextAlign.Center
+                                        )
+                                        if (passed) {
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = Color(0xFFFFFBEB),
+                                                border = BorderStroke(1.1.dp, Color(0xFFF59E0B))
+                                            ) {
+                                                Text(
+                                                    text = "🎉 +60 XP • +20 Coins Earned!",
+                                                    fontFamily = BodyFontFamily,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = Color(0xFF92400E),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                        if (eval.spokenText.isNotBlank()) {
+                                            Text(
+                                                text = "🎙️ You said: \"${eval.spokenText}\"",
+                                                fontFamily = BodyFontFamily,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = GamePastelColors.InkDark,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                        if (eval.phonemeAccuracy.isNotEmpty()) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                eval.phonemeAccuracy.forEach { (word, matched) ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = if (matched) GamePastelColors.SuccessBg else GamePastelColors.ErrorBg,
+                                                        border = BorderStroke(
+                                                            1.dp,
+                                                            if (matched) GamePastelColors.SuccessBorder else GamePastelColors.ErrorBorder
+                                                        )
+                                                    ) {
+                                                        Text(
+                                                            text = if (matched) "✓ $word" else "✕ $word",
+                                                            fontFamily = BodyFontFamily,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (matched) GamePastelColors.SuccessInk else GamePastelColors.ErrorInk,
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = eval.feedback,
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 12.sp,
+                                            color = GamePastelColors.InkMuted,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Test with Sample Voice pill (48.dp touch target)
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    viewModel.simulateVoiceInput(current.challengeSentence)
+                                }
+                                .testTag("pb_sample_voice_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color.White,
+                                border = BorderStroke(1.3.dp, Color(0xFFA855F7))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                 ) {
-                                    CircularProgressIndicator(
-                                        color = Color(0xFF38BDF8),
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(18.dp)
+                                    Icon(
+                                        Icons.Rounded.VolumeUp,
+                                        contentDescription = null,
+                                        tint = Color(0xFF7C3AED),
+                                        modifier = Modifier.size(16.dp)
                                     )
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = "Scoring battle pronunciation...",
-                                        color = Color.White,
+                                        text = "Test with Sample Voice",
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkDark,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
-
-                        if (speechState is com.example.service.SpeechState.Error) {
-                            val errMsg = (speechState as com.example.service.SpeechState.Error).message
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF450A0A),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pb_error_banner")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Info,
-                                        contentDescription = null,
-                                        tint = Color(0xFFFCA5A5),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(
-                                        text = errMsg,
-                                        color = Color(0xFFFEE2E2),
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-
-                        evaluation?.let { eval ->
-                            val passed = eval.pronunciationScore >= current.passingScore
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = if (passed) Color(0xFF0F2E1E) else Color(0xFF351A08),
-                                border = BorderStroke(1.5.dp, if (passed) Color(0xFF4ADE80) else Color(0xFFFBBF24)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pb_evaluation_card")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = if (passed) "🏆 Battle Won! Accuracy: ${eval.pronunciationScore}%" else "⚡ Score: ${eval.pronunciationScore}% (Need ${current.passingScore}%)",
-                                        fontSize = 15.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (passed) Color(0xFF4ADE80) else Color(0xFFFBBF24),
-                                        textAlign = TextAlign.Center
-                                    )
-                                    if (passed) {
-                                        Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = Color(0xFF064E3B),
-                                            border = BorderStroke(1.dp, Color(0xFFFACC15))
-                                        ) {
-                                            Text(
-                                                text = "🎉 +60 XP • +20 Coins Earned!",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color(0xFFFDE047),
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                    }
-                                    if (eval.spokenText.isNotBlank()) {
-                                        Text(
-                                            text = "🎙️ You said: \"${eval.spokenText}\"",
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFFE2E8F0),
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-                                    if (eval.phonemeAccuracy.isNotEmpty()) {
-                                        FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            eval.phonemeAccuracy.forEach { (word, matched) ->
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = if (matched) Color(0xFF065F46) else Color(0xFF7F1D1D),
-                                                    border = BorderStroke(
-                                                        0.8.dp,
-                                                        if (matched) Color(0xFF34D399) else Color(0xFFF87171)
-                                                    )
-                                                ) {
-                                                    Text(
-                                                        text = if (matched) "✓ $word" else "✕ $word",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = Color.White,
-                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    Text(
-                                        text = eval.feedback,
-                                        fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.92f),
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
                     }
 
-                    // Test with Sample Voice pill
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF13183B),
-                        border = BorderStroke(1.dp, Color(0xFF3B487A)),
-                        modifier = Modifier
-                            .clickable {
-                                viewModel.simulateVoiceInput(current.challengeSentence)
-                            }
-                            .testTag("pb_sample_voice_btn")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.VolumeUp,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Test with Sample Voice",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                // Next Battle Phrase / Finish Round Button
-                val isLastBattle = safeIndex >= sessionChallenges.lastIndex
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                if (isLastBattle) {
-                                    listOf(Color(0xFF10B981), Color(0xFF059669), Color(0xFF06B6D4))
-                                } else {
-                                    listOf(Color(0xFF8B5CF6), Color(0xFF3B82F6), Color(0xFF06B6D4))
-                                }
-                            ),
-                            RoundedCornerShape(26.dp)
+                    // Next Battle Phrase / Finish Round Button
+                    val isLastBattle = safeIndex >= sessionChallenges.lastIndex
+                    val ctaBrush = if (isLastBattle) {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF10B981), Color(0xFF059669), Color(0xFF0D9488))
                         )
-                        .clickable {
+                    } else {
+                        GamePastelColors.PrimaryBtnBrush
+                    }
+                    GamePastelPrimaryButton(
+                        onClick = {
                             viewModel.clearEvaluation()
                             hasAwarded = false
                             if (isLastBattle) {
@@ -4496,20 +4109,18 @@ fun PronunciationBattleGame(
                             } else {
                                 challengeIndex = safeIndex + 1
                             }
-                        }
-                        .testTag("pb_next_battle_btn")
-                ) {
-                    Row(
+                        },
+                        brush = ctaBrush,
+                        height = 52.dp,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .testTag("pb_next_battle_btn")
                     ) {
                         Text(
                             text = if (isLastBattle) "Complete Battle Round" else "Next Battle Phrase",
+                            fontFamily = DisplayFontFamily,
                             color = Color.White,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp
                         )
                         Spacer(Modifier.width(12.dp))
@@ -4522,16 +4133,17 @@ fun PronunciationBattleGame(
                                 Icon(
                                     imageVector = if (isLastBattle) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.ArrowForward,
                                     contentDescription = null,
-                                    tint = if (isLastBattle) Color(0xFF059669) else Color(0xFF2563EB),
+                                    tint = if (isLastBattle) Color(0xFF059669) else Color(0xFF7C3AED),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
                         }
                     }
                 }
-                }
             }
         }
+
+        VocabularyFooterAccent(modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -4936,124 +4548,43 @@ fun FastVocabularyGame(
         packs.firstOrNull { it.id == activePlayingPackId }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0E0429),
-                        Color(0xFF1A0948),
-                        Color(0xFF130638),
-                        Color(0xFF09021C)
-                    )
-                )
-            )
-    ) {
-        ArcadeBackgroundWaves()
+    Box(modifier = modifier.fillMaxSize()) {
+        GamePastelBackdrop()
 
         if (activePack == null) {
             // =========================================================================
-            // PAGE 1: FAST VOCABULARY CHALLENGE SELECTION (Matches Reference Screenshot)
+            // PAGE 1: FAST VOCABULARY CHALLENGE SELECTION
             // =========================================================================
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Top Bar: Back Button, Bolt + Title, XP Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF28175A),
-                            border = BorderStroke(1.3.dp, Color(0xFF8B5CF6).copy(alpha = 0.75f)),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable { onClose() }
-                                .testTag("fv_back_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back to Games Hub",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Bolt,
-                                contentDescription = null,
-                                tint = Color(0xFFFACC15),
-                                modifier = Modifier.size(24.dp)
-                            )
-                            Text(
-                                text = "Fast Vocabulary Challenge",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                GamePastelHeader(
+                    title = "Fast Vocabulary",
+                    subtitle = "Think fast & boost your score",
+                    leadingEmoji = "⚡",
+                    onBack = onClose,
+                    backTestTag = "fv_back_button",
+                    trailing = {
+                        GamePastelXpPill(xpText = "${studentProfile.xpPoints} XP")
                     }
+                )
 
-                    Spacer(Modifier.width(8.dp))
-
-                    // XP Pill
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF1D1047),
-                        border = BorderStroke(1.2.dp, Color(0xFF8B5CF6).copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text("⭐", fontSize = 13.sp)
-                            Text(
-                                text = "${studentProfile.xpPoints} XP",
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-
-                // My Progress Summary Card placed at the top of the page
+                // My Progress Summary Card
                 val packIdsSet = remember(packs) { packs.map { it.id }.toSet() }
                 val playedCount = progress.playedPackIds.count { it in packIdsSet }
 
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF1A0E3F).copy(alpha = 0.92f),
-                    border = BorderStroke(1.3.dp, Color(0xFF7C3AED).copy(alpha = 0.8f)),
+                GamePastelCard(
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("fv_my_progress_card")
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
@@ -5065,17 +4596,18 @@ fun FastVocabularyGame(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(1.dp)
-                                    .background(Color(0xFF7C3AED).copy(alpha = 0.55f))
+                                    .background(Color(0xFFD8B4FE))
                             )
                             Icon(
                                 imageVector = Icons.Rounded.EmojiEvents,
                                 contentDescription = null,
-                                tint = Color(0xFFFACC15),
+                                tint = Color(0xFFD97706),
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = "My Progress",
-                                color = Color.White,
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
                             )
@@ -5083,7 +4615,7 @@ fun FastVocabularyGame(
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(1.dp)
-                                    .background(Color(0xFF7C3AED).copy(alpha = 0.55f))
+                                    .background(Color(0xFFD8B4FE))
                             )
                         }
 
@@ -5093,7 +4625,6 @@ fun FastVocabularyGame(
                                 .height(IntrinsicSize.Min),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // 1. Challenges Played
                             Row(
                                 modifier = Modifier.weight(1.1f),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -5102,20 +4633,22 @@ fun FastVocabularyGame(
                                 Icon(
                                     imageVector = Icons.Rounded.BarChart,
                                     contentDescription = "Challenges Played",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = Color(0xFF2563EB),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Column {
                                     Text(
-                                        text = "Challenges Played",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 10.sp,
+                                        text = "Played",
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkSoft,
+                                        fontSize = 10.5.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = "$playedCount / ${packs.size}",
-                                        color = Color.White,
+                                        fontFamily = DisplayFontFamily,
+                                        color = GamePastelColors.InkDark,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 15.sp
                                     )
@@ -5127,10 +4660,9 @@ fun FastVocabularyGame(
                                     .width(1.dp)
                                     .fillMaxHeight()
                                     .padding(vertical = 4.dp)
-                                    .background(Color(0xFF4C1D95))
+                                    .background(Color(0xFFD8B4FE))
                             )
 
-                            // 2. Total XP
                             Row(
                                 modifier = Modifier
                                     .weight(0.95f)
@@ -5141,19 +4673,21 @@ fun FastVocabularyGame(
                                 Icon(
                                     imageVector = Icons.Rounded.Star,
                                     contentDescription = "Total XP",
-                                    tint = Color(0xFFFACC15),
+                                    tint = Color(0xFFD97706),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Column {
                                     Text(
                                         text = "Total XP",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 10.sp,
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkSoft,
+                                        fontSize = 10.5.sp,
                                         maxLines = 1
                                     )
                                     Text(
                                         text = "${progress.totalXpEarned}",
-                                        color = Color.White,
+                                        fontFamily = DisplayFontFamily,
+                                        color = GamePastelColors.InkDark,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 15.sp
                                     )
@@ -5165,10 +4699,9 @@ fun FastVocabularyGame(
                                     .width(1.dp)
                                     .fillMaxHeight()
                                     .padding(vertical = 4.dp)
-                                    .background(Color(0xFF4C1D95))
+                                    .background(Color(0xFFD8B4FE))
                             )
 
-                            // 3. Best Score
                             Row(
                                 modifier = Modifier
                                     .weight(0.95f)
@@ -5179,19 +4712,21 @@ fun FastVocabularyGame(
                                 Icon(
                                     imageVector = Icons.Rounded.MilitaryTech,
                                     contentDescription = "Best Score",
-                                    tint = Color(0xFFF59E0B),
+                                    tint = Color(0xFF7C3AED),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 Column {
                                     Text(
                                         text = "Best Score",
-                                        color = Color(0xFFCBD5E1),
-                                        fontSize = 10.sp,
+                                        fontFamily = BodyFontFamily,
+                                        color = GamePastelColors.InkSoft,
+                                        fontSize = 10.5.sp,
                                         maxLines = 1
                                     )
                                     Text(
                                         text = "${progress.bestScorePercent}%",
-                                        color = Color.White,
+                                        fontFamily = DisplayFontFamily,
+                                        color = GamePastelColors.InkDark,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 15.sp
                                     )
@@ -5201,35 +4736,41 @@ fun FastVocabularyGame(
                     }
                 }
 
-                // Hero Banner: Cosmic Owl on Left + Angled Ribbon & Subtitle on Right
+                // Hero Banner
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(176.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFF140738))
+                        .height(168.dp)
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = RoundedCornerShape(26.dp),
+                            ambientColor = GamePastelColors.CardShadow,
+                            spotColor = GamePastelColors.CardShadow
+                        )
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(GamePastelColors.CardBgBrush)
+                        .border(1.8.dp, Color.White, RoundedCornerShape(26.dp))
                         .testTag("fv_hero_banner")
                 ) {
                     Image(
                         painter = painterResource(R.drawable.img_grammar_challenge_hero),
-                        contentDescription = "Fast Vocabulary Challenge Cosmic Owl",
+                        contentDescription = "Fast Vocabulary Challenge Banner",
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.CenterStart,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .fillMaxWidth(0.62f)
+                            .fillMaxWidth(0.58f)
                             .align(Alignment.CenterStart)
                     )
-                    // Smooth horizontal cosmic blend into right ribbon area
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
                                     0.0f to Color.Transparent,
-                                    0.36f to Color.Transparent,
-                                    0.58f to Color(0xFF17083E).copy(alpha = 0.92f),
-                                    1.0f to Color(0xFF120634)
+                                    0.34f to Color.Transparent,
+                                    0.55f to Color(0xFFF3E8FF).copy(alpha = 0.94f),
+                                    1.0f to Color(0xFFE9D3FF)
                                 )
                             )
                     )
@@ -5239,41 +4780,34 @@ fun FastVocabularyGame(
                             .fillMaxHeight()
                             .fillMaxWidth(0.62f)
                             .align(Alignment.CenterEnd)
-                            .padding(end = 10.dp, top = 12.dp, bottom = 10.dp),
+                            .padding(end = 12.dp, top = 12.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        // Tilted Purple-Magenta Banner Ribbon
                         Box(
                             modifier = Modifier
-                                .rotate(-2.5f)
+                                .rotate(-2f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFF7E22CE),
-                                            Color(0xFFC026D3),
-                                            Color(0xFF9333EA)
-                                        )
-                                    )
-                                )
-                                .border(1.5.dp, Color(0xFFF5D0FE).copy(alpha = 0.8f), RoundedCornerShape(16.dp))
+                                .background(GamePastelColors.PrimaryBtnBrush)
+                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = "Fast Vocabulary",
+                                    fontFamily = DisplayFontFamily,
                                     color = Color.White,
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 17.sp,
+                                    fontSize = 16.sp,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "Challenge",
-                                    color = Color(0xFFFDE047),
+                                    fontFamily = DisplayFontFamily,
+                                    color = GamePastelColors.GoldXp,
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 19.sp,
+                                    fontSize = 18.sp,
                                     maxLines = 1
                                 )
                             }
@@ -5281,50 +4815,42 @@ fun FastVocabularyGame(
 
                         Spacer(Modifier.height(10.dp))
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text("»", color = Color(0xFFFACC15), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                            Text(
-                                text = "Think Fast! Choose a challenge\nand test your vocabulary skills!",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFF8FAFC),
-                                textAlign = TextAlign.Center,
-                                lineHeight = 14.sp
-                            )
-                            Text("«", color = Color(0xFFFACC15), fontWeight = FontWeight.Black, fontSize = 14.sp)
-                        }
+                        Text(
+                            text = "Think fast & test your\nvocabulary skills!",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 15.sp
+                        )
                     }
                 }
 
                 // 2-Column Grid of Challenge Packs
                 if (packs.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                        border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.45f)),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("⚡", fontSize = 36.sp)
                             Text(
                                 "No Fast Vocabulary Challenges Yet",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
-                                color = Color.White
+                                color = GamePastelColors.InkDark
                             )
                             Text(
                                 "Teachers can add vocabulary challenges and questions from the Teacher Panel.",
-                                fontSize = 12.sp,
-                                color = Color(0xFFCBD5E1),
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -5332,7 +4858,7 @@ fun FastVocabularyGame(
                 } else {
                     val rows = remember(packs) { packs.chunked(2) }
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("fv_challenge_packs_grid")
@@ -5353,23 +4879,16 @@ fun FastVocabularyGame(
                                             .padding(top = 12.dp)
                                             .testTag("fv_pack_card_${pack.id}")
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(20.dp),
-                                            color = Color.Transparent,
-                                            border = BorderStroke(1.5.dp, style.borderColor.copy(alpha = 0.9f)),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(20.dp))
-                                                .clickable { activePlayingPackId = pack.id }
+                                        GamePastelCard(
+                                            cornerRadius = 24.dp,
+                                            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 22.dp, bottom = 12.dp),
+                                            onClick = { activePlayingPackId = pack.id },
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .background(Brush.verticalGradient(style.gradientColors))
-                                                    .padding(start = 10.dp, end = 10.dp, top = 20.dp, bottom = 10.dp),
+                                                modifier = Modifier.fillMaxWidth(),
                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                // Artwork on left + Q Count / Timer / XP on right
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     verticalAlignment = Alignment.CenterVertically,
@@ -5377,50 +4896,53 @@ fun FastVocabularyGame(
                                                 ) {
                                                     FastVocabThemeIllustration(
                                                         themeKey = style.themeKey,
-                                                        modifier = Modifier.size(56.dp)
+                                                        modifier = Modifier.size(52.dp)
                                                     )
                                                     Column(
                                                         modifier = Modifier.weight(1f),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        verticalArrangement = Arrangement.spacedBy(3.dp)
                                                     ) {
                                                         Text(
-                                                            text = "$questionCount ${if (questionCount == 1) "Question" else "Questions"}",
-                                                            color = Color.White,
+                                                            text = "$questionCount ${if (questionCount == 1) "Q" else "Qs"}",
+                                                            fontFamily = DisplayFontFamily,
+                                                            color = GamePastelColors.InkDark,
                                                             fontWeight = FontWeight.ExtraBold,
-                                                            fontSize = 12.sp,
+                                                            fontSize = 13.sp,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                         Row(
                                                             verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Rounded.Schedule,
                                                                 contentDescription = null,
-                                                                tint = Color(0xFFDBEAFE),
-                                                                modifier = Modifier.size(14.dp)
+                                                                tint = Color(0xFF6D28D9),
+                                                                modifier = Modifier.size(13.dp)
                                                             )
                                                             Text(
                                                                 text = "${pack.durationSeconds}s",
-                                                                color = Color.White,
+                                                                fontFamily = BodyFontFamily,
+                                                                color = GamePastelColors.InkMuted,
                                                                 fontWeight = FontWeight.Bold,
                                                                 fontSize = 11.5.sp
                                                             )
                                                         }
                                                         Row(
                                                             verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Rounded.Star,
                                                                 contentDescription = null,
-                                                                tint = Color(0xFFFDE047),
-                                                                modifier = Modifier.size(14.dp)
+                                                                tint = Color(0xFFD97706),
+                                                                modifier = Modifier.size(13.dp)
                                                             )
                                                             Text(
                                                                 text = "+${pack.xpReward} XP",
-                                                                color = Color(0xFFFEF08A),
+                                                                fontFamily = BodyFontFamily,
+                                                                color = Color(0xFFB45309),
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 fontSize = 11.5.sp
                                                             )
@@ -5428,70 +4950,42 @@ fun FastVocabularyGame(
                                                     }
                                                 }
 
-                                                // Glossy Full-Width Start Button
-                                                Surface(
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    color = Color.Transparent,
-                                                    border = BorderStroke(1.2.dp, style.buttonBorderColor.copy(alpha = 0.85f)),
+                                                GamePastelPrimaryButton(
+                                                    onClick = { activePlayingPackId = pack.id },
+                                                    height = 48.dp,
+                                                    contentPadding = PaddingValues(horizontal = 12.dp),
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .defaultMinSize(minHeight = 48.dp)
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .clickable { activePlayingPackId = pack.id }
                                                         .testTag("fv_start_btn_${pack.id}")
                                                 ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .background(Brush.verticalGradient(style.buttonGradient))
-                                                            .padding(vertical = 11.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.PlayArrow,
-                                                            contentDescription = "Start ${pack.title}",
-                                                            tint = Color.White,
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                        Spacer(Modifier.width(4.dp))
-                                                        Text(
-                                                            text = "Start",
-                                                            color = Color.White,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            fontSize = 14.sp
-                                                        )
-                                                    }
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.PlayArrow,
+                                                        contentDescription = "Start ${pack.title}",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Start",
+                                                        fontFamily = DisplayFontFamily,
+                                                        color = Color.White,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 14.sp
+                                                    )
                                                 }
                                             }
                                         }
 
-                                        // Overlapping Top Pill Header Tab ("Easy", "Medium", etc.)
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = Color.Transparent,
-                                            border = BorderStroke(1.2.dp, style.borderColor.copy(alpha = 0.9f)),
+                                        // Overlapping Top Pill Header Tab
+                                        GamePastelBadge(
+                                            text = pack.title,
+                                            fontSize = 12.5.sp,
+                                            brush = Brush.verticalGradient(style.pillGradient),
                                             modifier = Modifier
                                                 .align(Alignment.TopCenter)
                                                 .offset(y = (-11).dp)
-                                                .widthIn(max = 128.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .background(Brush.verticalGradient(style.pillGradient))
-                                                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = pack.title,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 13.5.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
+                                                .widthIn(max = 136.dp)
+                                        )
                                     }
                                 }
                                 if (rowPacks.size == 1) {
@@ -5502,12 +4996,7 @@ fun FastVocabularyGame(
                     }
                 }
 
-                // Bottom Glowing Book & Purple Leaves Horizon
-                FastVocabBottomHorizonBook(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(62.dp)
-                )
+                VocabularyFooterAccent(modifier = Modifier.fillMaxWidth())
             }
         } else {
             // =========================================================================
@@ -5529,7 +5018,6 @@ fun FastVocabularyGame(
             var isFinished by remember(activePack.id, sessionRunId) { mutableStateOf(false) }
             var hasRecordedResult by remember(activePack.id, sessionRunId) { mutableStateOf(false) }
 
-            // Countdown timer while game is active
             LaunchedEffect(activePack.id, sessionRunId, isFinished, packQuestions.size) {
                 if (packQuestions.isNotEmpty() && !isFinished) {
                     while (timeLeft > 0 && !isFinished) {
@@ -5544,7 +5032,6 @@ fun FastVocabularyGame(
                 }
             }
 
-            // Record completion once per run
             LaunchedEffect(isFinished, activePack.id, sessionRunId) {
                 if (isFinished && !hasRecordedResult && packQuestions.isNotEmpty()) {
                     hasRecordedResult = true
@@ -5570,117 +5057,75 @@ fun FastVocabularyGame(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Header Bar with Back to Challenges + Pack Info + Timer Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF28175A),
-                        border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clickable { activePlayingPackId = null }
-                            .testTag("fv_back_to_challenges_btn")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                GamePastelHeader(
+                    title = "${activePack.title} Blitz",
+                    subtitle = "${packQuestions.size} ${if (packQuestions.size == 1) "Question" else "Questions"} • +${activePack.xpReward} XP",
+                    leadingEmoji = "⚡",
+                    onBack = { activePlayingPackId = null },
+                    backTestTag = "fv_back_to_challenges_btn",
+                    trailing = {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (timeLeft <= 10 && !isFinished) Color(0xFFDC2626) else Color(0xFF4C1D95),
+                            border = BorderStroke(1.3.dp, Color.White.copy(alpha = 0.8f)),
+                            shadowElevation = 6.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to Challenges",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Challenges",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color.White
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = if (timeLeft <= 10 && !isFinished) Color.White else GamePastelColors.GoldStar,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "${timeLeft}s",
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp)
-                    ) {
-                        Text(
-                            text = "${activePack.title} Blitz",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${packQuestions.size} ${if (packQuestions.size == 1) "Question" else "Questions"} • +${activePack.xpReward} XP",
-                            fontSize = 11.sp,
-                            color = Color(0xFFCBD5E1)
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (timeLeft <= 10 && !isFinished) Color(0xFF7F1D1D) else Color(0xFF1F1147),
-                        border = BorderStroke(
-                            1.dp,
-                            if (timeLeft <= 10 && !isFinished) CoralAccent else Color(0xFF38BDF8).copy(alpha = 0.65f)
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = if (timeLeft <= 10 && !isFinished) Color(0xFFFCA5A5) else Color(0xFF7DD3FC),
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "${timeLeft}s",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
+                )
 
                 if (packQuestions.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("⚡ No Questions in This Challenge", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                "⚡ No Questions in This Challenge",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = GamePastelColors.InkDark
+                            )
                             Text(
                                 "Ask your teacher to add questions to '${activePack.title}', or select another challenge.",
-                                fontSize = 12.sp,
-                                color = MutedGray,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
-                            Button(
-                                onClick = { activePlayingPackId = null },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+                            GamePastelPrimaryButton(
+                                onClick = { activePlayingPackId = null }
                             ) {
-                                Text("Choose Another Challenge")
+                                Text(
+                                    "Choose Another Challenge",
+                                    fontFamily = DisplayFontFamily,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -5688,45 +5133,44 @@ fun FastVocabularyGame(
                     val accuracy = (correctCount * 100) / packQuestions.size.coerceAtLeast(1)
                     val earnedXp = if (correctCount == 0) 0 else maxOf(10, (activePack.xpReward * accuracy) / 100) + (maxStreak * 2)
 
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                        border = BorderStroke(1.5.dp, Color(0xFFFACC15).copy(alpha = 0.75f)),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("fv_challenge_completed_card")
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text("🏆", fontSize = 48.sp)
                             Text(
                                 text = "${activePack.title} Challenge Complete!",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 20.sp,
-                                color = Color(0xFFFDE047),
+                                color = GamePastelColors.InkDark,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "$correctCount / ${packQuestions.size} Correct ($accuracy% Accuracy) • Best Combo ${maxStreak}x",
+                                fontFamily = BodyFontFamily,
                                 fontSize = 13.sp,
-                                color = Color.White,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF28175A),
-                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.6f))
+                                shape = RoundedCornerShape(50),
+                                color = GamePastelColors.SuccessBg,
+                                border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder)
                             ) {
                                 Text(
                                     text = "⚡ Reward Earned: +$earnedXp XP",
+                                    fontFamily = DisplayFontFamily,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF6EE7B7),
+                                    color = GamePastelColors.SuccessInk,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
@@ -5736,25 +5180,28 @@ fun FastVocabularyGame(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                             ) {
-                                OutlinedButton(
+                                GamePastelPrimaryButton(
                                     onClick = { sessionRunId++ },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.2.dp, Color(0xFF8B5CF6)),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Play Again", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Play Again",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
-                                Button(
+                                GamePastelSecondaryButton(
                                     onClick = { activePlayingPackId = null },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Other Challenges", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Other Challenges",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -5763,15 +5210,27 @@ fun FastVocabularyGame(
                     val safeIdx = currentIdx.coerceIn(0, packQuestions.lastIndex)
                     val current = packQuestions[safeIdx]
 
-                    LinearProgressIndicator(
-                        progress = { timeLeft.toFloat() / totalSeconds.toFloat() },
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = if (timeLeft <= 10) CoralAccent else Color(0xFFFACC15),
-                        trackColor = Color(0xFF28175A)
-                    )
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(GamePastelColors.TrackBg)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth((timeLeft.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f))
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (timeLeft <= 10) {
+                                        Brush.horizontalGradient(listOf(Color(0xFFEF4444), Color(0xFFF97316)))
+                                    } else {
+                                        Brush.horizontalGradient(GamePastelColors.TrackFillColors)
+                                    }
+                                )
+                        )
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -5780,35 +5239,33 @@ fun FastVocabularyGame(
                     ) {
                         Text(
                             text = "Question ${safeIdx + 1} of ${packQuestions.size} • Score: $correctCount",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = Color(0xFF7DD3FC)
+                            color = Color.White
                         )
                         if (streak > 1) {
-                            Text(
+                            GamePastelBadge(
                                 text = "🔥 ${streak}x Combo!",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = Color(0xFFFDE047)
+                                brush = Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))
                             )
                         }
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("fv_question_card")
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF0F1E42),
-                                border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f)),
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -5822,30 +5279,39 @@ fun FastVocabularyGame(
                                     ) {
                                         Text(
                                             text = "TARGET WORD",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF60A5FA)
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF6D28D9)
                                         )
                                         Text(
                                             text = current.word,
-                                            fontSize = 20.sp,
+                                            fontFamily = DisplayFontFamily,
+                                            fontSize = 21.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White
+                                            color = GamePastelColors.InkDark
                                         )
                                         Text(
                                             text = current.prompt,
-                                            fontSize = 12.5.sp,
-                                            color = Color(0xFFCBD5E1)
+                                            fontFamily = BodyFontFamily,
+                                            fontSize = 13.sp,
+                                            color = GamePastelColors.InkMuted
                                         )
                                     }
-                                    IconButton(
-                                        onClick = { viewModel.speakAudio(current.word) },
-                                        modifier = Modifier.size(48.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .background(GamePastelColors.PillPurpleBrush)
+                                            .border(1.3.dp, Color.White, CircleShape)
+                                            .clickable { viewModel.speakAudio(current.word) },
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.VolumeUp,
                                             contentDescription = "Pronounce ${current.word}",
-                                            tint = Color(0xFF38BDF8)
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
@@ -5858,23 +5324,25 @@ fun FastVocabularyGame(
                                 val hasAnswered = selectedOption != null
 
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = when {
-                                        hasAnswered && isCorrect -> Color(0xFFDCFCE7)
-                                        isSelected && !isCorrect -> Color(0xFFFEE2E2)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                        hasAnswered && isCorrect -> GamePastelColors.SuccessBg
+                                        isSelected && !isCorrect -> GamePastelColors.ErrorBg
+                                        else -> Color.White.copy(alpha = 0.92f)
                                     },
+                                    shadowElevation = 2.dp,
                                     border = BorderStroke(
-                                        1.2.dp,
+                                        1.3.dp,
                                         when {
-                                            hasAnswered && isCorrect -> EmeraldSuccess
-                                            isSelected && !isCorrect -> CoralAccent
-                                            else -> Color.Transparent
+                                            hasAnswered && isCorrect -> GamePastelColors.SuccessBorder
+                                            isSelected && !isCorrect -> GamePastelColors.ErrorBorder
+                                            else -> Color(0xFFD8B4FE)
                                         }
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable(enabled = selectedOption == null) {
                                             selectedOption = idx
                                             answeredCount++
@@ -5897,15 +5365,16 @@ fun FastVocabularyGame(
                                         Surface(
                                             shape = CircleShape,
                                             color = when {
-                                                hasAnswered && isCorrect -> EmeraldSuccess
-                                                isSelected && !isCorrect -> CoralAccent
-                                                else -> Color(0xFF312E81)
+                                                hasAnswered && isCorrect -> GamePastelColors.SuccessBorder
+                                                isSelected && !isCorrect -> GamePastelColors.ErrorBorder
+                                                else -> Color(0xFF6D28D9)
                                             },
-                                            modifier = Modifier.size(26.dp)
+                                            modifier = Modifier.size(28.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = optionLetters.getOrElse(idx) { "${idx + 1}" },
+                                                    fontFamily = DisplayFontFamily,
                                                     color = Color.White,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 12.sp
@@ -5914,19 +5383,19 @@ fun FastVocabularyGame(
                                         }
                                         Text(
                                             text = opt,
+                                            fontFamily = BodyFontFamily,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 14.sp,
                                             color = when {
-                                                hasAnswered && isCorrect -> Color(0xFF166534)
-                                                isSelected && !isCorrect -> Color(0xFF991B1B)
-                                                else -> MaterialTheme.colorScheme.onSurface
+                                                hasAnswered && isCorrect -> GamePastelColors.SuccessInk
+                                                isSelected && !isCorrect -> GamePastelColors.ErrorInk
+                                                else -> GamePastelColors.InkDark
                                             }
                                         )
                                     }
                                 }
                             }
 
-                            // Auto-advance after brief feedback or complete when last question answered
                             LaunchedEffect(selectedOption, currentIdx, activePack.id, sessionRunId) {
                                 if (selectedOption != null) {
                                     delay(500)
@@ -6356,128 +5825,62 @@ fun GrammarChallengeGame(
         packs.firstOrNull { it.id == activePlayingPackId }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0E0429),
-                        Color(0xFF1A0948),
-                        Color(0xFF130638),
-                        Color(0xFF09021C)
-                    )
-                )
-            )
-    ) {
-        ArcadeBackgroundWaves()
+    Box(modifier = modifier.fillMaxSize()) {
+        GamePastelBackdrop()
 
         if (activePack == null) {
             // =========================================================
-            // PAGE 1: GRAMMAR CHALLENGE SELECTION SCREEN (Matches Reference)
+            // PAGE 1: GRAMMAR CHALLENGE SELECTION SCREEN
             // =========================================================
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Top Bar: Back Button, Golden Puzzle + Title, XP Pill
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF28175A),
-                            border = BorderStroke(1.3.dp, Color(0xFF8B5CF6).copy(alpha = 0.75f)),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable { onClose() }
-                                .testTag("gc_back_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back to Games Hub",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Extension,
-                                contentDescription = null,
-                                tint = Color(0xFFFACC15),
-                                modifier = Modifier.size(25.dp)
-                            )
-                            Text(
-                                text = "Grammar Challenge",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp,
-                                color = Color.White
-                            )
-                        }
+                GamePastelHeader(
+                    title = "Grammar Challenge",
+                    subtitle = "Master rules with interactive quizzes",
+                    leadingEmoji = "🧩",
+                    onBack = onClose,
+                    backTestTag = "gc_back_button",
+                    trailing = {
+                        GamePastelXpPill(xpText = "${studentProfile.xpPoints} XP")
                     }
+                )
 
-                    // XP Pill
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF1D1047),
-                        border = BorderStroke(1.2.dp, Color(0xFF8B5CF6).copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text("⭐", fontSize = 13.sp)
-                            Text(
-                                text = "${studentProfile.xpPoints} XP",
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                }
-
-                // Hero Banner with Owl & Book Artwork + Purple Ribbon + Choose a Challenge Pill
+                // Hero Banner
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .shadow(
+                            elevation = 10.dp,
+                            shape = RoundedCornerShape(26.dp),
+                            ambientColor = GamePastelColors.CardShadow,
+                            spotColor = GamePastelColors.CardShadow
+                        )
+                        .clip(RoundedCornerShape(26.dp))
+                        .border(1.8.dp, Color.White, RoundedCornerShape(26.dp))
                 ) {
                     Image(
                         painter = painterResource(R.drawable.img_grammar_challenge_hero),
-                        contentDescription = "Grammar Challenge Cosmic Owl Banner",
+                        contentDescription = "Grammar Challenge Banner",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(166.dp)
                     )
-                    // Soft cosmic edge blending gradient
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(170.dp)
+                            .height(166.dp)
                             .background(
                                 Brush.verticalGradient(
                                     listOf(
-                                        Color(0xFF0E0429).copy(alpha = 0.20f),
+                                        Color(0xFF7C3AED).copy(alpha = 0.14f),
                                         Color.Transparent,
-                                        Color(0xFF17073E).copy(alpha = 0.85f)
+                                        Color(0xFF5B21B6).copy(alpha = 0.72f)
                                     )
                                 )
                             )
@@ -6487,55 +5890,47 @@ fun GrammarChallengeGame(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 4.dp),
+                            .padding(bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Purple Ribbon Banner
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFF8B5CF6),
-                                            Color(0xFFC026D3),
-                                            Color(0xFF7E22CE)
-                                        )
-                                    )
-                                )
-                                .border(1.5.dp, Color(0xFFF5D0FE).copy(alpha = 0.75f), RoundedCornerShape(20.dp))
-                                .padding(horizontal = 24.dp, vertical = 8.dp),
+                                .clip(RoundedCornerShape(50))
+                                .background(GamePastelColors.PrimaryBtnBrush)
+                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                .padding(horizontal = 24.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "Grammar Challenge",
+                                fontFamily = DisplayFontFamily,
                                 color = Color.White,
                                 fontWeight = FontWeight.Black,
-                                fontSize = 20.sp
+                                fontSize = 19.sp
                             )
                         }
 
-                        // Overlapping Bright Yellow Pill
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFFFACC15),
-                            border = BorderStroke(1.5.dp, Color(0xFFFEF08A)),
+                            shape = RoundedCornerShape(50),
+                            color = GamePastelColors.GoldStar,
+                            border = BorderStroke(1.4.dp, Color.White),
                             modifier = Modifier
-                                .offset(y = (-6).dp)
+                                .offset(y = (-5).dp)
                                 .testTag("gc_choose_challenge_badge")
                         ) {
                             Text(
                                 text = "Choose a Challenge",
-                                color = Color(0xFF1E0E3B),
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.5.sp,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 5.dp)
+                                fontSize = 12.5.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                             )
                         }
                     }
                 }
 
-                // Subtitle with flanking horizontal lines
+                // Subtitle divider
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -6545,49 +5940,48 @@ fun GrammarChallengeGame(
                         modifier = Modifier
                             .weight(1f)
                             .height(1.dp)
-                            .background(Color(0xFF7C3AED).copy(alpha = 0.6f))
+                            .background(Color.White.copy(alpha = 0.55f))
                     )
                     Text(
                         text = "Test your grammar skills with fun quizzes!",
+                        fontFamily = BodyFontFamily,
                         fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFFF1F5F9),
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
                         textAlign = TextAlign.Center
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(1.dp)
-                            .background(Color(0xFF7C3AED).copy(alpha = 0.6f))
+                            .background(Color.White.copy(alpha = 0.55f))
                     )
                 }
 
                 // Challenge Cards List
                 if (packs.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                        border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.45f)),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text("⚡", fontSize = 36.sp)
                             Text(
                                 "No Grammar Challenges Created Yet",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
-                                color = Color.White
+                                color = GamePastelColors.InkDark
                             )
                             Text(
                                 "Teachers can add challenges and questions from the Teacher Panel.",
-                                fontSize = 12.sp,
-                                color = Color(0xFFCBD5E1),
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -6604,34 +5998,29 @@ fun GrammarChallengeGame(
                             val roundDisplayCount = minOf(GRAMMAR_CHALLENGE_ROUND_SIZE, questionCount)
                             val style = resolveGrammarCardStyle(pack, index)
 
-                            Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.6.dp, style.borderColor.copy(alpha = 0.9f)),
+                            GamePastelCard(
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                                onClick = { activePlayingPackId = pack.id },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .clickable { activePlayingPackId = pack.id }
                                     .testTag("gc_pack_card_${pack.id}")
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(Brush.horizontalGradient(style.gradientColors))
-                                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(11.dp)
                                 ) {
-                                    // Left Illustrated Theme Icon Box
                                     Surface(
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = style.iconBoxColor.copy(alpha = 0.72f),
-                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                                        modifier = Modifier.size(width = 72.dp, height = 66.dp)
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color.Transparent,
+                                        border = BorderStroke(1.3.dp, Color.White),
+                                        shadowElevation = 4.dp,
+                                        modifier = Modifier.size(width = 68.dp, height = 64.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxSize()
+                                                .background(Brush.verticalGradient(style.gradientColors))
                                                 .padding(6.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -6642,92 +6031,64 @@ fun GrammarChallengeGame(
                                         }
                                     }
 
-                                    // Center Title, Description & Stats Capsule
                                     Column(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
                                             text = pack.title,
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 16.sp,
-                                            color = Color.White,
+                                            color = GamePastelColors.InkDark,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = pack.description,
+                                            fontFamily = BodyFontFamily,
                                             fontSize = 11.5.sp,
-                                            color = Color.White.copy(alpha = 0.92f),
+                                            color = GamePastelColors.InkMuted,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             lineHeight = 15.sp
                                         )
-                                        Surface(
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = Color(0xFF0A0F28).copy(alpha = 0.42f),
-                                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             modifier = Modifier.padding(top = 2.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Text(
-                                                    text = "🎯 $roundDisplayCount ${if (roundDisplayCount == 1) "Question" else "Questions"}",
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = Color.White,
-                                                    maxLines = 1
-                                                )
-                                                Text(
-                                                    text = "|",
-                                                    fontSize = 10.sp,
-                                                    color = Color.White.copy(alpha = 0.45f)
-                                                )
-                                                Text(
-                                                    text = "⚡ +${pack.xpReward} XP",
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFFFDE047),
-                                                    maxLines = 1
-                                                )
-                                            }
+                                            GamePastelBadge(
+                                                text = "$roundDisplayCount Qs",
+                                                fontSize = 10.5.sp
+                                            )
+                                            GamePastelBadge(
+                                                text = "⚡ +${pack.xpReward} XP",
+                                                textColor = GamePastelColors.GoldXp,
+                                                fontSize = 10.5.sp,
+                                                brush = GamePastelColors.SecondaryBtnBrush
+                                            )
                                         }
                                     }
 
-                                    // Right Glossy Start Button
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = Color.Transparent,
-                                        border = BorderStroke(1.2.dp, style.buttonBorderColor.copy(alpha = 0.85f)),
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .clickable { activePlayingPackId = pack.id }
-                                            .testTag("gc_start_btn_${pack.id}")
+                                    GamePastelPrimaryButton(
+                                        onClick = { activePlayingPackId = pack.id },
+                                        height = 48.dp,
+                                        contentPadding = PaddingValues(horizontal = 14.dp),
+                                        modifier = Modifier.testTag("gc_start_btn_${pack.id}")
                                     ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .background(Brush.verticalGradient(style.buttonGradient))
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.PlayArrow,
-                                                contentDescription = "Start ${pack.title}",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = "Start",
-                                                color = Color.White,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontSize = 13.5.sp
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Rounded.PlayArrow,
+                                            contentDescription = "Start ${pack.title}",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Start",
+                                            fontFamily = DisplayFontFamily,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 13.5.sp
+                                        )
                                     }
                                 }
                             }
@@ -6736,41 +6097,30 @@ fun GrammarChallengeGame(
                 }
 
                 // Bottom Motivational Capsule Footer
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.3.dp, Color(0xFF7C3AED).copy(alpha = 0.85f)),
+                GamePastelCard(
+                    cornerRadius = 24.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp, bottom = 14.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xFF1D0D4A),
-                                        Color(0xFF2B1266),
-                                        Color(0xFF1D0D4A)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.EmojiEvents,
                             contentDescription = "Grammar Expert Trophy",
-                            tint = Color(0xFFFACC15),
+                            tint = Color(0xFFD97706),
                             modifier = Modifier.size(34.dp)
                         )
                         Text(
                             text = "Complete challenges, earn XP\nand become a Grammar Expert!",
+                            fontFamily = DisplayFontFamily,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = GamePastelColors.InkDark,
                             textAlign = TextAlign.Center,
                             lineHeight = 16.sp,
                             modifier = Modifier.weight(1f)
@@ -6850,103 +6200,48 @@ fun GrammarChallengeGame(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Header with Back to Challenges
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF28175A),
-                        border = BorderStroke(1.dp, Color(0xFF7C3AED).copy(alpha = 0.7f)),
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 48.dp)
-                            .clickable { activePlayingPackId = null }
-                            .testTag("gc_back_to_challenges_btn")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to Challenges",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Challenges",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color.White
-                            )
-                        }
+                GamePastelHeader(
+                    title = activePack.title,
+                    subtitle = "${sessionQuestions.size} ${if (sessionQuestions.size == 1) "Question" else "Questions"} • ${activePack.themeStyle}",
+                    leadingEmoji = "🧩",
+                    onBack = { activePlayingPackId = null },
+                    backTestTag = "gc_back_to_challenges_btn",
+                    trailing = {
+                        GamePastelXpPill(xpText = "+${activePack.xpReward} XP")
                     }
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp)
-                    ) {
-                        Text(
-                            text = activePack.title,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${sessionQuestions.size} ${if (sessionQuestions.size == 1) "Question" else "Questions"} • ${activePack.themeStyle}",
-                            fontSize = 11.sp,
-                            color = Color(0xFFCBD5E1)
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFF1F1147),
-                        border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.55f))
-                    ) {
-                        Text(
-                            text = "⚡ +${activePack.xpReward} XP",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFFDE047),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
+                )
 
                 if (current == null) {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("⚡ No Questions in This Challenge", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                "⚡ No Questions in This Challenge",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = GamePastelColors.InkDark
+                            )
                             Text(
                                 "Ask your teacher to add questions to '${activePack.title}', or select another challenge.",
-                                fontSize = 12.sp,
-                                color = MutedGray,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
-                            Button(
-                                onClick = { activePlayingPackId = null },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                            ) {
-                                Text("Choose Another Challenge")
+                            GamePastelPrimaryButton(onClick = { activePlayingPackId = null }) {
+                                Text(
+                                    "Choose Another Challenge",
+                                    fontFamily = DisplayFontFamily,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -6954,33 +6249,31 @@ fun GrammarChallengeGame(
                     val accuracy = if (sessionQuestions.isNotEmpty()) {
                         (correctCount * 100) / sessionQuestions.size
                     } else 0
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                        border = BorderStroke(1.5.dp, Color(0xFFFACC15).copy(alpha = 0.7f)),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(24.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("gc_challenge_completed_card")
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text("🏆", fontSize = 48.sp)
                             Text(
                                 text = "${activePack.title} Completed!",
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 20.sp,
-                                color = Color(0xFFFDE047),
+                                color = GamePastelColors.InkDark,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "You answered $correctCount out of ${sessionQuestions.size} correctly ($accuracy% accuracy).",
+                                fontFamily = BodyFontFamily,
                                 fontSize = 13.5.sp,
-                                color = Color.White,
+                                color = GamePastelColors.InkMuted,
                                 textAlign = TextAlign.Center
                             )
                             Text(
@@ -6989,20 +6282,22 @@ fun GrammarChallengeGame(
                                 } else {
                                     "Finished all ${sessionQuestions.size} questions! Tap Play Again for a reshuffled round."
                                 },
+                                fontFamily = BodyFontFamily,
                                 fontSize = 12.sp,
-                                color = Color(0xFFCBD5E1),
+                                color = GamePastelColors.InkSoft,
                                 textAlign = TextAlign.Center
                             )
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF28175A),
-                                border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.6f))
+                                shape = RoundedCornerShape(50),
+                                color = GamePastelColors.SuccessBg,
+                                border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder)
                             ) {
                                 Text(
                                     text = "⚡ Bonus Reward: +${activePack.xpReward} XP",
+                                    fontFamily = DisplayFontFamily,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF6EE7B7),
+                                    color = GamePastelColors.SuccessInk,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
@@ -7012,13 +6307,10 @@ fun GrammarChallengeGame(
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                             ) {
-                                OutlinedButton(
+                                GamePastelPrimaryButton(
                                     onClick = { roundNumber += 1 },
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.2.dp, Color(0xFF8B5CF6)),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("gc_play_again_btn")
                                 ) {
                                     Icon(
@@ -7028,18 +6320,15 @@ fun GrammarChallengeGame(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Play Again", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("Play Again", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                                 }
-                                Button(
+                                GamePastelSecondaryButton(
                                     onClick = { activePlayingPackId = null },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .defaultMinSize(minHeight = 48.dp)
                                         .testTag("gc_other_challenges_btn")
                                 ) {
-                                    Text("Other Challenges", fontWeight = FontWeight.Bold)
+                                    Text("Other Challenges", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
                             }
                         }
@@ -7051,26 +6340,31 @@ fun GrammarChallengeGame(
                         current.options.mapIndexed { originalIdx, text -> originalIdx to text }.shuffled()
                     }
 
-                    val progress = (safeIndex + 1).toFloat() / sessionQuestions.size.coerceAtLeast(1).toFloat()
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        color = Color(0xFFFACC15),
-                        trackColor = Color(0xFF28175A),
+                    val progress = ((safeIndex + 1).toFloat() / sessionQuestions.size.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                    )
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(GamePastelColors.TrackBg)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(progress)
+                                .clip(RoundedCornerShape(50))
+                                .background(Brush.horizontalGradient(GamePastelColors.TrackFillColors))
+                        )
+                    }
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    GamePastelCard(
+                        contentPadding = PaddingValues(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("gc_question_card")
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
@@ -7081,43 +6375,36 @@ fun GrammarChallengeGame(
                                 Column {
                                     Text(
                                         text = "Question ${safeIndex + 1} of ${sessionQuestions.size}",
-                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = DisplayFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
                                         fontSize = 15.sp,
-                                        color = RoyalBlue
+                                        color = GamePastelColors.InkDark
                                     )
                                     if (current.createdBy.isNotBlank() && current.createdBy != "System") {
                                         Text(
                                             text = "By ${current.createdBy}",
+                                            fontFamily = BodyFontFamily,
                                             fontSize = 10.5.sp,
-                                            color = CoralAccent,
+                                            color = Color(0xFF7C3AED),
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFFEFF6FF)
-                                ) {
-                                    Text(
-                                        text = current.category,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = RoyalBlue,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
+                                GamePastelBadge(text = current.category)
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(18.dp),
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = current.question,
+                                    fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 15.5.sp,
+                                    color = GamePastelColors.InkDark,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
@@ -7129,23 +6416,25 @@ fun GrammarChallengeGame(
                                 val hasGuessed = selectedIndex != null
 
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = when {
-                                        hasGuessed && isCorrect -> Color(0xFFDCFCE7)
-                                        isSelected && !isCorrect -> Color(0xFFFEE2E2)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                        hasGuessed && isCorrect -> GamePastelColors.SuccessBg
+                                        isSelected && !isCorrect -> GamePastelColors.ErrorBg
+                                        else -> Color.White.copy(alpha = 0.92f)
                                     },
+                                    shadowElevation = 2.dp,
                                     border = BorderStroke(
-                                        1.2.dp,
+                                        1.3.dp,
                                         when {
-                                            hasGuessed && isCorrect -> EmeraldSuccess
-                                            isSelected && !isCorrect -> CoralAccent
-                                            else -> Color.Transparent
+                                            hasGuessed && isCorrect -> GamePastelColors.SuccessBorder
+                                            isSelected && !isCorrect -> GamePastelColors.ErrorBorder
+                                            else -> Color(0xFFD8B4FE)
                                         }
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
+                                        .defaultMinSize(minHeight = 52.dp)
+                                        .clip(RoundedCornerShape(16.dp))
                                         .clickable(enabled = selectedIndex == null) {
                                             selectedIndex = idx
                                             answeredCount++
@@ -7167,50 +6456,48 @@ fun GrammarChallengeGame(
                                         Surface(
                                             shape = CircleShape,
                                             color = when {
-                                                hasGuessed && isCorrect -> EmeraldSuccess
-                                                isSelected && !isCorrect -> CoralAccent
-                                                else -> RoyalBlue.copy(alpha = 0.18f)
+                                                hasGuessed && isCorrect -> GamePastelColors.SuccessBorder
+                                                isSelected && !isCorrect -> GamePastelColors.ErrorBorder
+                                                else -> Color(0xFF6D28D9)
                                             },
                                             modifier = Modifier.size(28.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = optionLetters.getOrElse(idx) { "${idx + 1}" },
+                                                    fontFamily = DisplayFontFamily,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 12.sp,
-                                                    color = when {
-                                                        hasGuessed && (isCorrect || isSelected) -> Color.White
-                                                        else -> RoyalBlue
-                                                    }
+                                                    color = Color.White
                                                 )
                                             }
                                         }
                                         Text(
                                             text = opt,
+                                            fontFamily = BodyFontFamily,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.sp,
                                             color = when {
-                                                hasGuessed && isCorrect -> Color(0xFF166534)
-                                                isSelected && !isCorrect -> Color(0xFF991B1B)
-                                                else -> MaterialTheme.colorScheme.onSurface
+                                                hasGuessed && isCorrect -> GamePastelColors.SuccessInk
+                                                isSelected && !isCorrect -> GamePastelColors.ErrorInk
+                                                else -> GamePastelColors.InkDark
                                             },
                                             modifier = Modifier.weight(1f)
                                         )
                                         if (hasGuessed && isCorrect) {
-                                            Text("✓ Correct", color = Color(0xFF166534), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                            Text("✓ Correct", color = GamePastelColors.SuccessInk, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         } else if (isSelected && !isCorrect) {
-                                            Text("✗", color = CoralAccent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text("✗", color = GamePastelColors.ErrorInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                         }
                                     }
                                 }
                             }
 
                             selectedIndex?.let {
-                                // High contrast explanation card
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF0F1E42),
-                                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color(0xFFF3E8FF),
+                                    border = BorderStroke(1.3.dp, Color(0xFFA78BFA)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -7219,21 +6506,23 @@ fun GrammarChallengeGame(
                                     ) {
                                         Text(
                                             text = "📖 Grammar Explanation:",
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp,
-                                            color = Color(0xFF60A5FA)
+                                            fontSize = 12.5.sp,
+                                            color = Color(0xFF6D28D9)
                                         )
                                         Text(
                                             text = current.explanation,
+                                            fontFamily = BodyFontFamily,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = Color.White
+                                            color = GamePastelColors.InkDark
                                         )
                                     }
                                 }
 
                                 val isLastQuestion = safeIndex >= sessionQuestions.lastIndex
-                                Button(
+                                GamePastelPrimaryButton(
                                     onClick = {
                                         if (isLastQuestion) {
                                             viewModel.rewardGameWin(activePack.xpReward, 20)
@@ -7244,17 +6533,19 @@ fun GrammarChallengeGame(
                                             hasAwarded = false
                                         }
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    brush = if (isLastQuestion) {
+                                        Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669)))
+                                    } else {
+                                        GamePastelColors.PrimaryBtnBrush
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("gc_next_question_btn"),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (isLastQuestion) EmeraldSuccess else RoyalBlue
-                                    )
+                                        .testTag("gc_next_question_btn")
                                 ) {
                                     Text(
                                         text = if (isLastQuestion) "Finish Challenge 🏆" else "Next Grammar Question ➡️",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -7291,47 +6582,57 @@ fun Speak30SecondsGame(viewModel: MainViewModel) {
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    GamePastelCard(
+        contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("🗣️ Speak 30s Challenge", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RoyalBlue)
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFEFF6FF)
-                ) {
-                    Text(
-                        currentPrompt?.category ?: "Impromptu",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = RoyalBlue,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "🗣️ Speak 30s Challenge",
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    color = GamePastelColors.InkDark
+                )
+                GamePastelBadge(text = currentPrompt?.category ?: "Impromptu")
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0F1E42),
-                border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your Surprise Topic:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
+                    Text(
+                        "Your Surprise Topic:",
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF6D28D9)
+                    )
                     Text(
                         text = currentPrompt?.question ?: "Describe your favorite hobby and why you enjoy spending time doing it.",
-                        fontSize = 15.sp,
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = GamePastelColors.InkDark
                     )
-                    Text("Try speaking smoothly for 30 seconds. Focus on rhythm and complete sentences.", fontSize = 12.sp, color = Color(0xFFCBD5E1))
+                    Text(
+                        "Try speaking smoothly for 30 seconds. Focus on rhythm and complete sentences.",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.sp,
+                        color = GamePastelColors.InkMuted
+                    )
                 }
             }
 
@@ -7345,8 +6646,9 @@ fun Speak30SecondsGame(viewModel: MainViewModel) {
 
             evaluation?.let { eval ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(14.dp),
+                    color = GamePastelColors.SuccessBg,
+                    border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -7354,23 +6656,37 @@ fun Speak30SecondsGame(viewModel: MainViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("Accuracy: ${eval.pronunciationScore}% • Fluency: ${eval.fluencyScore}%", fontWeight = FontWeight.Bold, color = Color(0xFF166534))
-                        Text(eval.feedback, fontSize = 12.sp, color = Color(0xFF15803D), textAlign = TextAlign.Center)
+                        Text(
+                            "Accuracy: ${eval.pronunciationScore}% • Fluency: ${eval.fluencyScore}%",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = GamePastelColors.SuccessInk
+                        )
+                        Text(
+                            eval.feedback,
+                            fontFamily = BodyFontFamily,
+                            fontSize = 12.sp,
+                            color = GamePastelColors.SuccessInk,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
 
-            Button(
+            GamePastelPrimaryButton(
                 onClick = {
                     promptIndex++
                     viewModel.clearEvaluation()
                     hasAwarded = false
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Next Surprise Topic ➡️")
+                Text(
+                    "Next Surprise Topic ➡️",
+                    fontFamily = DisplayFontFamily,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }
@@ -7387,101 +6703,162 @@ fun StoryBuilderGame(viewModel: MainViewModel) {
     var selectedSentence3 by remember { mutableStateOf<String?>(null) }
     var hasAwarded by remember { mutableStateOf(false) }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    GamePastelCard(
+        contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("📖 Story Narrative Builder", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RoyalBlue)
-                Text("Step $step/3", fontSize = 12.sp, color = MutedGray, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "📖 Story Narrative Builder",
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    color = GamePastelColors.InkDark
+                )
+                GamePastelBadge(text = "Step $step/3")
             }
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF0F1E42),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Target Vocabulary Keywords:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
-                    Text("1. Mysterious  •  2. Discovered  •  3. Courageous", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        "Target Vocabulary Keywords:",
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF6D28D9)
+                    )
+                    Text(
+                        "1. Mysterious  •  2. Discovered  •  3. Courageous",
+                        fontFamily = DisplayFontFamily,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GamePastelColors.InkDark
+                    )
                 }
             }
 
             when (step) {
                 1 -> {
-                    Text("Choose the best beginning sentence using 'Mysterious':", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Choose the best beginning sentence using 'Mysterious':",
+                        fontFamily = BodyFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = GamePastelColors.InkDark
+                    )
                     listOf(
                         "On a chilly autumn morning, Sarah noticed a mysterious locked wooden chest in the attic.",
                         "Sarah woke up and bought some groceries from the supermarket.",
                         "It is good to have nice weather outside during springtime."
                     ).forEach { sentence ->
+                        val isSel = selectedSentence1 == sentence
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selectedSentence1 == sentence) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (selectedSentence1 == sentence) BorderStroke(1.5.dp, EmeraldSuccess) else null,
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSel) GamePastelColors.SuccessBg else Color.White.copy(alpha = 0.92f),
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(1.3.dp, if (isSel) GamePastelColors.SuccessBorder else Color(0xFFD8B4FE)),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { selectedSentence1 = sentence }
                         ) {
-                            Text(sentence, fontSize = 13.sp, modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Medium)
+                            Text(
+                                sentence,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 13.sp,
+                                color = if (isSel) GamePastelColors.SuccessInk else GamePastelColors.InkDark,
+                                modifier = Modifier.padding(12.dp),
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                     if (selectedSentence1 != null) {
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = { step = 2 },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Continue Story (Step 2) ➡️")
+                            Text("Continue Story (Step 2) ➡️", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 2 -> {
-                    Text("Choose the middle climax using 'Discovered':", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Choose the middle climax using 'Discovered':",
+                        fontFamily = BodyFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = GamePastelColors.InkDark
+                    )
                     listOf(
                         "Carefully turning the golden key, she discovered an ancient map marking a lost city.",
                         "She opened the chest and found ordinary dust and old newspapers.",
                         "She decided to close the window and drink a glass of water."
                     ).forEach { sentence ->
+                        val isSel = selectedSentence2 == sentence
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selectedSentence2 == sentence) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (selectedSentence2 == sentence) BorderStroke(1.5.dp, EmeraldSuccess) else null,
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSel) GamePastelColors.SuccessBg else Color.White.copy(alpha = 0.92f),
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(1.3.dp, if (isSel) GamePastelColors.SuccessBorder else Color(0xFFD8B4FE)),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { selectedSentence2 = sentence }
                         ) {
-                            Text(sentence, fontSize = 13.sp, modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Medium)
+                            Text(
+                                sentence,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 13.sp,
+                                color = if (isSel) GamePastelColors.SuccessInk else GamePastelColors.InkDark,
+                                modifier = Modifier.padding(12.dp),
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
                     if (selectedSentence2 != null) {
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = { step = 3 },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Finish Story (Step 3) ➡️")
+                            Text("Finish Story (Step 3) ➡️", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 3 -> {
-                    Text("Choose the triumphant resolution using 'Courageous':", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(
+                        "Choose the triumphant resolution using 'Courageous':",
+                        fontFamily = BodyFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = GamePastelColors.InkDark
+                    )
                     listOf(
                         "With a courageous heart, she embarked on the great journey that changed her life forever.",
                         "She packed her school bag and went to bed early.",
                         "The chest was heavy, so she left it in the corner."
                     ).forEach { sentence ->
+                        val isSel = selectedSentence3 == sentence
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selectedSentence3 == sentence) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = if (selectedSentence3 == sentence) BorderStroke(1.5.dp, EmeraldSuccess) else null,
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isSel) GamePastelColors.SuccessBg else Color.White.copy(alpha = 0.92f),
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(1.3.dp, if (isSel) GamePastelColors.SuccessBorder else Color(0xFFD8B4FE)),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable {
                                     selectedSentence3 = sentence
                                     if (!hasAwarded) {
@@ -7490,33 +6867,44 @@ fun StoryBuilderGame(viewModel: MainViewModel) {
                                     }
                                 }
                         ) {
-                            Text(sentence, fontSize = 13.sp, modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Medium)
+                            Text(
+                                sentence,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 13.sp,
+                                color = if (isSel) GamePastelColors.SuccessInk else GamePastelColors.InkDark,
+                                modifier = Modifier.padding(12.dp),
+                                fontWeight = FontWeight.Medium
+                            )
                         }
                     }
 
                     if (selectedSentence3 != null) {
                         val fullStory = "${selectedSentence1 ?: ""} ${selectedSentence2 ?: ""} ${selectedSentence3 ?: ""}"
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFFDCFCE7),
-                            border = BorderStroke(1.dp, EmeraldSuccess),
+                            shape = RoundedCornerShape(16.dp),
+                            color = GamePastelColors.SuccessBg,
+                            border = BorderStroke(1.2.dp, GamePastelColors.SuccessBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("🎉 Full Story Completed! (+80 XP)", fontWeight = FontWeight.Bold, color = Color(0xFF166534))
-                                Text(fullStory, fontSize = 13.sp, color = Color(0xFF15803D))
+                                Text(
+                                    "🎉 Full Story Completed! (+80 XP)",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GamePastelColors.SuccessInk
+                                )
+                                Text(fullStory, fontFamily = BodyFontFamily, fontSize = 13.sp, color = GamePastelColors.SuccessInk)
                             }
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                            GamePastelPrimaryButton(
                                 onClick = { viewModel.speakAudio(fullStory) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text("Listen to Story 🔊")
+                                Text("Listen 🔊", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(
+                            GamePastelSecondaryButton(
                                 onClick = {
                                     step = 1
                                     selectedSentence1 = null
@@ -7524,10 +6912,9 @@ fun StoryBuilderGame(viewModel: MainViewModel) {
                                     selectedSentence3 = null
                                     hasAwarded = false
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp)
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Text("Create Another Story 🔄")
+                                Text("New Story 🔄", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -7597,27 +6984,30 @@ fun ConversationChallengeGame(viewModel: MainViewModel) {
     var selectedIndex by remember(current.id) { mutableStateOf<Int?>(null) }
     var hasAwarded by remember(current.id) { mutableStateOf(false) }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    GamePastelCard(
+        contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("💬 Dialogue Master Challenge", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RoyalBlue)
-                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEFF6FF)) {
-                    Text(current.situation, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = RoyalBlue, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "💬 Dialogue Master Challenge",
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    color = GamePastelColors.InkDark
+                )
+                GamePastelBadge(text = current.situation)
             }
 
             // Partner Speech Bubble
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF0F1E42),
-                border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -7627,16 +7017,41 @@ fun ConversationChallengeGame(viewModel: MainViewModel) {
                 ) {
                     Text("👤", fontSize = 24.sp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Partner says:", fontSize = 11.sp, color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold)
-                        Text(current.partnerLine, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text(
+                            "Partner says:",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 11.sp,
+                            color = Color(0xFF6D28D9),
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            current.partnerLine,
+                            fontFamily = BodyFontFamily,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GamePastelColors.InkDark
+                        )
                     }
-                    IconButton(onClick = { viewModel.speakAudio(current.partnerLine) }) {
-                        Icon(Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = RoyalBlue)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(GamePastelColors.PillPurpleBrush)
+                            .border(1.2.dp, Color.White, CircleShape)
+                            .clickable { viewModel.speakAudio(current.partnerLine) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.VolumeUp, contentDescription = "Listen", tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                 }
             }
 
-            Text("Choose the most polite and natural conversational reply:", fontSize = 12.sp, color = MutedGray)
+            Text(
+                "Choose the most polite and natural conversational reply:",
+                fontFamily = BodyFontFamily,
+                fontSize = 12.5.sp,
+                color = GamePastelColors.InkMuted
+            )
 
             current.options.forEachIndexed { idx, opt ->
                 val isSelected = selectedIndex == idx
@@ -7644,22 +7059,24 @@ fun ConversationChallengeGame(viewModel: MainViewModel) {
                 val hasGuessed = selectedIndex != null
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = when {
-                        hasGuessed && isCorrect -> Color(0xFFDCFCE7)
-                        isSelected && !isCorrect -> Color(0xFFFEE2E2)
-                        else -> MaterialTheme.colorScheme.surfaceVariant
+                        hasGuessed && isCorrect -> GamePastelColors.SuccessBg
+                        isSelected && !isCorrect -> GamePastelColors.ErrorBg
+                        else -> Color.White.copy(alpha = 0.92f)
                     },
+                    shadowElevation = 2.dp,
                     border = BorderStroke(
-                        1.dp,
+                        1.3.dp,
                         when {
-                            hasGuessed && isCorrect -> EmeraldSuccess
-                            isSelected && !isCorrect -> CoralAccent
-                            else -> Color.Transparent
+                            hasGuessed && isCorrect -> GamePastelColors.SuccessBorder
+                            isSelected && !isCorrect -> GamePastelColors.ErrorBorder
+                            else -> Color(0xFFD8B4FE)
                         }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
                         .clickable(enabled = selectedIndex == null) {
                             selectedIndex = idx
                             if (isCorrect && !hasAwarded) {
@@ -7671,12 +7088,13 @@ fun ConversationChallengeGame(viewModel: MainViewModel) {
                 ) {
                     Text(
                         text = opt,
+                        fontFamily = BodyFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         color = when {
-                            hasGuessed && isCorrect -> Color(0xFF166534)
-                            isSelected && !isCorrect -> Color(0xFF991B1B)
-                            else -> MaterialTheme.colorScheme.onSurface
+                            hasGuessed && isCorrect -> GamePastelColors.SuccessInk
+                            isSelected && !isCorrect -> GamePastelColors.ErrorInk
+                            else -> GamePastelColors.InkDark
                         },
                         modifier = Modifier.padding(14.dp)
                     )
@@ -7685,27 +7103,32 @@ fun ConversationChallengeGame(viewModel: MainViewModel) {
 
             selectedIndex?.let {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF0F1E42),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFF3E8FF),
+                    border = BorderStroke(1.2.dp, Color(0xFFA78BFA)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("💡 Etiquette Note:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
-                        Text(current.explanation, fontSize = 12.sp, color = Color.White)
+                        Text(
+                            "💡 Etiquette Note:",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF6D28D9)
+                        )
+                        Text(current.explanation, fontFamily = BodyFontFamily, fontSize = 12.5.sp, color = GamePastelColors.InkDark)
                     }
                 }
 
-                Button(
+                GamePastelPrimaryButton(
                     onClick = {
                         scenarioIndex = (scenarioIndex + 1) % scenarios.size
                         selectedIndex = null
                         hasAwarded = false
                     },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Next Dialogue Scenario ➡️")
+                    Text("Next Dialogue Scenario ➡️", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -7734,64 +7157,86 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
     var hasAwarded by remember(wordIndex) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    GamePastelCard(
+        contentPadding = PaddingValues(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("✍️ Audio Spelling Bee", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = RoyalBlue)
-                Text("Word ${wordIndex + 1}/${words.size}", fontSize = 12.sp, color = MutedGray)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "✍️ Audio Spelling Bee",
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
+                    color = GamePastelColors.InkDark
+                )
+                GamePastelBadge(text = "Word ${wordIndex + 1}/${words.size}")
             }
 
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xFF0F1E42),
-                border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(18.dp),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Listen carefully and spell the word:", fontSize = 12.sp, color = Color(0xFF93C5FD))
+                    Text(
+                        "Listen carefully and spell the word:",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF6D28D9)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = { viewModel.speakAudio(targetWord, slow = false) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
-                            Icon(Icons.Rounded.VolumeUp, contentDescription = null)
+                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Play Audio 🔊")
+                            Text("Play Audio", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
-                        OutlinedButton(
+                        GamePastelSecondaryButton(
                             onClick = { viewModel.speakAudio(targetWord, slow = true) },
-                            shape = RoundedCornerShape(12.dp)
+                            contentPadding = PaddingValues(horizontal = 16.dp)
                         ) {
-                            Text("🐢 Slow")
+                            Text("🐢 Slow", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
-                    Text("Clue: $definition", fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center)
-                    Text("Phonetic: $phonetic", fontSize = 11.sp, color = Color(0xFF60A5FA))
+                    Text(
+                        "Clue: $definition",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
+                        color = GamePastelColors.InkDark,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        "Phonetic: $phonetic",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF6D28D9)
+                    )
                 }
             }
 
-            // Word length indicator slots (Adaptive width & wrapping FlowRow)
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val count = targetWord.length
                 val spacing = if (count > 9) 3.dp else 4.dp
                 val computedSize = ((maxWidth - (spacing * (count - 1))) / count).coerceIn(24.dp, 34.dp)
-                val fontSize = when {
-                    computedSize < 28.dp -> 13.sp
-                    else -> 15.sp
-                }
+                val fontSize = if (computedSize < 28.dp) 13.sp else 15.sp
 
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -7801,21 +7246,36 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
                     targetWord.forEachIndexed { idx, _ ->
                         val enteredChar = enteredText.getOrNull(idx)
                         Surface(
-                            shape = RoundedCornerShape(if (computedSize < 28.dp) 4.dp else 6.dp),
+                            shape = RoundedCornerShape(if (computedSize < 28.dp) 6.dp else 8.dp),
                             color = when {
-                                isSubmitted && enteredText.equals(targetWord, ignoreCase = true) -> Color(0xFFDCFCE7)
-                                isSubmitted -> Color(0xFFFEE2E2)
-                                enteredChar != null -> Color(0xFFDBEAFE)
-                                else -> MaterialTheme.colorScheme.surfaceVariant
+                                isSubmitted && enteredText.equals(targetWord, ignoreCase = true) -> GamePastelColors.SuccessBg
+                                isSubmitted -> GamePastelColors.ErrorBg
+                                enteredChar != null -> Color(0xFF6D28D9)
+                                else -> Color.White
                             },
+                            border = BorderStroke(
+                                1.2.dp,
+                                when {
+                                    isSubmitted && enteredText.equals(targetWord, ignoreCase = true) -> GamePastelColors.SuccessBorder
+                                    isSubmitted -> GamePastelColors.ErrorBorder
+                                    enteredChar != null -> Color.White
+                                    else -> Color(0xFFA78BFA)
+                                }
+                            ),
                             modifier = Modifier.size(computedSize)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = enteredChar?.uppercase() ?: "_",
+                                    fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = fontSize,
-                                    color = if (enteredChar != null) RoyalBlue else MutedGray
+                                    color = when {
+                                        isSubmitted && enteredText.equals(targetWord, ignoreCase = true) -> GamePastelColors.SuccessInk
+                                        isSubmitted -> GamePastelColors.ErrorInk
+                                        enteredChar != null -> Color.White
+                                        else -> Color(0xFF6D28D9)
+                                    }
                                 )
                             }
                         }
@@ -7823,7 +7283,6 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
                 }
             }
 
-            // Input TextField
             OutlinedTextField(
                 value = enteredText,
                 onValueChange = {
@@ -7832,16 +7291,23 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
                         isSubmitted = false
                     }
                 },
-                label = { Text("Type spelling here") },
+                label = { Text("Type spelling here", color = GamePastelColors.InkMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                    focusedBorderColor = Color(0xFF7C3AED),
+                    unfocusedBorderColor = Color(0xFFC4B5FD),
+                    focusedTextColor = GamePastelColors.InkDark,
+                    unfocusedTextColor = GamePastelColors.InkDark
+                ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Submit Button
-            Button(
+            GamePastelPrimaryButton(
                 onClick = {
                     focusManager.clearFocus()
                     isSubmitted = true
@@ -7853,42 +7319,41 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
                         viewModel.speakAudio(targetWord)
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Check Spelling")
+                Text("Check Spelling", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.ExtraBold)
             }
 
             if (isSubmitted) {
                 val isCorrect = enteredText.trim().equals(targetWord, ignoreCase = true)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isCorrect) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isCorrect) GamePastelColors.SuccessBg else GamePastelColors.ErrorBg,
+                    border = BorderStroke(1.2.dp, if (isCorrect) GamePastelColors.SuccessBorder else GamePastelColors.ErrorBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = if (isCorrect) "🎉 Correct! Perfect spelling: $targetWord" else "❌ Not quite right. Correct spelling is: $targetWord",
+                        fontFamily = BodyFontFamily,
                         fontWeight = FontWeight.Bold,
-                        color = if (isCorrect) Color(0xFF166534) else Color(0xFF991B1B),
+                        color = if (isCorrect) GamePastelColors.SuccessInk else GamePastelColors.ErrorInk,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(12.dp)
                     )
                 }
 
-                Button(
+                GamePastelPrimaryButton(
                     onClick = {
                         wordIndex++
                         enteredText = ""
                         isSubmitted = false
                         hasAwarded = false
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess)
+                    brush = Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669))),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Next Spelling Word ➡️")
+                    Text("Next Spelling Word ➡️", fontFamily = DisplayFontFamily, color = Color.White, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -1,46 +1,38 @@
 package com.example.ui.theme
 
-import android.graphics.BitmapFactory
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import com.example.R
-import kotlin.math.roundToInt
 
-private val CyberDarkColorScheme = darkColorScheme(
-    primary = RoyalBlue,
+private val EditorialObsidianColorScheme = darkColorScheme(
+    primary = AccentCobalt,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF1E2E68),
-    onPrimaryContainer = Color(0xFFBFDBFE),
-    secondary = PurpleAccent,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF3E2375),
-    onSecondaryContainer = Color(0xFFE9D5FF),
-    tertiary = AmberGold,
-    onTertiary = Color.Black,
+    primaryContainer = Color(0xFF1C2742),
+    onPrimaryContainer = Color(0xFFDCE7FF),
+    secondary = AccentMint,
+    onSecondary = Color(0xFF062018),
+    secondaryContainer = Color(0xFF132C26),
+    onSecondaryContainer = Color(0xFFD1FAE5),
+    tertiary = AccentAmber,
+    onTertiary = Color(0xFF241802),
+    tertiaryContainer = Color(0xFF2C2312),
+    onTertiaryContainer = Color(0xFFFEF3C7),
     background = Color.Transparent,
-    onBackground = Color.White,
-    surface = CyberNavySurface,
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1A285A),
-    onSurfaceVariant = Color(0xFFCBD5E1),
-    outline = CyberCardBorder,
-    outlineVariant = Color(0xFF233260)
+    onBackground = TextPrimaryColor,
+    surface = ObsidianSurface,
+    onSurface = TextPrimaryColor,
+    surfaceVariant = ObsidianSurfaceHigh,
+    onSurfaceVariant = TextSecondaryColor,
+    outline = Color(0xFFFFFFFF).copy(alpha = 0.12f),
+    outlineVariant = Color(0xFFFFFFFF).copy(alpha = 0.06f)
 )
 
 @Composable
@@ -50,15 +42,15 @@ fun MyApplicationTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = CyberDarkColorScheme,
+        colorScheme = EditorialObsidianColorScheme,
         typography = Typography
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides Color.White
+            LocalContentColor provides TextPrimaryColor
         ) {
             Surface(
                 color = Color.Transparent,
-                contentColor = Color.White,
+                contentColor = TextPrimaryColor,
                 content = content
             )
         }
@@ -66,74 +58,63 @@ fun MyApplicationTheme(
 }
 
 /**
- * Premium purple-navy cyber-glass ambient background modifier.
- * Draws the user's exact uploaded wallpaper image with vibrant neon violet waves and deep navy gradient.
+ * Editorial Obsidian ambient canvas.
+ * Deep matte graphite base with ultra-restrained, softly diffused atmospheric light
+ * in cool cobalt and faint champagne-slate so hairline glass cards pop cleanly
+ * without noisy neon gradients.
  */
 @Composable
-fun Modifier.premiumAppBackground(): Modifier {
-    val context = LocalContext.current
-    val imageBitmap = remember {
-        val bitmap = BitmapFactory.decodeResource(context.resources, R.drawable.premium_purple_navy_bg)
-        bitmap?.asImageBitmap()
-    }
+fun Modifier.premiumAppBackground(): Modifier = this.drawBehind {
+    val w = size.width
+    val h = size.height
 
-    return this.drawBehind {
-        val w = size.width
-        val h = size.height
+    // 1. Matte deep obsidian gradient
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF0A0D14),
+                Color(0xFF090B10),
+                Color(0xFF07090D)
+            )
+        )
+    )
 
-        if (imageBitmap != null) {
-            // Draw wallpaper with ContentScale.Crop logic
-            val srcW = imageBitmap.width.toFloat()
-            val srcH = imageBitmap.height.toFloat()
-            val scale = maxOf(w / srcW, h / srcH)
-            val scaledW = srcW * scale
-            val scaledH = srcH * scale
-            val offsetX = (w - scaledW) / 2f
-            val offsetY = (h - scaledH) / 2f
+    // 2. Whisper-soft upper zenith cobalt glow
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                AccentCobalt.copy(alpha = 0.11f),
+                AccentIndigo.copy(alpha = 0.05f),
+                Color.Transparent
+            ),
+            center = Offset(w * 0.5f, -h * 0.04f),
+            radius = w * 1.15f
+        )
+    )
 
-            drawImage(
-                image = imageBitmap,
-                dstOffset = IntOffset(offsetX.roundToInt(), offsetY.roundToInt()),
-                dstSize = IntSize(scaledW.roundToInt(), scaledH.roundToInt())
-            )
-        } else {
-            // High-fidelity fallback gradient matching the exact purple navy artwork
-            drawRect(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF16004B),
-                        Color(0xFF080D36),
-                        Color(0xFF020B2E),
-                        Color(0xFF100044)
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w, h)
-                )
-            )
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF8A00FF).copy(alpha = 0.85f),
-                        Color(0xFF5200B8).copy(alpha = 0.45f),
-                        Color.Transparent
-                    ),
-                    center = Offset(0f, 0f),
-                    radius = w * 0.85f
-                )
-            )
-            drawRect(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF8700FF).copy(alpha = 0.8f),
-                        Color(0xFF4A00A8).copy(alpha = 0.35f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w, h),
-                    radius = w * 0.9f
-                )
-            )
-        }
-    }
+    // 3. Faint side rim ambient mint warmth
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                AccentMint.copy(alpha = 0.06f),
+                Color.Transparent
+            ),
+            center = Offset(w * 0.95f, h * 0.42f),
+            radius = w * 0.72f
+        )
+    )
+
+    // 4. Subtle bottom vignette depth
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                AccentIndigo.copy(alpha = 0.07f),
+                Color.Transparent
+            ),
+            center = Offset(w * 0.12f, h * 0.92f),
+            radius = w * 0.85f
+        )
+    )
 }
 
 fun Modifier.premiumAppBackground(isDark: Boolean): Modifier = this

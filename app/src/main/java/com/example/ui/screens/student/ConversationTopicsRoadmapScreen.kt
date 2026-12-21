@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,9 +24,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,10 +37,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BusinessCenter
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,10 +58,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -70,13 +75,17 @@ import com.example.R
 import com.example.data.model.SpeakingPrompt
 import com.example.data.model.SpeakingWeek
 import com.example.ui.MainViewModel
-import com.example.ui.StudentTab
+import com.example.ui.theme.BodyFontFamily
+import com.example.ui.theme.DisplayFontFamily
+import com.example.ui.theme.PastelGlassCard
+import com.example.ui.theme.PastelTokens
 
 private data class TopicCardVisualStyle(
-    val ringGlow: Color,
-    val innerStart: Color,
-    val innerEnd: Color,
-    val cardBorderTint: Color,
+    val outerRing: Color,
+    val innerTop: Color,
+    val innerBottom: Color,
+    val shadowColor: Color,
+    val waveTint: Color,
     val icon: ImageVector
 )
 
@@ -85,46 +94,75 @@ private fun resolveTopicCardStyle(
     index: Int,
     isFluencyBooster: Boolean
 ): TopicCardVisualStyle {
-    val categoryLower = topic.category.lowercase()
+    val haystack = "${topic.title} ${topic.category}".lowercase()
     val semanticIcon = when {
-        isFluencyBooster -> Icons.Rounded.Psychology
-        categoryLower.contains("business") ||
-            categoryLower.contains("career") ||
-            categoryLower.contains("professional") ||
-            categoryLower.contains("work") -> Icons.Rounded.BusinessCenter
-        categoryLower.contains("college") ||
-            categoryLower.contains("academic") ||
-            categoryLower.contains("study") -> Icons.Rounded.School
+        haystack.contains("food") ||
+            haystack.contains("drink") ||
+            haystack.contains("meal") ||
+            haystack.contains("restaurant") ||
+            haystack.contains("cook") -> Icons.Rounded.Restaurant
+        haystack.contains("weather") ||
+            haystack.contains("season") ||
+            haystack.contains("climate") ||
+            haystack.contains("rain") ||
+            haystack.contains("sun") -> Icons.Rounded.WbSunny
+        haystack.contains("travel") ||
+            haystack.contains("trip") ||
+            haystack.contains("airport") ||
+            haystack.contains("holiday") ||
+            haystack.contains("vacation") -> Icons.Rounded.Flight
+        haystack.contains("morning") ||
+            haystack.contains("routine") ||
+            haystack.contains("daily") ||
+            haystack.contains("hobby") ||
+            haystack.contains("friend") ||
+            haystack.contains("chat") ||
+            haystack.contains("conversation") -> Icons.Rounded.ChatBubble
+        haystack.contains("business") ||
+            haystack.contains("career") ||
+            haystack.contains("professional") ||
+            haystack.contains("job") ||
+            haystack.contains("interview") ||
+            haystack.contains("work") -> Icons.Rounded.BusinessCenter
+        haystack.contains("college") ||
+            haystack.contains("academic") ||
+            haystack.contains("school") ||
+            haystack.contains("study") -> Icons.Rounded.School
+        isFluencyBooster -> Icons.Rounded.ChatBubble
         else -> Icons.AutoMirrored.Rounded.MenuBook
     }
 
     return when (index % 4) {
         0 -> TopicCardVisualStyle(
-            ringGlow = Color(0xFF00E5FF),
-            innerStart = Color(0xFF0EA5E9),
-            innerEnd = Color(0xFF0284C7),
-            cardBorderTint = Color(0xFF38BDF8),
+            outerRing = Color(0xFF38A9FF),
+            innerTop = Color(0xFF42B8FF),
+            innerBottom = Color(0xFF0A66EE),
+            shadowColor = Color(0xFF2188FF),
+            waveTint = Color(0xFFE7DAFF).copy(alpha = 0.55f),
             icon = semanticIcon
         )
         1 -> TopicCardVisualStyle(
-            ringGlow = Color(0xFFA855F7),
-            innerStart = Color(0xFF9333EA),
-            innerEnd = Color(0xFF6D28D9),
-            cardBorderTint = Color(0xFFA855F7),
+            outerRing = Color(0xFFAF6BFF),
+            innerTop = Color(0xFFBE7CFF),
+            innerBottom = Color(0xFF7B2EF0),
+            shadowColor = Color(0xFF8B3BFF),
+            waveTint = Color(0xFFEBD9FF).copy(alpha = 0.65f),
             icon = semanticIcon
         )
         2 -> TopicCardVisualStyle(
-            ringGlow = Color(0xFFF59E0B),
-            innerStart = Color(0xFFF59E0B),
-            innerEnd = Color(0xFFEA580C),
-            cardBorderTint = Color(0xFFFBBF24),
+            outerRing = Color(0xFFFFB13A),
+            innerTop = Color(0xFFFFB533),
+            innerBottom = Color(0xFFFF6D0C),
+            shadowColor = Color(0xFFFF8818),
+            waveTint = Color(0xFFF3DCF8).copy(alpha = 0.55f),
             icon = semanticIcon
         )
         else -> TopicCardVisualStyle(
-            ringGlow = Color(0xFF10B981),
-            innerStart = Color(0xFF10B981),
-            innerEnd = Color(0xFF0D9488),
-            cardBorderTint = Color(0xFF2DD4BF),
+            outerRing = Color(0xFF2DD89C),
+            innerTop = Color(0xFF35E3A4),
+            innerBottom = Color(0xFF04A66F),
+            shadowColor = Color(0xFF10B981),
+            waveTint = Color(0xFFE6DCFF).copy(alpha = 0.58f),
             icon = semanticIcon
         )
     }
@@ -133,12 +171,13 @@ private fun resolveTopicCardStyle(
 /**
  * ConversationTopicsRoadmapScreen
  *
- * Cosmic glass speaking roadmap matching the user's reference mockup:
- * - Transparent ambient overlay letting the cosmic purple-navy theme shine through.
- * - Top bar with streak counter, vertical divider, glowing Random Topic pill, and profile shortcut.
- * - Illuminated Section 1 / Week 1 hero card with Nova AI robot banner art.
- * - Full-width dark-glass topic cards with glowing neon circular icon badges and chevron buttons.
- * - Floating glowing "Nova AI" pill in the bottom-right corner.
+ * Bright pastel-lavender Speak page matching the user's reference screenshot:
+ * - Full-bleed edge-to-edge illustrated girl banner with purple SECTION pill, bold Speak title,
+ *   and purple microphone subtitle row.
+ * - Glossy week selector pills with circular count badges (+ Random shortcut).
+ * - Spacious rounded frosted white topic cards with glossy 3D bubble icons, sweeping right
+ *   lavender wave, and glossy purple chevron circle with white arrow.
+ * - Floating glowing "Nova AI" pill anchored at the bottom-right directly above the bottom nav bar.
  */
 @Composable
 fun ConversationTopicsRoadmapScreen(
@@ -149,7 +188,6 @@ fun ConversationTopicsRoadmapScreen(
 ) {
     val prompts by viewModel.speakingPrompts.collectAsState()
     val weeks by viewModel.speakingWeeks.collectAsState()
-    val studentProfile by viewModel.studentProfile.collectAsState()
 
     var selectedWeekNumber by rememberSaveable { mutableIntStateOf(1) }
     LaunchedEffect(weeks) {
@@ -170,21 +208,12 @@ fun ConversationTopicsRoadmapScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF09061E).copy(alpha = 0.55f),
-                        Color(0xFF0A0924).copy(alpha = 0.72f),
-                        Color(0xFF060416).copy(alpha = 0.85f)
-                    )
-                )
-            )
             .testTag("conversation_topics_roadmap_screen")
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -193,286 +222,246 @@ fun ConversationTopicsRoadmapScreen(
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
             ) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
 
-                // 1. Top Header Bar: Streak | Random Topic | Profile
-                Row(
+                // 1. Full-Bleed Illustrated Hero Section Banner Card
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(176.dp)
+                        .shadow(
+                            elevation = 14.dp,
+                            shape = RoundedCornerShape(30.dp),
+                            ambientColor = Color(0xFF9333EA).copy(alpha = 0.24f),
+                            spotColor = Color(0xFF9333EA).copy(alpha = 0.24f)
+                        )
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFFBF7FF), Color(0xFFF2E2FF))
+                            )
+                        )
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.96f), Color(0xFFE0C8FF))
+                            ),
+                            shape = RoundedCornerShape(30.dp)
+                        )
+                        .testTag("roadmap_section_card")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    // Full-width 16:9 illustration anchored right so girl, headphones, mic & stars stay intact
+                    Image(
+                        painter = painterResource(id = R.drawable.speak_banner_girl_1797765847755),
+                        contentDescription = "Speak English Banner",
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.CenterEnd,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // Very gentle pastel veil only behind left text column so illustration shines brightly
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0.0f to Color(0xFFFAF6FF).copy(alpha = 0.72f),
+                                    0.38f to Color(0xFFF7EEFF).copy(alpha = 0.48f),
+                                    0.58f to Color.Transparent
+                                )
+                            )
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(0.56f)
+                            .padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.testTag("streak_indicator")
+                        // Glossy purple SECTION pill
+                        Box(
+                            modifier = Modifier
+                                .shadow(
+                                    elevation = 6.dp,
+                                    shape = RoundedCornerShape(50),
+                                    ambientColor = Color(0xFF7C3AED).copy(alpha = 0.45f),
+                                    spotColor = Color(0xFF7C3AED).copy(alpha = 0.45f)
+                                )
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA855F7), Color(0xFF6B21E8))
+                                    )
+                                )
+                                .border(1.4.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
                         ) {
-                            Text(text = "🔥", fontSize = 22.sp)
                             Text(
-                                text = "${studentProfile.streakDays}",
-                                fontSize = 20.sp,
+                                text = activeWeek.sectionLabel.ifBlank { "SECTION ${activeWeek.weekNumber}" },
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFFFA726)
+                                color = Color.White,
+                                letterSpacing = 0.7.sp
                             )
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(22.dp)
-                                .background(Color.White.copy(alpha = 0.16f))
+                        Text(
+                            text = "Speak",
+                            fontFamily = DisplayFontFamily,
+                            fontSize = 35.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = PastelTokens.DeepIndigoText,
+                            letterSpacing = (-0.8).sp
                         )
-                    }
 
-                    // Glowing Random Topic Pill
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(
-                            1.2.dp,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFFA855F7).copy(alpha = 0.85f),
-                                    Color(0xFF6366F1).copy(alpha = 0.85f)
-                                )
-                            )
-                        ),
-                        shadowElevation = 6.dp,
-                        modifier = Modifier
-                            .defaultMinSize(minHeight = 40.dp)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable {
-                                val randomTopic = viewModel.selectRandomConversationTopic()
-                                if (randomTopic != null) {
-                                    onTopicSelected(randomTopic)
-                                }
-                            }
-                    ) {
                         Row(
-                            modifier = Modifier
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color(0xFF2D156A).copy(alpha = 0.92f),
-                                            Color(0xFF1B1048).copy(alpha = 0.95f)
-                                        )
-                                    )
-                                )
-                                .padding(horizontal = 16.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text("🎲", fontSize = 14.sp)
-                            Text(
-                                text = "Random Topic",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                    }
-
-                    // Profile Shortcut Circle
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF151A3B).copy(alpha = 0.9f),
-                        border = BorderStroke(1.2.dp, Color(0xFF39467A)),
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .clickable { viewModel.selectStudentTab(StudentTab.PROFILE) }
-                            .testTag("roadmap_profile_btn")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = "Profile",
-                                tint = Color(0xFFE2E8F0),
-                                modifier = Modifier.size(21.dp)
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = activeWeek.subtitle.ifBlank { "Tap any topic to practice English speaking..." },
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.sp,
+                                lineHeight = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF3E2672),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-
-                // 2. Hero Section Banner Card: "SECTION 1 / Week 1" + Nova AI Waving Robot
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF170B3D),
-                    border = BorderStroke(
-                        1.4.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFFC084FC).copy(alpha = 0.88f),
-                                Color(0xFF6366F1).copy(alpha = 0.7f),
-                                Color(0xFFEC4899).copy(alpha = 0.72f)
-                            )
-                        )
-                    ),
-                    shadowElevation = 10.dp,
+                // 2. Glossy Week Selector Pills Row
+                Spacer(Modifier.height(14.dp))
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(132.dp)
-                        .testTag("roadmap_section_card")
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 2.dp)
+                        .testTag("student_week_selector_row"),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_week1_nova_hero),
-                            contentDescription = "Nova AI Coach Banner",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-
-                        // Left-to-right scrim ensuring crisp text readability over artwork
+                    val displayedWeeks = if (weeks.isNotEmpty()) weeks else listOf(SpeakingWeek(weekNumber = 1, title = "Week 1"))
+                    displayedWeeks.forEach { wk ->
+                        val isSelected = wk.weekNumber == activeWeek.weekNumber
+                        val countInWeek = prompts.count { it.weekNumber == wk.weekNumber }
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        0.0f to Color(0xFF140736).copy(alpha = 0.86f),
-                                        0.58f to Color(0xFF180A42).copy(alpha = 0.62f),
-                                        1.0f to Color.Transparent
-                                    )
+                                .shadow(
+                                    elevation = if (isSelected) 9.dp else 4.dp,
+                                    shape = RoundedCornerShape(50),
+                                    ambientColor = if (isSelected) Color(0xFF7C3AED).copy(alpha = 0.45f) else PastelTokens.ShadowViolet,
+                                    spotColor = if (isSelected) Color(0xFF7C3AED).copy(alpha = 0.45f) else PastelTokens.ShadowViolet
                                 )
-                        )
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(0.68f)
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (isSelected) {
+                                        Brush.verticalGradient(listOf(Color(0xFFA95EFF), Color(0xFF6B21E8)))
+                                    } else {
+                                        Brush.verticalGradient(listOf(Color.White, Color(0xFFF6EEFF)))
+                                    }
+                                )
+                                .border(
+                                    width = 1.6.dp,
+                                    color = if (isSelected) Color(0xFFE7CCFF) else Color(0xFFE3D4FF),
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .defaultMinSize(minHeight = 44.dp)
+                                .clickable { selectedWeekNumber = wk.weekNumber }
+                                .padding(start = 15.dp, end = 8.dp, top = 7.dp, bottom = 7.dp)
+                                .testTag("student_week_chip_${wk.weekNumber}"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.Transparent,
-                                border = BorderStroke(1.dp, Color(0xFFD8B4FE).copy(alpha = 0.55f))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Text(
+                                    text = wk.title,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                                 Box(
                                     modifier = Modifier
+                                        .defaultMinSize(minWidth = 28.dp, minHeight = 28.dp)
+                                        .clip(CircleShape)
                                         .background(
-                                            Brush.horizontalGradient(
-                                                listOf(Color(0xFF9333EA), Color(0xFF6366F1))
-                                            )
+                                            if (isSelected) Color.White.copy(alpha = 0.28f)
+                                            else Color(0xFFE5DAFF)
                                         )
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = activeWeek.sectionLabel.ifBlank { "SECTION ${activeWeek.weekNumber}" },
-                                        fontSize = 10.5.sp,
+                                        text = "$countInWeek",
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White,
-                                        letterSpacing = 0.8.sp
+                                        color = if (isSelected) Color.White else PastelTokens.RoyalPurple,
+                                        maxLines = 1
                                     )
                                 }
                             }
-
-                            Text(
-                                text = activeWeek.title.ifBlank { "Week ${activeWeek.weekNumber}" },
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Text(
-                                text = "🚀 ${activeWeek.subtitle.ifBlank { "Tap any topic to speak with Nova AI Coach" }}",
-                                fontSize = 11.5.sp,
-                                color = Color(0xFFE2E8F0),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
-                }
 
-                // Dynamic Week Challenge Switcher (appears when teacher adds Week 2, Week 3, etc.)
-                if (weeks.size > 1) {
-                    Spacer(Modifier.height(10.dp))
-                    Row(
+                    // Random Topic Shortcut Pill
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .testTag("student_week_selector_row"),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        weeks.forEach { wk ->
-                            val isSelected = wk.weekNumber == activeWeek.weekNumber
-                            val countInWeek = prompts.count { it.weekNumber == wk.weekNumber }
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color.Transparent,
-                                border = BorderStroke(
-                                    width = 1.2.dp,
-                                    color = if (isSelected) Color(0xFFFACC15).copy(alpha = 0.85f) else Color(0xFF313E75)
-                                ),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { selectedWeekNumber = wk.weekNumber }
-                                    .testTag("student_week_chip_${wk.weekNumber}")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .background(
-                                            if (isSelected) {
-                                                Brush.horizontalGradient(
-                                                    listOf(Color(0xFF4F46E5), Color(0xFF7C3AED))
-                                                )
-                                            } else {
-                                                Brush.horizontalGradient(
-                                                    listOf(
-                                                        Color(0xFF12183A).copy(alpha = 0.9f),
-                                                        Color(0xFF0C1028).copy(alpha = 0.9f)
-                                                    )
-                                                )
-                                            }
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = wk.title,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isSelected) Color(0xFFFACC15).copy(alpha = 0.22f) else Color.White.copy(alpha = 0.1f)
-                                    ) {
-                                        Text(
-                                            text = "$countInWeek",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color(0xFFFDE047) else Color(0xFFCBD5E1),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                                        )
-                                    }
-                                }
+                            .shadow(
+                                elevation = 4.dp,
+                                shape = RoundedCornerShape(50),
+                                ambientColor = PastelTokens.ShadowViolet,
+                                spotColor = PastelTokens.ShadowViolet
+                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.verticalGradient(listOf(Color(0xFFFFF0F7), Color(0xFFFFDCEE))))
+                            .border(1.4.dp, Color(0xFFF9B8DA), RoundedCornerShape(50))
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clickable {
+                                val randomTopic = viewModel.selectRandomConversationTopic()
+                                if (randomTopic != null) onTopicSelected(randomTopic)
                             }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text("🎲", fontSize = 13.sp)
+                            Text(
+                                text = "Random",
+                                fontFamily = DisplayFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PastelTokens.DeepIndigoText,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // 3. Vertical List of Cosmic Glass Topic Cards
+                // 3. Vertical List of Glossy Pastel Frosted Topic Cards
                 if (weekPrompts.isEmpty()) {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF13193B).copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
+                    PastelGlassCard(
+                        shape = RoundedCornerShape(26.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -485,14 +474,15 @@ fun ConversationTopicsRoadmapScreen(
                             Text("🚀", fontSize = 28.sp)
                             Text(
                                 text = "Topics Coming Soon for ${activeWeek.title}",
+                                fontFamily = DisplayFontFamily,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = PastelTokens.DeepIndigoText
                             )
                             Text(
                                 text = "Your teacher hasn't published topics to this week yet.",
                                 fontSize = 12.sp,
-                                color = Color(0xFF94A3B8)
+                                color = PastelTokens.MidVioletText
                             )
                         }
                     }
@@ -501,8 +491,8 @@ fun ConversationTopicsRoadmapScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        contentPadding = PaddingValues(bottom = 86.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 78.dp),
+                        verticalArrangement = Arrangement.spacedBy(13.dp)
                     ) {
                         itemsIndexed(
                             weekPrompts,
@@ -521,12 +511,12 @@ fun ConversationTopicsRoadmapScreen(
             }
         }
 
-        // 5. Floating "✨ Nova AI" Pill at Bottom Right
+        // 4. Floating "Nova AI" Pill anchored cleanly at bottom-right above bottom nav bar
         FloatingNovaAiPillButton(
             onClick = onOpenCoachDirectly,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 14.dp)
+                .padding(end = 18.dp, bottom = 12.dp)
         )
     }
 }
@@ -540,117 +530,155 @@ private fun RoadmapTopicGlassCard(
     val isFluencyBooster = index % 2 == 1 && index > 0
     val prefix = if (isFluencyBooster) "Fluency Booster:" else "Learn:"
     val style = resolveTopicCardStyle(topic, index, isFluencyBooster)
+    val cardShape = RoundedCornerShape(28.dp)
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        border = BorderStroke(
-            width = 1.1.dp,
-            brush = Brush.horizontalGradient(
-                listOf(
-                    style.cardBorderTint.copy(alpha = 0.55f),
-                    Color(0xFF334180).copy(alpha = 0.45f),
-                    Color(0xFF1E2952).copy(alpha = 0.45f)
-                )
-            )
-        ),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 78.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .defaultMinSize(minHeight = 92.dp)
+            .shadow(
+                elevation = 8.dp,
+                shape = cardShape,
+                ambientColor = Color(0xFF9333EA).copy(alpha = 0.14f),
+                spotColor = Color(0xFF9333EA).copy(alpha = 0.14f)
+            )
+            .clip(cardShape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFFFFFFFF), Color(0xFFFAF5FF), Color(0xFFF3E6FF))
+                )
+            )
+            .border(
+                width = 1.8.dp,
+                brush = Brush.verticalGradient(
+                    listOf(Color.White, Color(0xFFE2D0FF))
+                ),
+                shape = cardShape
+            )
             .clickable { onCardClick() }
     ) {
+        // Subtle sweeping translucent lavender wave on right side of card
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val wave = Path().apply {
+                moveTo(w * 0.56f, h)
+                cubicTo(w * 0.68f, h * 0.66f, w * 0.80f, h * 0.44f, w, h * 0.08f)
+                lineTo(w, h)
+                close()
+            }
+            drawPath(path = wave, color = style.waveTint)
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF151C42).copy(alpha = 0.88f),
-                            Color(0xFF0E1433).copy(alpha = 0.92f)
-                        )
-                    )
-                )
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Glowing Neon Ring Icon Circle
+            // Large Glossy 3D Bubble Circle Icon Badge matching screenshot
             Box(
                 modifier = Modifier
-                    .size(54.dp)
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    style.ringGlow.copy(alpha = 0.48f),
-                                    style.ringGlow.copy(alpha = 0.14f),
-                                    Color.Transparent
-                                )
-                            ),
-                            radius = size.minDimension * 0.64f
-                        )
-                    }
-                    .border(
-                        width = 1.8.dp,
-                        color = style.ringGlow.copy(alpha = 0.9f),
-                        shape = CircleShape
+                    .size(62.dp)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = CircleShape,
+                        ambientColor = style.shadowColor.copy(alpha = 0.5f),
+                        spotColor = style.shadowColor.copy(alpha = 0.5f)
                     )
-                    .padding(5.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .padding(2.5.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(
-                            listOf(style.innerStart, style.innerEnd)
+                        Brush.verticalGradient(
+                            listOf(style.innerTop, style.innerBottom)
                         )
-                    ),
+                    )
+                    .border(2.2.dp, style.outerRing.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
+                // Glossy top specular sheen
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .offset(y = (-12).dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.36f), Color.Transparent)
+                            )
+                        )
+                )
+                // Inner soft ring highlight
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.25f),
+                        radius = size.minDimension * 0.42f,
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f)
+                    )
+                }
                 Icon(
                     imageVector = style.icon,
                     contentDescription = topic.title,
                     tint = Color.White,
-                    modifier = Modifier.size(23.dp)
+                    modifier = Modifier.size(29.dp)
                 )
             }
 
-            // Title & Metadata
+            // Topic Title & Level
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
                     text = "$prefix ${topic.title}",
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    fontFamily = DisplayFontFamily,
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PastelTokens.DeepIndigoText,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    lineHeight = 20.sp
+                    lineHeight = 20.5.sp
                 )
                 Text(
-                    text = "${topic.category} • ${topic.difficultyLevel}",
-                    fontSize = 12.sp,
-                    color = Color(0xFF94A3B8),
+                    text = "• ${topic.difficultyLevel.ifBlank { topic.category }}",
+                    fontFamily = BodyFontFamily,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4F3885),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // Right Chevron Circle
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF172048),
-                border = BorderStroke(1.dp, Color(0xFF33437D)),
-                modifier = Modifier.size(34.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = "Open ${topic.title}",
-                        tint = Color(0xFFE2E8F0),
-                        modifier = Modifier.size(20.dp)
+            // Soft Glowing Lavender-Purple Chevron Circle with crisp WHITE arrow
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .shadow(
+                        elevation = 5.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.35f),
+                        spotColor = Color(0xFF8B3BFF).copy(alpha = 0.35f)
                     )
-                }
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFFC29BFF), Color(0xFF9159FF))
+                        )
+                    )
+                    .border(1.4.dp, Color.White.copy(alpha = 0.72f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Open ${topic.title}",
+                    tint = Color.White,
+                    modifier = Modifier.size(23.dp)
+                )
             }
         }
     }
@@ -674,7 +702,7 @@ private fun FloatingNovaAiPillButton(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "coach_glow")
     val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.6f,
+        initialValue = 0.72f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
@@ -684,55 +712,51 @@ private fun FloatingNovaAiPillButton(
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(50),
         color = Color.Transparent,
         border = BorderStroke(
-            width = 1.4.dp,
-            brush = Brush.horizontalGradient(
-                listOf(
-                    Color(0xFFD8B4FE).copy(alpha = glowAlpha),
-                    Color(0xFF38BDF8).copy(alpha = glowAlpha)
-                )
-            )
+            width = 2.dp,
+            color = Color(0xFFE7CCFF).copy(alpha = glowAlpha)
         ),
-        shadowElevation = 10.dp,
+        shadowElevation = 12.dp,
         modifier = modifier
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = Color(0xFF9333EA),
-                spotColor = Color(0xFF9333EA)
+                elevation = 14.dp,
+                shape = RoundedCornerShape(50),
+                ambientColor = Color(0xFF7C3AED),
+                spotColor = Color(0xFF7C3AED)
             )
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(50))
             .clickable { onClick() }
             .testTag("floating_coach_avatar")
     ) {
         Row(
             modifier = Modifier
                 .background(
-                    Brush.horizontalGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            Color(0xFF9333EA),
-                            Color(0xFF7C3AED),
-                            Color(0xFF6366F1)
+                            Color(0xFFA855F7),
+                            Color(0xFF7E22CE),
+                            Color(0xFF6B21E8)
                         )
                     )
                 )
-                .padding(horizontal = 15.dp, vertical = 10.dp),
+                .padding(horizontal = 18.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = "Nova AI Coach",
                 tint = Color(0xFFFDE047),
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(19.dp)
             )
             Text(
                 text = "Nova AI",
+                fontFamily = DisplayFontFamily,
                 color = Color.White,
-                fontSize = 13.5.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.ExtraBold
             )
         }

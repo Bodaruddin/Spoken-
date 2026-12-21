@@ -43,11 +43,17 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun NovaRichMessageContent(
     rawText: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    darkTheme: Boolean = true
 ) {
     val blocks = remember(rawText) {
         NovaMarkdownParser.parseBlocks(NovaRichTextFormatter.normalizeAssameseScript(rawText))
     }
+
+    val bodyColor = if (darkTheme) Color(0xFFF1F5F9) else Color(0xFF230B57)
+    val boldTextColor = if (darkTheme) Color.White else Color(0xFF190740)
+    val mathTextColor = if (darkTheme) Color(0xFF7DD3FC) else Color(0xFF6B21E8)
+    val bulletDotColor = if (darkTheme) Color(0xFF38BDF8) else Color(0xFF7C3AED)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -61,16 +67,24 @@ fun NovaRichMessageContent(
                         2 -> 16.sp
                         else -> 15.sp
                     }
-                    val color = when (block.level) {
-                        1 -> Color(0xFF7DD3FC)
-                        2 -> Color(0xFFA5F3FC)
-                        else -> Color(0xFFC4B5FD)
+                    val color = if (darkTheme) {
+                        when (block.level) {
+                            1 -> Color(0xFF7DD3FC)
+                            2 -> Color(0xFFA5F3FC)
+                            else -> Color(0xFFC4B5FD)
+                        }
+                    } else {
+                        when (block.level) {
+                            1 -> Color(0xFF5B21B6)
+                            2 -> Color(0xFF6B21E8)
+                            else -> Color(0xFF7C3AED)
+                        }
                     }
                     RichMathText(
                         rawText = block.text,
                         baseColor = color,
-                        boldColor = Color.White,
-                        mathColor = Color(0xFF67E8F9),
+                        boldColor = boldTextColor,
+                        mathColor = mathTextColor,
                         baseBold = true,
                         fontSize = fontSize,
                         lineHeight = (fontSize.value + 9f).sp,
@@ -83,7 +97,7 @@ fun NovaRichMessageContent(
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 4.dp),
                         thickness = 1.dp,
-                        color = Color(0xFF4C2A85).copy(alpha = 0.65f)
+                        color = if (darkTheme) Color(0xFF4C2A85).copy(alpha = 0.65f) else Color(0xFFE0D2FF)
                     )
                 }
 
@@ -108,13 +122,15 @@ fun NovaRichMessageContent(
                                 .padding(top = 9.dp)
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF38BDF8))
+                                .background(bulletDotColor)
                         )
                         RichMathText(
                             rawText = block.text,
+                            baseColor = bodyColor,
+                            boldColor = boldTextColor,
+                            mathColor = mathTextColor,
                             fontSize = 14.5.sp,
                             lineHeight = 23.sp,
-                            color = Color(0xFFF1F5F9),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -133,13 +149,15 @@ fun NovaRichMessageContent(
                             fontSize = 14.sp,
                             lineHeight = 23.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF67E8F9)
+                            color = mathTextColor
                         )
                         RichMathText(
                             rawText = block.text,
+                            baseColor = bodyColor,
+                            boldColor = boldTextColor,
+                            mathColor = mathTextColor,
                             fontSize = 14.5.sp,
                             lineHeight = 23.sp,
-                            color = Color(0xFFF1F5F9),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -150,7 +168,7 @@ fun NovaRichMessageContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF211647).copy(alpha = 0.75f))
+                            .background(if (darkTheme) Color(0xFF211647).copy(alpha = 0.75f) else Color(0xFFF3EBFF))
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -163,7 +181,9 @@ fun NovaRichMessageContent(
                         )
                         RichMathText(
                             rawText = block.text,
-                            baseColor = Color(0xFFE2E8F0),
+                            baseColor = if (darkTheme) Color(0xFFE2E8F0) else Color(0xFF4C2E83),
+                            boldColor = boldTextColor,
+                            mathColor = mathTextColor,
                             fontSize = 14.sp,
                             lineHeight = 22.5.sp,
                             modifier = Modifier.weight(1f)
@@ -174,15 +194,15 @@ fun NovaRichMessageContent(
                 is NovaBlock.AnswerBanner -> {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF064E3B).copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.65f)),
+                        color = if (darkTheme) Color(0xFF064E3B).copy(alpha = 0.45f) else Color(0xFFD6F9E8),
+                        border = BorderStroke(1.dp, if (darkTheme) Color(0xFF34D399).copy(alpha = 0.65f) else Color(0xFF07A57A).copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         RichMathText(
                             rawText = block.text,
-                            baseColor = Color(0xFFECFDF5),
-                            boldColor = Color(0xFF6EE7B7),
-                            mathColor = Color(0xFFA7F3D0),
+                            baseColor = if (darkTheme) Color(0xFFECFDF5) else Color(0xFF064E3B),
+                            boldColor = if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF065F46),
+                            mathColor = if (darkTheme) Color(0xFFA7F3D0) else Color(0xFF047857),
                             fontSize = 14.5.sp,
                             lineHeight = 23.5.sp,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
@@ -197,9 +217,11 @@ fun NovaRichMessageContent(
                 is NovaBlock.Paragraph -> {
                     RichMathText(
                         rawText = block.text,
+                        baseColor = bodyColor,
+                        boldColor = boldTextColor,
+                        mathColor = mathTextColor,
                         fontSize = 14.5.sp,
-                        lineHeight = 23.5.sp,
-                        color = Color(0xFFF1F5F9)
+                        lineHeight = 23.5.sp
                     )
                 }
             }

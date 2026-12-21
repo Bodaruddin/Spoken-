@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,7 +87,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.ui.MainViewModel
+import com.example.ui.theme.BodyFontFamily
 import com.example.ui.theme.CoralAccent
+import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.EmeraldSuccess
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -213,8 +216,8 @@ private fun buildHighlightedClue(clue: String): AnnotatedString {
             }
             withStyle(
                 SpanStyle(
-                    color = Color(0xFFFCD34D),
-                    fontWeight = FontWeight.Bold
+                    color = Color(0xFF7C3AED),
+                    fontWeight = FontWeight.ExtraBold
                 )
             ) {
                 append(cleanClue.substring(range.first, range.last + 1))
@@ -367,47 +370,9 @@ fun PictureVocabGame(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF070A2C),
-                        Color(0xFF0C1245),
-                        Color(0xFF130B44),
-                        Color(0xFF070524)
-                    )
-                )
-            )
+        modifier = modifier.fillMaxSize()
     ) {
-        // Ambient cosmic streaks & radiant corner glows
-        ArcadeBackgroundWaves()
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF9333EA).copy(alpha = 0.24f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.12f, size.height * 0.12f),
-                    radius = size.width * 0.55f
-                ),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 0.12f, size.height * 0.12f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF06B6D4).copy(alpha = 0.20f),
-                        Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.90f, size.height * 0.84f),
-                    radius = size.width * 0.58f
-                ),
-                radius = size.width * 0.58f,
-                center = Offset(size.width * 0.90f, size.height * 0.84f)
-            )
-        }
+        GamePastelBackdrop()
 
         Column(
             modifier = Modifier
@@ -446,53 +411,16 @@ fun PictureVocabGame(
                     }
                 }
 
-                // Main Glowing Neon Glass Quiz Card
-                Card(
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.8.dp,
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF9333EA),
-                                Color(0xFF38BDF8),
-                                Color(0xFF6366F1),
-                                Color(0xFFA855F7),
-                                Color(0xFF22D3EE)
-                            )
-                        )
-                    ),
+                // Main Frosted Pastel Glass Quiz Card
+                GamePastelCard(
+                    cornerRadius = 26.dp,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .drawBehind {
-                            drawRoundRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        Color(0xFF6366F1).copy(alpha = 0.25f),
-                                        Color(0xFF38BDF8).copy(alpha = 0.10f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width / 2f, size.height / 2f),
-                                    radius = size.maxDimension * 0.65f
-                                ),
-                                cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx())
-                            )
-                        }
                         .testTag("picture_vocab_main_card")
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color(0xFF0A113E).copy(alpha = 0.96f),
-                                        Color(0xFF0D154A).copy(alpha = 0.96f),
-                                        Color(0xFF100E42).copy(alpha = 0.97f)
-                                    )
-                                )
-                            )
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         // Quiz Title Row + Counter Pill ("1 / 7")
@@ -506,21 +434,16 @@ fun PictureVocabGame(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                // Glowing Purple Open-Book Badge
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(11.dp))
                                         .background(
                                             Brush.linearGradient(
-                                                listOf(Color(0xFFC084FC), Color(0xFF7C3AED))
+                                                listOf(Color(0xFFFF62D7), Color(0xFF7C3AED))
                                             )
                                         )
-                                        .border(
-                                            1.1.dp,
-                                            Color(0xFFE9D5FF).copy(alpha = 0.75f),
-                                            RoundedCornerShape(10.dp)
-                                        ),
+                                        .border(1.2.dp, Color.White, RoundedCornerShape(11.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -533,9 +456,10 @@ fun PictureVocabGame(
 
                                 Text(
                                     text = "Picture Vocabulary Quiz",
+                                    fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 17.sp,
-                                    color = Color.White,
+                                    color = GamePastelColors.InkDark,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -543,54 +467,18 @@ fun PictureVocabGame(
 
                             Spacer(Modifier.width(8.dp))
 
-                            // Glowing Violet Counter Pill
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.Transparent,
-                                border = BorderStroke(
-                                    1.2.dp,
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFFE9D5FF), Color(0xFFA855F7))
-                                    )
-                                ),
+                            GamePastelBadge(
+                                text = "${safeIndex + 1} / ${sessionItems.size}",
+                                fontSize = 12.5.sp,
                                 modifier = Modifier.testTag("picture_vocab_counter_pill")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(Color(0xFF9333EA), Color(0xFF6366F1))
-                                            )
-                                        )
-                                        .padding(horizontal = 13.dp, vertical = 5.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${safeIndex + 1} / ${sessionItems.size}",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
+                            )
                         }
 
-                        // Subtle Luminous Divider
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            Color.Transparent,
-                                            Color(0xFF38BDF8).copy(alpha = 0.55f),
-                                            Color(0xFFA855F7).copy(alpha = 0.45f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
+                                .background(Color(0xFF9333EA).copy(alpha = 0.18f))
                         )
 
                         // Visual Showcase Card with Real Studio Image + Expand Button
@@ -654,14 +542,19 @@ fun PictureVocabGame(
                             exit = fadeOut() + shrinkVertically()
                         ) {
                             val bannerBorder = when {
-                                isVerified == true -> Color(0xFF34D399)
-                                isVerified == false -> Color(0xFFF87171)
-                                else -> Color(0xFFFBBF24)
+                                isVerified == true -> GamePastelColors.SuccessBorder
+                                isVerified == false -> GamePastelColors.ErrorBorder
+                                else -> Color(0xFFF59E0B)
                             }
                             val bannerBg = when {
-                                isVerified == true -> Color(0xFF064E3B).copy(alpha = 0.72f)
-                                isVerified == false -> Color(0xFF7F1D1D).copy(alpha = 0.65f)
-                                else -> Color(0xFF451A03).copy(alpha = 0.65f)
+                                isVerified == true -> GamePastelColors.SuccessBg
+                                isVerified == false -> GamePastelColors.ErrorBg
+                                else -> Color(0xFFFFFBEB)
+                            }
+                            val bannerInk = when {
+                                isVerified == true -> GamePastelColors.SuccessInk
+                                isVerified == false -> GamePastelColors.ErrorInk
+                                else -> Color(0xFF92400E)
                             }
                             val bannerText = when {
                                 isVerified == true -> {
@@ -673,18 +566,19 @@ fun PictureVocabGame(
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = bannerBg,
-                                border = BorderStroke(1.dp, bannerBorder.copy(alpha = 0.85f)),
+                                border = BorderStroke(1.3.dp, bannerBorder),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("picture_vocab_feedback_banner")
                             ) {
                                 Text(
                                     text = bannerText,
-                                    color = Color.White,
+                                    fontFamily = BodyFontFamily,
+                                    color = bannerInk,
                                     fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                 )
@@ -697,9 +591,9 @@ fun PictureVocabGame(
 
                         if (isRoundCompleted) {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF131444).copy(alpha = 0.94f),
-                                border = BorderStroke(1.3.dp, Color(0xFFFACC15).copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 2.dp)
@@ -712,9 +606,10 @@ fun PictureVocabGame(
                                 ) {
                                     Text(
                                         text = "🏆 Round Completed!",
+                                        fontFamily = DisplayFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 15.5.sp,
-                                        color = Color(0xFFFDE047)
+                                        fontSize = 16.sp,
+                                        color = GamePastelColors.InkDark
                                     )
                                     Text(
                                         text = if (items.size > sessionItems.size) {
@@ -722,80 +617,52 @@ fun PictureVocabGame(
                                         } else {
                                             "Awesome job completing all ${sessionItems.size} pictures! Tap Play Again for a reshuffled round."
                                         },
-                                        fontSize = 12.sp,
-                                        color = Color(0xFFCBD5E1),
+                                        fontFamily = BodyFontFamily,
+                                        fontSize = 12.5.sp,
+                                        color = GamePastelColors.InkMuted,
                                         textAlign = TextAlign.Center
                                     )
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = Color.Transparent,
-                                            border = BorderStroke(1.2.dp, Color(0xFF7DD3FC).copy(alpha = 0.85f)),
+                                        GamePastelPrimaryButton(
+                                            onClick = { startNewRound() },
                                             modifier = Modifier
                                                 .weight(1.28f)
-                                                .height(48.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable { startNewRound() }
                                                 .testTag("picture_vocab_play_again_btn")
                                         ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .background(
-                                                        Brush.horizontalGradient(
-                                                            listOf(
-                                                                Color(0xFF9333EA),
-                                                                Color(0xFF3B82F6),
-                                                                Color(0xFF06B6D4)
-                                                            )
-                                                        )
-                                                    ),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.Refresh,
-                                                    contentDescription = "Play Again",
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(19.dp)
-                                                )
-                                                Spacer(Modifier.width(7.dp))
-                                                Text(
-                                                    text = "Play Again",
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    fontSize = 14.5.sp,
-                                                    maxLines = 1
-                                                )
-                                            }
+                                            Icon(
+                                                imageVector = Icons.Rounded.Refresh,
+                                                contentDescription = "Play Again",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                            Spacer(Modifier.width(7.dp))
+                                            Text(
+                                                text = "Play Again",
+                                                fontFamily = DisplayFontFamily,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 14.5.sp,
+                                                maxLines = 1
+                                            )
                                         }
 
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = Color(0xFF0A1238),
-                                            border = BorderStroke(1.2.dp, Color(0xFF94A3B8).copy(alpha = 0.75f)),
+                                        GamePastelSecondaryButton(
+                                            onClick = { onClose() },
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .height(48.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable { onClose() }
                                                 .testTag("picture_vocab_done_btn")
                                         ) {
-                                            Box(
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "Done",
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 14.sp,
-                                                    maxLines = 1
-                                                )
-                                            }
+                                            Text(
+                                                text = "Done",
+                                                fontFamily = DisplayFontFamily,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 14.sp,
+                                                maxLines = 1
+                                            )
                                         }
                                     }
                                 }
@@ -809,141 +676,87 @@ fun PictureVocabGame(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Left Button: Clear All
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.Transparent,
-                                    border = BorderStroke(
-                                        1.3.dp,
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color(0xFF60A5FA).copy(alpha = 0.7f),
-                                                Color(0xFF475569).copy(alpha = 0.8f),
-                                                Color(0xFF6366F1).copy(alpha = 0.7f)
-                                            )
-                                        )
-                                    ),
+                                GamePastelSecondaryButton(
+                                    onClick = {
+                                        selectedOption = null
+                                        isVerified = null
+                                        showSelectPrompt = false
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable {
+                                        .testTag("picture_vocab_clear_all_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Clear Selection",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "Clear All",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1
+                                    )
+                                }
+
+                                val isReadyForNext = isVerified == true
+                                GamePastelPrimaryButton(
+                                    onClick = {
+                                        if (isReadyForNext) {
+                                            itemIndex = (safeIndex + 1) % sessionItems.size
                                             selectedOption = null
                                             isVerified = null
                                             showSelectPrompt = false
-                                        }
-                                        .testTag("picture_vocab_clear_all_btn")
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(Color(0xFF0A1238), Color(0xFF101948))
-                                                )
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Refresh,
-                                            contentDescription = "Clear Selection",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(19.dp)
-                                        )
-                                        Spacer(Modifier.width(7.dp))
-                                        Text(
-                                            text = "Clear All",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-
-                                // Right Button: Verify Answer (transitions to Next Picture once verified correct)
-                                val isReadyForNext = isVerified == true
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.Transparent,
-                                    border = BorderStroke(
-                                        1.4.dp,
-                                        Brush.horizontalGradient(
-                                            listOf(Color(0xFFF0ABFC), Color(0xFF67E8F9))
-                                        )
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1.28f)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable {
-                                            if (isReadyForNext) {
-                                                itemIndex = (safeIndex + 1) % sessionItems.size
-                                                selectedOption = null
-                                                isVerified = null
-                                                showSelectPrompt = false
-                                                hasAwarded = false
+                                            hasAwarded = false
+                                        } else {
+                                            val chosen = selectedOption
+                                            if (chosen == null) {
+                                                showSelectPrompt = true
                                             } else {
-                                                val chosen = selectedOption
-                                                if (chosen == null) {
-                                                    showSelectPrompt = true
-                                                } else {
-                                                    val correct = chosen.equals(current.correctWord, ignoreCase = true)
-                                                    isVerified = correct
-                                                    showSelectPrompt = false
-                                                    if (correct) {
-                                                        completedItemIds = completedItemIds + current.id
-                                                        if (!hasAwarded) {
-                                                            hasAwarded = true
-                                                            viewModel.rewardGameWin(40, 15)
-                                                        }
-                                                        viewModel.speakAudio(current.correctWord)
+                                                val correct = chosen.equals(current.correctWord, ignoreCase = true)
+                                                isVerified = correct
+                                                showSelectPrompt = false
+                                                if (correct) {
+                                                    completedItemIds = completedItemIds + current.id
+                                                    if (!hasAwarded) {
+                                                        hasAwarded = true
+                                                        viewModel.rewardGameWin(40, 15)
                                                     }
+                                                    viewModel.speakAudio(current.correctWord)
                                                 }
                                             }
                                         }
+                                    },
+                                    brush = if (isReadyForNext) {
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF10B981), Color(0xFF059669))
+                                        )
+                                    } else {
+                                        GamePastelColors.PrimaryBtnBrush
+                                    },
+                                    modifier = Modifier
+                                        .weight(1.28f)
                                         .testTag("picture_vocab_verify_btn")
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    if (isReadyForNext) {
-                                                        listOf(
-                                                            Color(0xFF10B981),
-                                                            Color(0xFF06B6D4),
-                                                            Color(0xFF3B82F6)
-                                                        )
-                                                    } else {
-                                                        listOf(
-                                                            Color(0xFFC026D3),
-                                                            Color(0xFF8B5CF6),
-                                                            Color(0xFF3B82F6),
-                                                            Color(0xFF06B6D4)
-                                                        )
-                                                    }
-                                                )
-                                            ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isReadyForNext) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
-                                            contentDescription = if (isReadyForNext) "Next Picture" else "Verify Answer",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(7.dp))
-                                        Text(
-                                            text = if (isReadyForNext) "Next Picture" else "Verify Answer",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 14.5.sp,
-                                            maxLines = 1
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = if (isReadyForNext) Icons.AutoMirrored.Rounded.ArrowForward else Icons.Rounded.Check,
+                                        contentDescription = if (isReadyForNext) "Next Picture" else "Verify Answer",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = if (isReadyForNext) "Next Picture" else "Verify Answer",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -977,150 +790,13 @@ fun PictureVocabGame(
 private fun PictureVocabTopHeader(
     onClose: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 2.dp)
-            .testTag("picture_vocab_header"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            // Glowing Purple Rounded-Square Picture Icon Tile
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .drawBehind {
-                        drawRoundRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFA855F7).copy(alpha = 0.55f),
-                                    Color(0xFF6366F1).copy(alpha = 0.25f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.width * 0.9f
-                            ),
-                            cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-                        )
-                    }
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF9333EA), Color(0xFF4F46E5))
-                        )
-                    )
-                    .border(
-                        1.6.dp,
-                        Brush.linearGradient(
-                            listOf(Color(0xFFE9D5FF), Color(0xFF818CF8))
-                        ),
-                        RoundedCornerShape(15.dp)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                // Crisp Landscape Picture Tile Canvas
-                Canvas(modifier = Modifier.size(30.dp)) {
-                    val w = size.width
-                    val h = size.height
-                    val pad = 2.dp.toPx()
-
-                    // White outer photo frame
-                    drawRoundRect(
-                        color = Color.White,
-                        topLeft = Offset(0f, 0f),
-                        size = Size(w, h),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                    )
-                    // Bright sky gradient backdrop
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(Color(0xFF7DD3FC), Color(0xFFBAE6FD))
-                        ),
-                        topLeft = Offset(pad, pad),
-                        size = Size(w - pad * 2f, h - pad * 2f),
-                        cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-                    )
-                    // Warm golden sun
-                    drawCircle(
-                        color = Color(0xFFFACC15),
-                        radius = w * 0.12f,
-                        center = Offset(w * 0.32f, h * 0.34f)
-                    )
-                    // Secondary right sun/cloud highlight
-                    drawCircle(
-                        color = Color(0xFFFDE047).copy(alpha = 0.65f),
-                        radius = w * 0.08f,
-                        center = Offset(w * 0.68f, h * 0.34f)
-                    )
-                    // Back cyan mountain
-                    val backMountain = Path().apply {
-                        moveTo(pad, h - pad)
-                        lineTo(w * 0.36f, h * 0.50f)
-                        lineTo(w * 0.64f, h - pad)
-                        close()
-                    }
-                    drawPath(backMountain, color = Color(0xFF38BDF8))
-
-                    // Front royal blue mountain
-                    val frontMountain = Path().apply {
-                        moveTo(w * 0.38f, h - pad)
-                        lineTo(w * 0.70f, h * 0.44f)
-                        lineTo(w - pad, h - pad)
-                        close()
-                    }
-                    drawPath(frontMountain, color = Color(0xFF2563EB))
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Picture Vocabulary",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 20.sp,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "Interactive Learning Challenge",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFFCBD5E1),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Glowing Circular Close Button (48dp touch target)
-        Surface(
-            shape = CircleShape,
-            color = Color(0xFF0E164B).copy(alpha = 0.92f),
-            border = BorderStroke(
-                1.6.dp,
-                Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFF818CF8)))
-            ),
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable { onClose() }
-                .testTag("close_game_button")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Close Picture Vocabulary",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-    }
+    GamePastelHeader(
+        title = "Picture Vocabulary",
+        subtitle = "Interactive Learning Challenge",
+        onBack = onClose,
+        backTestTag = "close_game_button",
+        modifier = Modifier.testTag("picture_vocab_header")
+    )
 }
 
 @Composable
@@ -1245,17 +921,8 @@ private fun PictureVocabAudioBar(
 
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = Color.Transparent,
-        border = BorderStroke(
-            1.2.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    Color(0xFF818CF8).copy(alpha = 0.65f),
-                    Color(0xFF38BDF8).copy(alpha = 0.55f),
-                    Color(0xFF6366F1).copy(alpha = 0.65f)
-                )
-            )
-        ),
+        color = Color(0xFFF3E8FF),
+        border = BorderStroke(1.3.dp, Color(0xFFC084FC)),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
@@ -1265,34 +932,17 @@ private fun PictureVocabAudioBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF10184D).copy(alpha = 0.95f),
-                            Color(0xFF0E1B52).copy(alpha = 0.94f),
-                            Color(0xFF12184A).copy(alpha = 0.95f)
-                        )
-                    )
-                )
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Glowing Circular Purple Play Button
+            // Glossy Circular Purple Play Button
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFFA855F7), Color(0xFF6366F1))
-                        )
-                    )
-                    .border(
-                        1.6.dp,
-                        Color(0xFFE9D5FF).copy(alpha = 0.85f),
-                        CircleShape
-                    )
+                    .background(GamePastelColors.PrimaryBtnBrush)
+                    .border(1.6.dp, Color.White, CircleShape)
                     .clickable { onPlayClick() }
                     .testTag("picture_vocab_play_btn"),
                 contentAlignment = Alignment.Center
@@ -1305,15 +955,13 @@ private fun PictureVocabAudioBar(
                 )
             }
 
-            // Subtle Vertical Divider
             Box(
                 modifier = Modifier
                     .width(1.dp)
                     .height(26.dp)
-                    .background(Color.White.copy(alpha = 0.16f))
+                    .background(Color(0xFF9333EA).copy(alpha = 0.25f))
             )
 
-            // Neon Gradient Audio Waveform
             Canvas(
                 modifier = Modifier
                     .weight(1f)
@@ -1325,10 +973,9 @@ private fun PictureVocabAudioBar(
                 val gap = ((size.width - totalW) / maxOf(1, count - 1)).coerceAtLeast(2.dp.toPx())
                 val waveBrush = Brush.horizontalGradient(
                     listOf(
-                        Color(0xFFC084FC),
-                        Color(0xFF8B5CF6),
-                        Color(0xFF38BDF8),
-                        Color(0xFF60A5FA)
+                        Color(0xFFFF62D7),
+                        Color(0xFF9333EA),
+                        Color(0xFF6366F1)
                     )
                 )
 
@@ -1352,15 +999,13 @@ private fun PictureVocabAudioBar(
                 }
             }
 
-            // Subtle Vertical Divider
             Box(
                 modifier = Modifier
                     .width(1.dp)
                     .height(26.dp)
-                    .background(Color.White.copy(alpha = 0.16f))
+                    .background(Color(0xFF9333EA).copy(alpha = 0.25f))
             )
 
-            // Speaker Icon + "Listen Carefully" Label
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1370,8 +1015,7 @@ private fun PictureVocabAudioBar(
                     modifier = Modifier
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF1E3A8A).copy(alpha = 0.85f))
-                        .border(1.dp, Color(0xFF60A5FA).copy(alpha = 0.7f), CircleShape),
+                        .background(GamePastelColors.PillPurpleBrush),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1383,9 +1027,10 @@ private fun PictureVocabAudioBar(
                 }
                 Text(
                     text = "Listen Carefully",
+                    fontFamily = BodyFontFamily,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE2E8F0),
+                    fontWeight = FontWeight.Bold,
+                    color = GamePastelColors.InkDark,
                     maxLines = 1
                 )
             }
@@ -1400,18 +1045,9 @@ private fun PictureVocabClueBox(
     val styledClue = remember(clue) { buildHighlightedClue(clue) }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = BorderStroke(
-            1.15.dp,
-            Brush.horizontalGradient(
-                listOf(
-                    Color(0xFF3B82F6).copy(alpha = 0.65f),
-                    Color(0xFF38BDF8).copy(alpha = 0.55f),
-                    Color(0xFF6366F1).copy(alpha = 0.65f)
-                )
-            )
-        ),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.88f),
+        border = BorderStroke(1.3.dp, Color(0xFFA855F7).copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("picture_vocab_clue_box")
@@ -1419,50 +1055,31 @@ private fun PictureVocabClueBox(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFF0A1340).copy(alpha = 0.95f),
-                            Color(0xFF0E1B54).copy(alpha = 0.92f)
-                        )
-                    )
-                )
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Glowing Golden Lightbulb Icon
             Box(
                 modifier = Modifier
                     .size(34.dp)
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFFACC15).copy(alpha = 0.45f),
-                                    Color(0xFFF59E0B).copy(alpha = 0.14f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(size.width / 2f, size.height / 2f),
-                                radius = size.width * 0.72f
-                            )
-                        )
-                    },
+                    .clip(CircleShape)
+                    .background(Color(0xFFFEF3C7)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Lightbulb,
                     contentDescription = "Clue Hint",
-                    tint = Color(0xFFFDE047),
-                    modifier = Modifier.size(26.dp)
+                    tint = Color(0xFFD97706),
+                    modifier = Modifier.size(22.dp)
                 )
             }
 
             Text(
                 text = styledClue,
+                fontFamily = BodyFontFamily,
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
-                color = Color(0xFFF1F5F9),
+                color = GamePastelColors.InkDark,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
@@ -1482,94 +1099,64 @@ private fun PictureVocabOptionRow(
     val isVerifiedCorrect = verifiedState != null && isCorrectAnswer
     val isVerifiedWrong = verifiedState == false && isSelected && !isCorrectAnswer
 
-    val rowBackground = when {
-        isVerifiedCorrect -> Brush.horizontalGradient(
-            listOf(Color(0xFF065F46).copy(alpha = 0.92f), Color(0xFF047857).copy(alpha = 0.90f))
-        )
-        isVerifiedWrong -> Brush.horizontalGradient(
-            listOf(Color(0xFF7F1D1D).copy(alpha = 0.92f), Color(0xFF991B1B).copy(alpha = 0.88f))
-        )
-        isSelected -> Brush.horizontalGradient(
-            listOf(Color(0xFF0D3C9E), Color(0xFF164EC2), Color(0xFF0E3C9E))
-        )
-        else -> Brush.horizontalGradient(
-            listOf(
-                Color(0xFF121E5A).copy(alpha = 0.94f),
-                Color(0xFF192970).copy(alpha = 0.92f)
-            )
-        )
+    val rowBgColor = when {
+        isVerifiedCorrect -> GamePastelColors.SuccessBg
+        isVerifiedWrong -> GamePastelColors.ErrorBg
+        isSelected -> Color(0xFFEDE0FF)
+        else -> Color.White.copy(alpha = 0.94f)
     }
 
-    val rowBorder = when {
-        isVerifiedCorrect -> Brush.horizontalGradient(
-            listOf(EmeraldSuccess, Color(0xFF6EE7B7))
-        )
-        isVerifiedWrong -> Brush.horizontalGradient(
-            listOf(CoralAccent, Color(0xFFFCA5A5))
-        )
-        isSelected -> Brush.horizontalGradient(
-            listOf(Color(0xFF22D3EE), Color(0xFF38BDF8), Color(0xFF60A5FA))
-        )
-        else -> Brush.horizontalGradient(
-            listOf(
-                Color(0xFF4F67BA).copy(alpha = 0.72f),
-                Color(0xFF3B53A8).copy(alpha = 0.65f)
-            )
-        )
+    val rowBorderColor = when {
+        isVerifiedCorrect -> GamePastelColors.SuccessBorder
+        isVerifiedWrong -> GamePastelColors.ErrorBorder
+        isSelected -> Color(0xFF7C3AED)
+        else -> Color(0xFFC084FC).copy(alpha = 0.55f)
     }
 
-    val borderWidth = if (isSelected || isVerifiedCorrect || isVerifiedWrong) 2.dp else 1.2.dp
+    val labelColor = when {
+        isVerifiedCorrect -> GamePastelColors.SuccessInk
+        isVerifiedWrong -> GamePastelColors.ErrorInk
+        else -> GamePastelColors.InkDark
+    }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = Color.Transparent,
-        border = BorderStroke(borderWidth, rowBorder),
+        shape = RoundedCornerShape(18.dp),
+        color = rowBgColor,
+        border = BorderStroke(if (isSelected || isVerifiedCorrect || isVerifiedWrong) 2.dp else 1.4.dp, rowBorderColor),
+        shadowElevation = if (isSelected) 5.dp else 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 50.dp)
-            .then(
-                if (isSelected && verifiedState == null) {
-                    Modifier.drawBehind {
-                        drawRoundRect(
-                            color = Color(0xFF22D3EE).copy(alpha = 0.24f),
-                            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            )
-            .clip(RoundedCornerShape(14.dp))
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable(enabled = verifiedState != true, onClick = onClick)
             .testTag("picture_vocab_option_$index")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(rowBackground)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Circular Radio Ring / Status Indicator
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(
                         when {
-                            isVerifiedCorrect -> EmeraldSuccess
-                            isVerifiedWrong -> CoralAccent
-                            else -> Color.Transparent
+                            isVerifiedCorrect -> GamePastelColors.SuccessBorder
+                            isVerifiedWrong -> GamePastelColors.ErrorBorder
+                            isSelected -> Color(0xFF7C3AED)
+                            else -> Color(0xFFF3E8FF)
                         }
                     )
                     .border(
-                        width = if (isSelected) 2.2.dp else 1.6.dp,
+                        width = 1.6.dp,
                         color = when {
-                            isVerifiedCorrect -> Color(0xFF6EE7B7)
-                            isVerifiedWrong -> Color(0xFFFCA5A5)
-                            isSelected -> Color(0xFF38BDF8)
-                            else -> Color(0xFF8CB4F5).copy(alpha = 0.85f)
+                            isVerifiedCorrect -> GamePastelColors.SuccessBorder
+                            isVerifiedWrong -> GamePastelColors.ErrorBorder
+                            isSelected -> Color.White
+                            else -> Color(0xFFA855F7)
                         },
                         shape = CircleShape
                     ),
@@ -1597,7 +1184,7 @@ private fun PictureVocabOptionRow(
                             modifier = Modifier
                                 .size(9.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF38BDF8))
+                                .background(Color.White)
                         )
                     }
                 }
@@ -1605,25 +1192,28 @@ private fun PictureVocabOptionRow(
 
             Text(
                 text = label,
+                fontFamily = DisplayFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.5.sp,
-                color = Color.White,
+                color = labelColor,
                 modifier = Modifier.weight(1f)
             )
 
             if (isVerifiedCorrect) {
                 Text(
                     text = "Correct",
+                    fontFamily = BodyFontFamily,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF6EE7B7)
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GamePastelColors.SuccessInk
                 )
             } else if (isVerifiedWrong) {
                 Text(
                     text = "Try Again",
+                    fontFamily = BodyFontFamily,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFCA5A5)
+                    fontWeight = FontWeight.ExtraBold,
+                    color = GamePastelColors.ErrorInk
                 )
             }
         }
@@ -1643,20 +1233,15 @@ private fun PictureVocabExpandedDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF0A123E),
-            border = BorderStroke(
-                1.6.dp,
-                Brush.linearGradient(listOf(Color(0xFF38BDF8), Color(0xFFA855F7)))
-            ),
+        GamePastelCard(
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
                 .testTag("picture_vocab_expanded_dialog")
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -1667,14 +1252,15 @@ private fun PictureVocabExpandedDialog(
                 ) {
                     Text(
                         text = "Visual Clue Preview",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontFamily = DisplayFontFamily,
+                        color = GamePastelColors.InkDark,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp
                     )
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF162055),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
+                        color = Color(0xFF5D21B6),
+                        border = BorderStroke(1.2.dp, Color.White),
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
@@ -1694,8 +1280,8 @@ private fun PictureVocabExpandedDialog(
 
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFFEAF2FF),
-                    border = BorderStroke(1.4.dp, Color(0xFF93C5FD)),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, Color(0xFFC084FC)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
@@ -1720,56 +1306,42 @@ private fun PictureVocabExpandedDialog(
                 if (!phonetic.isNullOrBlank()) {
                     Text(
                         text = "Phonetic: $phonetic",
-                        color = Color(0xFF93C5FD),
+                        fontFamily = BodyFontFamily,
+                        color = Color(0xFF6D28D9),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
                 Text(
                     text = buildHighlightedClue(clue),
-                    color = Color.White,
+                    fontFamily = BodyFontFamily,
+                    color = GamePastelColors.InkDark,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, Color(0xFF67E8F9)),
+                GamePastelPrimaryButton(
+                    onClick = onPlayAudio,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .clickable { onPlayAudio() }
                         .testTag("picture_vocab_preview_listen_btn")
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF9333EA), Color(0xFF3B82F6), Color(0xFF06B6D4))
-                                )
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = "Listen to clue",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Listen Carefully",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        contentDescription = "Listen to clue",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Listen Carefully",
+                        fontFamily = DisplayFontFamily,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.5.sp
+                    )
                 }
             }
         }
@@ -1778,41 +1350,42 @@ private fun PictureVocabExpandedDialog(
 
 @Composable
 private fun PictureVocabEmptyStateCard() {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(
-            1.5.dp,
-            Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFFA855F7)))
-        ),
+    GamePastelCard(
+        cornerRadius = 26.dp,
+        contentPadding = PaddingValues(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xFF090F2E), Color(0xFF141142)))
-                )
-                .padding(24.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                contentDescription = null,
-                tint = Color(0xFF38BDF8),
-                modifier = Modifier.size(40.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(CircleShape)
+                    .background(GamePastelColors.PillPurpleBrush),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
             Text(
                 text = "No Picture Vocabulary challenges found.",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp
+                fontFamily = DisplayFontFamily,
+                color = GamePastelColors.InkDark,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.5.sp
             )
             Text(
                 text = "Teachers can add new picture quizzes from the Teacher Panel.",
-                color = Color(0xFF94A3B8),
-                fontSize = 12.sp,
+                fontFamily = BodyFontFamily,
+                color = GamePastelColors.InkMuted,
+                fontSize = 12.5.sp,
                 textAlign = TextAlign.Center
             )
         }

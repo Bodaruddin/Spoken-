@@ -5,6 +5,7 @@ package com.example.ui.screens.student
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -24,8 +26,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,7 +42,9 @@ import com.example.data.model.VocabularyChallengeProgress
 import com.example.data.model.VocabularyModeConfig
 import com.example.data.model.WordMatchChallenge
 import com.example.ui.MainViewModel
+import com.example.ui.theme.BodyFontFamily
 import com.example.ui.theme.CoralAccent
+import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.EmeraldSuccess
 
 private const val VOCAB_CHALLENGE_ROUND_SIZE = 10
@@ -164,18 +171,9 @@ fun VocabularyChallengeGame(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF0A0622),
-                        Color(0xFF160B3B),
-                        Color(0xFF1B0E47),
-                        Color(0xFF09051C)
-                    )
-                )
-            )
             .testTag("vocabulary_challenge_root")
     ) {
+        VocabularyChallengeBackdrop(modifier = Modifier.fillMaxSize())
         val selected = activeMode
         if (selected == null) {
             VocabularyChallengeSelectionView(
@@ -223,198 +221,362 @@ private fun VocabularyChallengeSelectionView(
 ) {
     val enabledConfigs = remember(modeConfigs) { modeConfigs.filter { it.isEnabled } }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Top Header Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF1B1345),
-                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.7f)),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable { onBack() }
-                        .testTag("vocab_challenge_back_btn")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to Arcade",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Column {
-                    Text(
-                        text = "🧩 Vocabulary Challenge",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${modeConfigs.size} Interactive Word Mastery Modes",
-                        fontSize = 11.5.sp,
-                        color = Color(0xFF93C5FD),
-                        maxLines = 1
-                    )
-                }
-            }
+    val deepIndigo = Color(0xFF1F1147)
+    val subIndigo = Color(0xFF3E2D73)
 
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF1E1348),
-                border = BorderStroke(1.2.dp, Color(0xFFFACC15).copy(alpha = 0.75f))
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Bottom curving purple wave accent with stacked books, graduation cap, and sparkles
+        VocabularyFooterAccent(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top Header Bar matching screenshot
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text("⭐", fontSize = 13.sp)
-                    Text(
-                        text = "$xpPoints XP",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
-                        color = Color(0xFFFDE047)
-                    )
-                }
-            }
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("vocab_challenge_modes_list"),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Cosmic Hero Banner
-            item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    border = BorderStroke(
-                        1.4.dp,
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFF38BDF8), Color(0xFFA855F7), Color(0xFFEC4899))
-                        )
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF1E1250), Color(0xFF110B33))
-                                )
-                            )
-                            .padding(16.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable { onBack() }
+                            .testTag("vocab_challenge_back_btn"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Choose Your Vocabulary Activity",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp,
-                                color = Color.White
-                            )
-                            Text(
-                                text = "Build mastery through Picture Matching, Meanings, Synonyms, Opposite Words, Antonyms & Word Scramble.",
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = Color(0xFFCBD5E1)
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .shadow(6.dp, CircleShape, ambientColor = Color(0xFF380C9E))
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA25BFF), Color(0xFF671EDB))
+                                    )
+                                )
+                                .border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to Arcade",
+                                tint = Color.White,
+                                modifier = Modifier.size(21.dp)
                             )
                         }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = Color(0xFFFFD84D),
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Text(
+                                text = "Vocabulary Challenge",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "${modeConfigs.size} Interactive Word Mastery Modes",
+                            fontFamily = BodyFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.5.sp,
+                            color = Color(0xFFF3EBFF),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                // Glossy dark-violet XP capsule with golden star
+                Box(
+                    modifier = Modifier
+                        .shadow(6.dp, CircleShape, ambientColor = Color(0xFF380C9E))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF5D21B6), Color(0xFF311170))
+                            )
+                        )
+                        .border(1.4.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFFFD84D),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "$xpPoints XP",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.5.sp,
+                            color = Color(0xFFFFE57F)
+                        )
                     }
                 }
             }
 
-            if (enabledConfigs.isEmpty()) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("vocab_challenge_modes_list"),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 84.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                // Frosted White-Lavender Hero Banner
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF151236)),
-                        border = BorderStroke(1.dp, Color(0xFF475569)),
-                        modifier = Modifier.fillMaxWidth()
+                    val heroShape = RoundedCornerShape(26.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = heroShape,
+                                ambientColor = Color(0xFF471299).copy(alpha = 0.28f),
+                                spotColor = Color(0xFF471299).copy(alpha = 0.28f)
+                            )
+                            .clip(heroShape)
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFFFFFFFF),
+                                        Color(0xFFF6ECFF),
+                                        Color(0xFFE9D3FF)
+                                    ),
+                                    start = Offset.Zero,
+                                    end = Offset(720f, 260f)
+                                )
+                            )
+                            .border(1.8.dp, Color.White, heroShape)
                     ) {
-                        Column(
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            val w = size.width
+                            val h = size.height
+                            val wave = Path().apply {
+                                moveTo(w * 0.36f, 0f)
+                                cubicTo(w * 0.56f, h * 0.14f, w * 0.72f, h * 0.44f, w, h * 0.28f)
+                                lineTo(w, 0f)
+                                close()
+                            }
+                            drawPath(
+                                wave,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        Color(0xFFD6B4FF).copy(alpha = 0.45f),
+                                        Color(0xFFEEDDFF).copy(alpha = 0.22f)
+                                    )
+                                )
+                            )
+                        }
+
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("🧩", fontSize = 36.sp)
-                            Text(
-                                text = "No activities are enabled right now",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = Color.White
+                            VocabOpenBook3D(
+                                withSparkles = true,
+                                ribbonColor = Color(0xFFFFB703),
+                                modifier = Modifier.size(width = 72.dp, height = 64.dp)
                             )
-                            Text(
-                                text = "Ask your teacher to enable Vocabulary Challenge activities in the Teacher Panel.",
-                                fontSize = 12.sp,
-                                color = Color(0xFF94A3B8),
-                                textAlign = TextAlign.Center
+
+                            Box(
+                                modifier = Modifier
+                                    .width(1.5.dp)
+                                    .height(54.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color(0xFF7E3AF2).copy(alpha = 0.20f),
+                                                Color(0xFF5B21B6).copy(alpha = 0.75f),
+                                                Color(0xFF7E3AF2).copy(alpha = 0.20f)
+                                            )
+                                        )
+                                    )
                             )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Choose Your Vocabulary Activity",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp,
+                                    color = deepIndigo
+                                )
+                                Text(
+                                    text = "Build mastery through Picture Matching, Meanings, Synonyms, Opposite Words, Antonyms & Word Scramble.",
+                                    fontFamily = BodyFontFamily,
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.8.sp,
+                                    lineHeight = 16.sp,
+                                    color = subIndigo
+                                )
+                            }
                         }
                     }
                 }
-            } else {
-                itemsIndexed(enabledConfigs, key = { _, cfg -> cfg.activityType.name }) { _, cfg ->
-                    val palette = paletteForActivity(cfg.activityType)
-                    val modeCount = remember(allChallenges, cfg.activityType) {
-                        allChallenges.count {
-                            VocabularyActivityType.fromName(it.activityType) == cfg.activityType
-                        }
-                    }
-                    val isCompleted = cfg.activityType.name in progress.completedModes
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        border = BorderStroke(1.4.dp, palette.borderColor.copy(alpha = 0.85f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = modeCount > 0 || allChallenges.isNotEmpty()) {
-                                onSelectMode(cfg)
-                            }
-                            .testTag("vocab_mode_card_${cfg.activityType.name.lowercase()}")
-                    ) {
+                if (enabledConfigs.isEmpty()) {
+                    item {
+                        val emptyShape = RoundedCornerShape(24.dp)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Brush.horizontalGradient(palette.cardGradient))
-                                .padding(14.dp)
+                                .shadow(8.dp, emptyShape, ambientColor = Color(0xFF471299).copy(alpha = 0.24f))
+                                .clip(emptyShape)
+                                .background(
+                                    Brush.verticalGradient(listOf(Color.White, Color(0xFFF3E7FF)))
+                                )
+                                .border(1.6.dp, Color.White, emptyShape)
+                                .padding(20.dp)
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Text("🧩", fontSize = 36.sp)
+                                Text(
+                                    text = "No activities are enabled right now",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = deepIndigo
+                                )
+                                Text(
+                                    text = "Ask your teacher to enable Vocabulary Challenge activities in the Teacher Panel.",
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 12.sp,
+                                    color = subIndigo,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(enabledConfigs, key = { _, cfg -> cfg.activityType.name }) { _, cfg ->
+                        val modeCount = remember(allChallenges, cfg.activityType) {
+                            allChallenges.count {
+                                VocabularyActivityType.fromName(it.activityType) == cfg.activityType
+                            }
+                        }
+                        val isCompleted = cfg.activityType.name in progress.completedModes
+                        val cardShape = RoundedCornerShape(26.dp)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = cardShape,
+                                    ambientColor = Color(0xFF471299).copy(alpha = 0.26f),
+                                    spotColor = Color(0xFF471299).copy(alpha = 0.26f)
+                                )
+                                .clip(cardShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFFFFFFFF),
+                                            Color(0xFFF6ECFF),
+                                            Color(0xFFE9D3FF)
+                                        ),
+                                        start = Offset.Zero,
+                                        end = Offset(720f, 300f)
+                                    )
+                                )
+                                .border(1.8.dp, Color.White, cardShape)
+                                .clickable(enabled = modeCount > 0 || allChallenges.isNotEmpty()) {
+                                    onSelectMode(cfg)
+                                }
+                                .testTag("vocab_mode_card_${cfg.activityType.name.lowercase()}")
+                        ) {
+                            // Subtle lavender sheen wave
+                            Canvas(modifier = Modifier.matchParentSize()) {
+                                val w = size.width
+                                val h = size.height
+                                val wave = Path().apply {
+                                    moveTo(w * 0.44f, 0f)
+                                    cubicTo(w * 0.62f, h * 0.16f, w * 0.76f, h * 0.48f, w, h * 0.30f)
+                                    lineTo(w, 0f)
+                                    close()
+                                }
+                                drawPath(
+                                    wave,
+                                    brush = Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFFD6B4FF).copy(alpha = 0.42f),
+                                            Color(0xFFEEDDFF).copy(alpha = 0.18f)
+                                        )
+                                    )
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                // Glossy 3D mode icon
                                 Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(palette.badgeBg.copy(alpha = 0.75f))
-                                        .border(1.2.dp, palette.borderColor, RoundedCornerShape(16.dp)),
+                                    modifier = Modifier.size(66.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(cfg.activityType.emoji, fontSize = 26.sp)
+                                    VocabularyMode3DIcon(
+                                        type = cfg.activityType,
+                                        modifier = Modifier.size(64.dp)
+                                    )
                                 }
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(1.5.dp)
+                                        .height(68.dp)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFF7E3AF2).copy(alpha = 0.16f),
+                                                    Color(0xFF5B21B6).copy(alpha = 0.72f),
+                                                    Color(0xFF7E3AF2).copy(alpha = 0.16f)
+                                                )
+                                            )
+                                        )
+                                )
 
                                 Column(
                                     modifier = Modifier.weight(1f),
@@ -426,25 +588,27 @@ private fun VocabularyChallengeSelectionView(
                                     ) {
                                         Text(
                                             text = cfg.title,
+                                            fontFamily = DisplayFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 15.sp,
-                                            color = Color.White,
+                                            fontSize = 17.sp,
+                                            color = deepIndigo,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         if (isCompleted) {
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFF065F46),
-                                                border = BorderStroke(0.8.dp, Color(0xFF34D399))
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFF10B981))
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                                             ) {
                                                 Text(
                                                     text = "✓ Done",
+                                                    fontFamily = DisplayFontFamily,
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color(0xFFA7F3D0),
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    color = Color.White
                                                 )
                                             }
                                         }
@@ -452,71 +616,120 @@ private fun VocabularyChallengeSelectionView(
 
                                     Text(
                                         text = cfg.subtitle,
-                                        fontSize = 11.5.sp,
-                                        color = Color(0xFFE2E8F0),
+                                        fontFamily = BodyFontFamily,
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        color = subIndigo,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
 
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(top = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         val displayRoundSize = minOf(VOCAB_CHALLENGE_ROUND_SIZE, modeCount)
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color.Black.copy(alpha = 0.35f)
+                                        // Royal-purple Words pill
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(Color(0xFF8B4CF6), Color(0xFF6328DB))
+                                                    )
+                                                )
+                                                .padding(horizontal = 9.dp, vertical = 4.dp)
                                         ) {
-                                            Text(
-                                                text = "$displayRoundSize Words",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = palette.accentText,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Text(
+                                                    text = "$displayRoundSize Words",
+                                                    fontFamily = DisplayFontFamily,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color.Black.copy(alpha = 0.35f)
+                                        // Royal-purple XP pill
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(Color(0xFF7B3AE8), Color(0xFF531BBF))
+                                                    )
+                                                )
+                                                .padding(horizontal = 9.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = "⚡ +${cfg.xpReward} XP",
+                                                fontFamily = DisplayFontFamily,
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                                color = Color(0xFFFFE57F),
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
                                 }
 
-                                Box(
+                                // Glossy pink-magenta -> violet -> blue Play pill button
+                                Surface(
+                                    onClick = { onSelectMode(cfg) },
+                                    shape = CircleShape,
+                                    color = Color.Transparent,
+                                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.92f)),
+                                    shadowElevation = 8.dp,
                                     modifier = Modifier
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Brush.horizontalGradient(palette.buttonGradient))
-                                        .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                        .clickable { onSelectMode(cfg) }
-                                        .padding(horizontal = 14.dp)
-                                        .testTag("vocab_play_btn_${cfg.activityType.name.lowercase()}"),
-                                    contentAlignment = Alignment.Center
+                                        .heightIn(min = 48.dp)
+                                        .testTag("vocab_play_btn_${cfg.activityType.name.lowercase()}")
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(
+                                                        Color(0xFFFF62D7),
+                                                        Color(0xFFB337F2),
+                                                        Color(0xFF5B3AF5)
+                                                    )
+                                                )
+                                            )
+                                            .padding(horizontal = 13.dp, vertical = 11.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            Icons.Rounded.PlayArrow,
-                                            contentDescription = "Play ${cfg.title}",
-                                            tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = "Play",
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.5.sp,
-                                            color = Color.White
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.PlayArrow,
+                                                contentDescription = "Play ${cfg.title}",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                            Text(
+                                                text = "Play",
+                                                fontFamily = DisplayFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 13.5.sp,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -524,7 +737,6 @@ private fun VocabularyChallengeSelectionView(
                     }
                 }
             }
-
         }
     }
 }
@@ -608,89 +820,66 @@ private fun VocabularyActivityPlayView(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Active Round Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF1B1345),
-                    border = BorderStroke(1.2.dp, palette.borderColor.copy(alpha = 0.8f)),
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable { onBackToModes() }
-                        .testTag("vocab_play_back_btn")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to Modes",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+        GamePastelHeader(
+            title = config.title,
+            subtitle = "Earn up to +${config.xpReward} XP",
+            leadingEmoji = config.activityType.emoji,
+            onBack = onBackToModes,
+            backTestTag = "vocab_play_back_btn",
+            trailing = if (streak > 0) {
+                {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFFFF3E0),
+                        border = BorderStroke(1.3.dp, Color(0xFFF59E0B))
+                    ) {
+                        Text(
+                            text = "🔥 $streak",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            color = Color(0xFFB45309),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
-                Column {
-                    Text(
-                        text = "${config.activityType.emoji} ${config.title}",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Earn up to +${config.xpReward} XP",
-                        fontSize = 11.sp,
-                        color = palette.accentText
-                    )
-                }
-            }
-
-            if (streak > 0) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF431407),
-                    border = BorderStroke(1.dp, Color(0xFFF97316))
-                ) {
-                    Text(
-                        text = "🔥 $streak",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
-                        color = Color(0xFFFDBA74),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-        }
+            } else null
+        )
 
         if (roundItems.isEmpty()) {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF16113A)),
-                border = BorderStroke(1.2.dp, palette.borderColor),
+            GamePastelCard(
+                cornerRadius = 26.dp,
+                contentPadding = PaddingValues(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(config.activityType.emoji, fontSize = 42.sp)
-                    Text("No questions available yet", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+                    Text(
+                        "No questions available yet",
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.sp,
+                        color = GamePastelColors.InkDark
+                    )
                     Text(
                         "Ask your teacher to add items for ${config.title}.",
-                        fontSize = 12.sp,
-                        color = Color(0xFF94A3B8),
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
+                        color = GamePastelColors.InkMuted,
                         textAlign = TextAlign.Center
                     )
-                    Button(onClick = onBackToModes) { Text("Back to Activities") }
+                    GamePastelPrimaryButton(onClick = onBackToModes) {
+                        Text(
+                            "Back to Activities",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
                 }
             }
             return@Column
@@ -702,34 +891,33 @@ private fun VocabularyActivityPlayView(
             val earnedXp = (config.xpReward * maxOf(0.4f, correctCount.toFloat() / total)).toInt().coerceAtLeast(15)
             val earnedCoins = (correctCount * 4).coerceAtLeast(5)
 
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF15103D)),
-                border = BorderStroke(1.6.dp, palette.borderColor),
+            GamePastelCard(
+                cornerRadius = 26.dp,
+                contentPadding = PaddingValues(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("vocab_round_summary_card")
             ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("🏆", fontSize = 54.sp)
                     Text(
                         text = "${config.title} Complete!",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 20.sp,
-                        color = Color.White,
+                        color = GamePastelColors.InkDark,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = "$correctCount of $total Correct • $accuracy% Accuracy",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
-                        color = palette.accentText
+                        color = Color(0xFF6D28D9)
                     )
                     Text(
                         text = if (items.size > total) {
@@ -737,39 +925,37 @@ private fun VocabularyActivityPlayView(
                         } else {
                             "Finished all $total words! Tap Play Again for a reshuffled round."
                         },
-                        fontSize = 12.sp,
-                        color = Color(0xFFCBD5E1),
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
+                        color = GamePastelColors.InkMuted,
                         textAlign = TextAlign.Center
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        RewardChip(label = "+$earnedXp XP", bg = Color(0xFF312E81), border = Color(0xFF818CF8))
-                        RewardChip(label = "+$earnedCoins Coins", bg = Color(0xFF422006), border = Color(0xFFFACC15))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RewardChip(label = "+$earnedXp XP", bg = Color(0xFF6328DB), border = Color.White)
+                        RewardChip(label = "+$earnedCoins Coins", bg = Color(0xFFD97706), border = Color(0xFFFFE57F))
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        GamePastelSecondaryButton(
                             onClick = onBackToModes,
-                            border = BorderStroke(1.2.dp, palette.borderColor),
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("vocab_all_modes_btn")
                         ) {
-                            Text("All Modes", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(
+                                "All Modes",
+                                fontFamily = DisplayFontFamily,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = { roundSeed += 1 },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
-                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
                                 .testTag("vocab_play_again_btn")
                         ) {
                             Icon(
@@ -779,7 +965,12 @@ private fun VocabularyActivityPlayView(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Play Again", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                "Play Again",
+                                fontFamily = DisplayFontFamily,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                         }
                     }
                 }
@@ -796,26 +987,35 @@ private fun VocabularyActivityPlayView(
                 ) {
                     Text(
                         text = "Question ${safeIndex + 1} of ${roundItems.size}",
-                        fontSize = 12.sp,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFCBD5E1)
+                        color = Color.White
                     )
                     Text(
                         text = "Score: $correctCount/${roundItems.size}",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF34D399)
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GamePastelColors.GoldXp
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { (safeIndex + 1).toFloat() / roundItems.size.toFloat() },
-                    color = palette.borderColor,
-                    trackColor = Color(0xFF1E1B4B),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                )
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.32f))
+                        .border(1.dp, Color.White.copy(alpha = 0.65f), RoundedCornerShape(50))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(((safeIndex + 1).toFloat() / roundItems.size.toFloat()).coerceIn(0.05f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(Brush.horizontalGradient(GamePastelColors.TrackFillColors))
+                    )
+                }
             }
 
             if (config.activityType == VocabularyActivityType.WORD_SCRAMBLE) {
@@ -864,22 +1064,24 @@ private fun VocabularyActivityPlayView(
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
 private fun RewardChip(label: String, bg: Color, border: Color) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(50),
         color = bg,
-        border = BorderStroke(1.dp, border)
+        border = BorderStroke(1.2.dp, border)
     ) {
         Text(
             text = label,
+            fontFamily = DisplayFontFamily,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 12.5.sp,
             color = Color.White,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
         )
     }
 }
@@ -905,170 +1107,177 @@ private fun McqVocabularyQuestionCard(
     val isCorrect = selectedOption == correctAnswer
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Question Hero Card
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            border = BorderStroke(1.5.dp, palette.borderColor),
+        // Frosted Question Hero Card
+        GamePastelCard(
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("vocab_question_card")
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(palette.cardGradient))
-                    .padding(18.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.Black.copy(alpha = 0.35f)
+                    GamePastelBadge(text = item.category.ifBlank { "General" })
+
+                    if (activityType != VocabularyActivityType.PICTURE_MATCHING || isAnswered) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable { onSpeak(item.word) },
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = item.category.ifBlank { "General" },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.accentText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        if (activityType != VocabularyActivityType.PICTURE_MATCHING || isAnswered) {
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF1E1B4B),
-                                border = BorderStroke(1.dp, palette.borderColor),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clickable { onSpeak(item.word) }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.VolumeUp,
-                                        contentDescription = "Pronounce word",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    when (activityType) {
-                        VocabularyActivityType.PICTURE_MATCHING -> {
                             Box(
                                 modifier = Modifier
-                                    .size(104.dp)
+                                    .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.1f))
-                                    .border(2.dp, palette.borderColor, CircleShape),
+                                    .background(GamePastelColors.PillPurpleBrush)
+                                    .border(1.4.dp, Color.White, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(item.pictureEmoji.ifBlank { "🖼️" }, fontSize = 56.sp)
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = "Pronounce word",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
-                            Text(
-                                text = "Which English word matches this picture?",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
                         }
-                        VocabularyActivityType.MEANING_MATCHING -> {
-                            Text(
-                                text = "CHOOSE THE EXACT MEANING",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.accentText,
-                                letterSpacing = 1.sp
-                            )
-                            Text(
-                                text = item.word,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 26.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        VocabularyActivityType.SYNONYMS -> {
-                            Text(
-                                text = "FIND THE SYNONYM (SIMILAR MEANING)",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.accentText,
-                                letterSpacing = 0.8.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = item.word,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 26.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        VocabularyActivityType.OPPOSITE_WORDS -> {
-                            Text(
-                                text = "FIND THE OPPOSITE WORD (ANTONYM)",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.accentText,
-                                letterSpacing = 0.8.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = item.word,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 26.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        VocabularyActivityType.ANTONYMS -> {
-                            Text(
-                                text = "FIND THE ANTONYM (CONTRASTING WORD)",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = palette.accentText,
-                                letterSpacing = 0.8.sp,
-                                textAlign = TextAlign.Center
-                            )
-                            Text(
-                                text = item.word,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 26.sp,
-                                color = Color.White,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        VocabularyActivityType.WORD_SCRAMBLE -> {}
                     }
+                }
 
-                    if (activityType != VocabularyActivityType.MEANING_MATCHING && item.definition.isNotBlank()) {
-                        TextButton(onClick = { showClue = !showClue }) {
-                            Text(
-                                text = if (showClue) "Hide Clue" else "💡 Show Clue",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFDE047)
-                            )
+                when (activityType) {
+                    VocabularyActivityType.PICTURE_MATCHING -> {
+                        Box(
+                            modifier = Modifier
+                                .size(106.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(listOf(Color.White, Color(0xFFEDE0FF)))
+                                )
+                                .border(2.5.dp, Color(0xFF9333EA).copy(alpha = 0.45f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(item.pictureEmoji.ifBlank { "🖼️" }, fontSize = 56.sp)
                         }
-                        AnimatedVisibility(visible = showClue) {
+                        Text(
+                            text = "Which English word matches this picture?",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.5.sp,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    VocabularyActivityType.MEANING_MATCHING -> {
+                        Text(
+                            text = "CHOOSE THE EXACT MEANING",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF6D28D9),
+                            letterSpacing = 1.sp
+                        )
+                        Text(
+                            text = item.word,
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 27.sp,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    VocabularyActivityType.SYNONYMS -> {
+                        Text(
+                            text = "FIND THE SYNONYM (SIMILAR MEANING)",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF6D28D9),
+                            letterSpacing = 0.8.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = item.word,
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 27.sp,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    VocabularyActivityType.OPPOSITE_WORDS -> {
+                        Text(
+                            text = "FIND THE OPPOSITE WORD (ANTONYM)",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF6D28D9),
+                            letterSpacing = 0.8.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = item.word,
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 27.sp,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    VocabularyActivityType.ANTONYMS -> {
+                        Text(
+                            text = "FIND THE ANTONYM (CONTRASTING WORD)",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF6D28D9),
+                            letterSpacing = 0.8.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = item.word,
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 27.sp,
+                            color = GamePastelColors.InkDark,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    VocabularyActivityType.WORD_SCRAMBLE -> {}
+                }
+
+                if (activityType != VocabularyActivityType.MEANING_MATCHING && item.definition.isNotBlank()) {
+                    TextButton(onClick = { showClue = !showClue }) {
+                        Text(
+                            text = if (showClue) "Hide Clue" else "💡 Show Clue",
+                            fontFamily = BodyFontFamily,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF7C3AED)
+                        )
+                    }
+                    AnimatedVisibility(visible = showClue) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFF3E8FF),
+                            border = BorderStroke(1.dp, Color(0xFFC084FC))
+                        ) {
                             Text(
                                 text = item.definition,
-                                fontSize = 12.sp,
-                                color = Color(0xFFE2E8F0),
-                                textAlign = TextAlign.Center
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                color = GamePastelColors.InkMuted,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -1076,31 +1285,37 @@ private fun McqVocabularyQuestionCard(
             }
         }
 
-        // 4 Answer Options
+        // 4 Frosted Answer Option Pills
         val optionLabels = listOf("A", "B", "C", "D")
         options.forEachIndexed { idx, opt ->
             val isThisSelected = selectedOption == opt
             val isThisCorrect = opt == correctAnswer
             val bgColor = when {
-                !isAnswered -> Color(0xFF151238)
-                isThisCorrect -> Color(0xFF064E3B)
-                isThisSelected && !isThisCorrect -> Color(0xFF7F1D1D)
-                else -> Color(0xFF12102C).copy(alpha = 0.65f)
+                !isAnswered -> Color(0xFFFBF7FF)
+                isThisCorrect -> GamePastelColors.SuccessBg
+                isThisSelected && !isThisCorrect -> GamePastelColors.ErrorBg
+                else -> Color(0xFFF5ECFF).copy(alpha = 0.72f)
             }
             val borderColor = when {
-                !isAnswered -> Color(0xFF334155)
-                isThisCorrect -> EmeraldSuccess
-                isThisSelected && !isThisCorrect -> CoralAccent
-                else -> Color(0xFF1E293B)
+                !isAnswered -> Color.White
+                isThisCorrect -> GamePastelColors.SuccessBorder
+                isThisSelected && !isThisCorrect -> GamePastelColors.ErrorBorder
+                else -> Color.White.copy(alpha = 0.6f)
+            }
+            val textColor = when {
+                isAnswered && isThisCorrect -> GamePastelColors.SuccessInk
+                isAnswered && isThisSelected && !isThisCorrect -> GamePastelColors.ErrorInk
+                else -> GamePastelColors.InkDark
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = bgColor,
-                border = BorderStroke(1.4.dp, borderColor),
+                border = BorderStroke(1.6.dp, borderColor),
+                shadowElevation = if (!isAnswered) 6.dp else 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .defaultMinSize(minHeight = 52.dp)
+                    .defaultMinSize(minHeight = 54.dp)
                     .clickable(enabled = !isAnswered) {
                         selectedOption = opt
                         onSpeak(item.word)
@@ -1112,33 +1327,41 @@ private fun McqVocabularyQuestionCard(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isAnswered && isThisCorrect) EmeraldSuccess else Color(0xFF2E1B69),
-                        modifier = Modifier.size(30.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when {
+                                    isAnswered && isThisCorrect -> Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF059669)))
+                                    isAnswered && isThisSelected && !isThisCorrect -> Brush.verticalGradient(listOf(Color(0xFFF87171), Color(0xFFDC2626)))
+                                    else -> GamePastelColors.PillPurpleBrush
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = optionLabels.getOrElse(idx) { "?" },
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
-                                color = Color.White
-                            )
-                        }
+                        Text(
+                            text = optionLabels.getOrElse(idx) { "?" },
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                            color = Color.White
+                        )
                     }
                     Text(
                         text = opt,
-                        fontSize = 14.sp,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        color = textColor,
                         modifier = Modifier.weight(1f)
                     )
                     if (isAnswered && isThisCorrect) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Correct", tint = EmeraldSuccess)
+                        Icon(Icons.Rounded.CheckCircle, contentDescription = "Correct", tint = GamePastelColors.SuccessBorder)
                     } else if (isAnswered && isThisSelected) {
-                        Icon(Icons.Rounded.Cancel, contentDescription = "Incorrect", tint = CoralAccent)
+                        Icon(Icons.Rounded.Cancel, contentDescription = "Incorrect", tint = GamePastelColors.ErrorBorder)
                     }
                 }
             }
@@ -1146,44 +1369,41 @@ private fun McqVocabularyQuestionCard(
 
         // Answer Feedback + Next Button
         AnimatedVisibility(visible = isAnswered) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isCorrect) Color(0xFF064E3B) else Color(0xFF450A0A)
-                ),
-                border = BorderStroke(1.2.dp, if (isCorrect) EmeraldSuccess else CoralAccent),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = if (isCorrect) GamePastelColors.SuccessBg else GamePastelColors.ErrorBg,
+                border = BorderStroke(1.6.dp, if (isCorrect) GamePastelColors.SuccessBorder else GamePastelColors.ErrorBorder),
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = if (isCorrect) "✓ Spot on!" else "Answer: $correctAnswer",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                        color = Color.White
+                        fontSize = 15.sp,
+                        color = if (isCorrect) GamePastelColors.SuccessInk else GamePastelColors.ErrorInk
                     )
                     if (item.definition.isNotBlank()) {
                         Text(
                             text = "${item.word}: ${item.definition}",
-                            fontSize = 12.sp,
-                            color = Color(0xFFE2E8F0)
+                            fontFamily = BodyFontFamily,
+                            fontSize = 12.5.sp,
+                            color = GamePastelColors.InkDark
                         )
                     }
-                    Button(
+                    GamePastelPrimaryButton(
                         onClick = { onAdvance(isCorrect) },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isCorrect) EmeraldSuccess else Color(0xFF7C3AED)
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
                             .testTag("vocab_next_question_btn")
                     ) {
                         Text(
                             text = if (isLast) "Finish Challenge 🏆" else "Next Word →",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
@@ -1225,98 +1445,84 @@ private fun WordScrambleQuestionCard(
     val hintText = item.scrambleHint.ifBlank { item.definition }.ifBlank { "Unscramble the English word" }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Scramble Clue Card
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-            border = BorderStroke(1.5.dp, palette.borderColor),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(palette.cardGradient))
-                    .padding(18.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.Black.copy(alpha = 0.35f)
-                        ) {
-                            Text(
-                                text = "🔀 ${cleanTarget.length} Letters • ${item.category}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.accentText,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF1E1B4B),
-                            border = BorderStroke(1.dp, palette.borderColor),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clickable { onSpeak(cleanTarget) }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.VolumeUp,
-                                    contentDescription = "Hear pronunciation hint",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Text(item.pictureEmoji.ifBlank { "🔀" }, fontSize = 36.sp)
-                    Text(
-                        text = hintText,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.5.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        // Answer Slots
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF140F36)),
-            border = BorderStroke(
-                1.2.dp,
-                when (checkedCorrect) {
-                    true -> EmeraldSuccess
-                    false -> CoralAccent
-                    null -> Color(0xFF4C1D95)
-                }
-            ),
+        // Frosted Scramble Clue Card
+        GamePastelCard(
+            cornerRadius = 26.dp,
+            contentPadding = PaddingValues(18.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GamePastelBadge(text = "🔀 ${cleanTarget.length} Letters • ${item.category}")
+
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable { onSpeak(cleanTarget) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(GamePastelColors.PillPurpleBrush)
+                                .border(1.4.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = "Hear pronunciation hint",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(item.pictureEmoji.ifBlank { "🔀" }, fontSize = 40.sp)
+                Text(
+                    text = hintText,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = GamePastelColors.InkDark,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        // Frosted Answer Slots Card
+        GamePastelCard(
+            cornerRadius = 22.dp,
+            borderColor = when (checkedCorrect) {
+                true -> GamePastelColors.SuccessBorder
+                false -> GamePastelColors.ErrorBorder
+                null -> Color.White
+            },
+            contentPadding = PaddingValues(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = "Tap letters below to build the word (tap a slot to undo)",
-                    fontSize = 11.sp,
-                    color = Color(0xFF94A3B8)
+                    fontFamily = BodyFontFamily,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = GamePastelColors.InkSoft,
+                    textAlign = TextAlign.Center
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
@@ -1327,11 +1533,11 @@ private fun WordScrambleQuestionCard(
                         val tileIdx = placedIndices.getOrNull(slot)
                         val ch = tileIdx?.let { letterTiles[it].second.toString() } ?: ""
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (ch.isNotEmpty()) Color(0xFF4F46E5) else Color(0xFF0B0A22),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (ch.isNotEmpty()) Color(0xFF6D28D9) else Color(0xFFF3E8FF),
                             border = BorderStroke(
                                 1.5.dp,
-                                if (ch.isNotEmpty()) Color(0xFF38BDF8) else Color(0xFF475569)
+                                if (ch.isNotEmpty()) Color.White else Color(0xFFC084FC)
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -1343,9 +1549,10 @@ private fun WordScrambleQuestionCard(
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = ch,
+                                    fontFamily = DisplayFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 18.sp,
-                                    color = Color.White
+                                    color = if (ch.isNotEmpty()) Color.White else GamePastelColors.InkSoft
                                 )
                             }
                         }
@@ -1363,12 +1570,13 @@ private fun WordScrambleQuestionCard(
             letterTiles.forEachIndexed { idx, (_, ch) ->
                 val isUsed = idx in placedIndices
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isUsed) Color(0xFF1E293B).copy(alpha = 0.4f) else Color(0xFF3B0764),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isUsed) Color.White.copy(alpha = 0.25f) else Color.White,
                     border = BorderStroke(
-                        1.2.dp,
-                        if (isUsed) Color(0xFF334155) else palette.borderColor
+                        1.5.dp,
+                        if (isUsed) Color.White.copy(alpha = 0.35f) else Color(0xFF9333EA).copy(alpha = 0.55f)
                     ),
+                    shadowElevation = if (isUsed) 0.dp else 5.dp,
                     modifier = Modifier
                         .size(48.dp)
                         .clickable(enabled = !isUsed && checkedCorrect != true) {
@@ -1380,9 +1588,10 @@ private fun WordScrambleQuestionCard(
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = if (isUsed) "" else ch.toString(),
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp,
-                            color = Color.White
+                            color = GamePastelColors.InkDark
                         )
                     }
                 }
@@ -1395,36 +1604,29 @@ private fun WordScrambleQuestionCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(
+                GamePastelSecondaryButton(
                     onClick = {
                         placedIndices = emptyList()
                         checkedCorrect = null
                     },
-                    border = BorderStroke(1.dp, Color(0xFF475569)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+                    height = 48.dp,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("↺ Clear", fontSize = 12.sp, color = Color.White)
+                    Text("↺ Clear", fontFamily = BodyFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
                 }
-                OutlinedButton(
+                GamePastelSecondaryButton(
                     onClick = {
                         placedIndices = emptyList()
                         checkedCorrect = null
                         scrambleSeed += 1
                     },
-                    border = BorderStroke(1.dp, Color(0xFF475569)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+                    height = 48.dp,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("🔀 Mix", fontSize = 12.sp, color = Color.White)
+                    Text("🔀 Mix", fontFamily = BodyFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
                 }
-                OutlinedButton(
+                GamePastelSecondaryButton(
                     onClick = {
-                        // Reveal first mismatched or next letter
                         val nextPos = placedIndices.size.coerceAtMost(cleanTarget.length - 1)
                         val neededChar = cleanTarget[nextPos]
                         val matchIdx = letterTiles.indexOfFirst { (origIdx, ch) ->
@@ -1435,17 +1637,14 @@ private fun WordScrambleQuestionCard(
                             checkedCorrect = null
                         }
                     },
-                    border = BorderStroke(1.dp, Color(0xFFFACC15)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+                    height = 48.dp,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("💡 Hint", fontSize = 12.sp, color = Color(0xFFFDE047))
+                    Text("💡 Hint", fontFamily = BodyFontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = GamePastelColors.GoldXp)
                 }
             }
 
-            Button(
+            GamePastelPrimaryButton(
                 onClick = {
                     val ok = builtWord.equals(cleanTarget, ignoreCase = true)
                     checkedCorrect = ok
@@ -1454,22 +1653,24 @@ private fun WordScrambleQuestionCard(
                     }
                 },
                 enabled = placedIndices.size == cleanTarget.length,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899)),
-                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
                     .testTag("scramble_check_btn")
             ) {
-                Text("✓ Check Word", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(
+                    "✓ Check Word",
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
             }
         }
 
         if (checkedCorrect == false) {
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A)),
-                border = BorderStroke(1.dp, CoralAccent),
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = GamePastelColors.ErrorBg,
+                border = BorderStroke(1.4.dp, GamePastelColors.ErrorBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1481,9 +1682,10 @@ private fun WordScrambleQuestionCard(
                 ) {
                     Text(
                         text = "Not quite! Try rearranging tiles.",
-                        fontSize = 12.sp,
+                        fontFamily = BodyFontFamily,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFECACA),
+                        color = GamePastelColors.ErrorInk,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(
@@ -1493,43 +1695,43 @@ private fun WordScrambleQuestionCard(
                             onSpeak(cleanTarget)
                         }
                     ) {
-                        Text("Show Answer", color = Color(0xFFFDE047), fontWeight = FontWeight.Bold)
+                        Text("Show Answer", color = Color(0xFF6D28D9), fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
         }
 
         AnimatedVisibility(visible = checkedCorrect == true) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF064E3B)),
-                border = BorderStroke(1.2.dp, EmeraldSuccess),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = GamePastelColors.SuccessBg,
+                border = BorderStroke(1.6.dp, GamePastelColors.SuccessBorder),
+                shadowElevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = if (revealedFullAnswer) "Answer: $cleanTarget" else "✓ Unscrambled: $cleanTarget!",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = Color.White
+                        fontSize = 15.5.sp,
+                        color = GamePastelColors.SuccessInk
                     )
                     if (item.definition.isNotBlank()) {
-                        Text(item.definition, fontSize = 12.sp, color = Color(0xFFD1FAE5))
+                        Text(item.definition, fontFamily = BodyFontFamily, fontSize = 12.5.sp, color = GamePastelColors.InkDark)
                     }
-                    Button(
+                    GamePastelPrimaryButton(
                         onClick = { onCompleted(!revealedFullAnswer) },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
                             .testTag("scramble_next_btn")
                     ) {
                         Text(
                             text = if (isLast) "Finish Challenge 🏆" else "Next Word →",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )

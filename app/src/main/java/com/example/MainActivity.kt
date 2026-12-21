@@ -108,12 +108,21 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
         com.example.ui.screens.auth.LoginScreen(viewModel = viewModel)
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
+            val isStudentRole = currentUser.role == Role.STUDENT
             Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .premiumAppBackground(),
+                    .then(
+                        if (isStudentRole) {
+                            Modifier.studentPastelBackground(
+                                strongTopPurple = currentStudentTab == StudentTab.HOME
+                            )
+                        } else {
+                            Modifier.premiumAppBackground()
+                        }
+                    ),
                 containerColor = Color.Transparent,
-                contentColor = Color.White,
+                contentColor = if (isStudentRole) PastelTokens.DeepIndigoText else Color.White,
                 topBar = {
                     if (currentUser.role != Role.STUDENT) {
                         AppTopBar(
@@ -194,14 +203,16 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                             AdminMainScreen(viewModel = viewModel)
                         }
                         Role.STUDENT -> {
-                            when (currentStudentTab) {
-                                StudentTab.HOME -> StudentHomeScreen(viewModel = viewModel)
-                                StudentTab.EXAMS -> StudentExamsScreen(viewModel = viewModel)
-                                StudentTab.PRACTICE -> SpeakingHubScreen(viewModel = viewModel)
-                                StudentTab.NOVA_AI -> NovaGeminiAssistantScreen(viewModel = viewModel)
-                                StudentTab.GAMES -> GamesHubScreen(viewModel = viewModel)
-                                StudentTab.LEADERBOARD -> StudentLeaderboardScreen(viewModel = viewModel)
-                                StudentTab.PROFILE -> StudentProfileScreen(viewModel = viewModel)
+                            StudentPastelScope {
+                                when (currentStudentTab) {
+                                    StudentTab.HOME -> StudentHomeScreen(viewModel = viewModel)
+                                    StudentTab.EXAMS -> StudentExamsScreen(viewModel = viewModel)
+                                    StudentTab.PRACTICE -> SpeakingHubScreen(viewModel = viewModel)
+                                    StudentTab.NOVA_AI -> NovaGeminiAssistantScreen(viewModel = viewModel)
+                                    StudentTab.GAMES -> GamesHubScreen(viewModel = viewModel)
+                                    StudentTab.LEADERBOARD -> StudentLeaderboardScreen(viewModel = viewModel)
+                                    StudentTab.PROFILE -> StudentProfileScreen(viewModel = viewModel)
+                                }
                             }
                         }
                     }
