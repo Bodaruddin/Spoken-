@@ -386,39 +386,7 @@ enum class ArcadeIconType {
  * Catalog list representing all 8 cards with exact radiant colors from the screenshot.
  */
 val arcadeGameCatalog = listOf(
-    // Row 1 Left: Vocabulary Challenge (Sky Blue)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.WORD_MATCH,
-        title = "Vocabulary Challenge",
-        desc = "Match the correct words",
-        borderColor = Color(0xFF0084FF),
-        accentColor = Color(0xFF0070F3),
-        glowColor = Color(0xFF00D2FF),
-        bgGradients = listOf(
-            Color(0xFF003896),
-            Color(0xFF002266),
-            Color(0xFF00123D)
-        ),
-        pillBgColor = Color(0xFF002266).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.PUZZLE_MATCH
-    ),
-    // Row 1 Right: Grammar Challenge (Mint Green)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.GRAMMAR_CHALLENGE,
-        title = "Grammar Challenge",
-        desc = "Choose the right answer",
-        borderColor = Color(0xFF8B5CF6),
-        accentColor = Color(0xFF7C3AED),
-        glowColor = Color(0xFFA855F7),
-        bgGradients = listOf(
-            Color(0xFF320D79),
-            Color(0xFF22085A),
-            Color(0xFF13043D)
-        ),
-        pillBgColor = Color(0xFF260960).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.LIGHTNING_BOLT
-    ),
-    // Row 2 Left: Sentence Builder (Warm Peach)
+    // Row 1 Left: Sentence Builder (Warm Peach)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.SENTENCE_BUILDER,
         title = "Sentence Builder",
@@ -434,39 +402,7 @@ val arcadeGameCatalog = listOf(
         pillBgColor = Color(0xFF4A1D0B).copy(alpha = 0.85f),
         iconType = ArcadeIconType.NOTEPAD_PENCIL
     ),
-    // Row 2 Right: Fast Vocabulary (Candy Pink)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.FAST_VOCABULARY,
-        title = "Fast Vocabulary",
-        desc = "Complete words quickly",
-        borderColor = Color(0xFF10B981),
-        accentColor = Color(0xFF059669),
-        glowColor = Color(0xFF34D399),
-        bgGradients = listOf(
-            Color(0xFF004430),
-            Color(0xFF002E20),
-            Color(0xFF001A12)
-        ),
-        pillBgColor = Color(0xFF003324).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.STOPWATCH_TIMER
-    ),
-    // Row 3 Left: Listen & Choose (Aqua Cyan)
-    ArcadeGameCardConfig(
-        gameType = ActiveGameType.LISTEN_CHOOSE,
-        title = "Listen & Choose",
-        desc = "Listen and select answer",
-        borderColor = Color(0xFF06B6D4),
-        accentColor = Color(0xFF0D9488),
-        glowColor = Color(0xFF22D3EE),
-        bgGradients = listOf(
-            Color(0xFF014665),
-            Color(0xFF002F44),
-            Color(0xFF001A29)
-        ),
-        pillBgColor = Color(0xFF003046).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.HEADPHONES_SOUND
-    ),
-    // Row 3 Right: Missing Letters (Periwinkle Lavender)
+    // Row 1 Right: Missing Letters (Periwinkle Lavender)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.MISSING_LETTERS,
         title = "Missing Letters",
@@ -482,7 +418,55 @@ val arcadeGameCatalog = listOf(
         pillBgColor = Color(0xFF381072).copy(alpha = 0.85f),
         iconType = ArcadeIconType.LETTER_BLOCKS
     ),
-    // Row 4 Left: Pronunciation Battle (Rose Pink)
+    // Row 2 Left: Grammar Challenge (Mint Green)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.GRAMMAR_CHALLENGE,
+        title = "Grammar Challenge",
+        desc = "Choose the right answer",
+        borderColor = Color(0xFF8B5CF6),
+        accentColor = Color(0xFF7C3AED),
+        glowColor = Color(0xFFA855F7),
+        bgGradients = listOf(
+            Color(0xFF320D79),
+            Color(0xFF22085A),
+            Color(0xFF13043D)
+        ),
+        pillBgColor = Color(0xFF260960).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.LIGHTNING_BOLT
+    ),
+    // Row 2 Right: Picture Vocabulary (Butter Gold)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.PICTURE_VOCAB,
+        title = "Picture Vocabulary",
+        desc = "Identify objects & actions",
+        borderColor = Color(0xFF0084FF),
+        accentColor = Color(0xFF2563EB),
+        glowColor = Color(0xFF38BDF8),
+        bgGradients = listOf(
+            Color(0xFF00348A),
+            Color(0xFF002268),
+            Color(0xFF001242)
+        ),
+        pillBgColor = Color(0xFF002568).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.PICTURE_FRAME
+    ),
+    // Row 3 Left: Vocabulary Challenge (Sky Blue)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.WORD_MATCH,
+        title = "Vocabulary Challenge",
+        desc = "Match the correct words",
+        borderColor = Color(0xFF0084FF),
+        accentColor = Color(0xFF0070F3),
+        glowColor = Color(0xFF00D2FF),
+        bgGradients = listOf(
+            Color(0xFF003896),
+            Color(0xFF002266),
+            Color(0xFF00123D)
+        ),
+        pillBgColor = Color(0xFF002266).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.PUZZLE_MATCH
+    ),
+    // Row 3 Right: Pronunciation Battle (Rose Pink)
     ArcadeGameCardConfig(
         gameType = ActiveGameType.PRONUNCIATION_BATTLE,
         title = "Pronunciation Battle",
@@ -498,21 +482,37 @@ val arcadeGameCatalog = listOf(
         pillBgColor = Color(0xFF450D47).copy(alpha = 0.85f),
         iconType = ArcadeIconType.SWORDS_SHIELD
     ),
-    // Row 4 Right: Picture Vocabulary (Butter Gold)
+    // Row 4 Left: Fast Vocabulary (Candy Pink)
     ArcadeGameCardConfig(
-        gameType = ActiveGameType.PICTURE_VOCAB,
-        title = "Picture Vocabulary",
-        desc = "Identify objects & actions",
-        borderColor = Color(0xFF0084FF),
-        accentColor = Color(0xFF2563EB),
-        glowColor = Color(0xFF38BDF8),
+        gameType = ActiveGameType.FAST_VOCABULARY,
+        title = "Fast Vocabulary",
+        desc = "Complete words quickly",
+        borderColor = Color(0xFF10B981),
+        accentColor = Color(0xFF059669),
+        glowColor = Color(0xFF34D399),
         bgGradients = listOf(
-            Color(0xFF00348A),
-            Color(0xFF002268),
-            Color(0xFF001242)
+            Color(0xFF004430),
+            Color(0xFF002E20),
+            Color(0xFF001A12)
         ),
-        pillBgColor = Color(0xFF002568).copy(alpha = 0.85f),
-        iconType = ArcadeIconType.PICTURE_FRAME
+        pillBgColor = Color(0xFF003324).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.STOPWATCH_TIMER
+    ),
+    // Row 4 Right: Listen & Choose (Aqua Cyan)
+    ArcadeGameCardConfig(
+        gameType = ActiveGameType.LISTEN_CHOOSE,
+        title = "Listen & Choose",
+        desc = "Listen and select answer",
+        borderColor = Color(0xFF06B6D4),
+        accentColor = Color(0xFF0D9488),
+        glowColor = Color(0xFF22D3EE),
+        bgGradients = listOf(
+            Color(0xFF014665),
+            Color(0xFF002F44),
+            Color(0xFF001A29)
+        ),
+        pillBgColor = Color(0xFF003046).copy(alpha = 0.85f),
+        iconType = ArcadeIconType.HEADPHONES_SOUND
     )
 )
 
