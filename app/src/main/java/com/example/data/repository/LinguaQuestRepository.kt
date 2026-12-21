@@ -1388,9 +1388,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val suppressedIds = appPreferences?.getSuppressedDefaultSubmissionIds() ?: emptySet()
         val saved = appPreferences?.getExamSubmissions()
         if (saved != null) {
-            val savedIds = saved.map { it.id }.toSet()
+            val validSaved = saved.filter { it.id.isNotBlank() && it.examId.isNotBlank() }
+            val savedIds = validSaved.map { it.id }.toSet()
             val missingDefaults = defaultSubmissions.filter { it.id !in savedIds && it.id !in suppressedIds }
-            return saved + missingDefaults
+            return validSaved + missingDefaults
         }
         val initial = defaultSubmissions.filter { it.id !in suppressedIds }
         appPreferences?.saveExamSubmissions(initial)
@@ -1455,7 +1456,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         autoDeclareResults: Boolean? = null
     ): Exam? {
         val current = _exams.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == examId }
+        val normExamId = examId.trim()
+        val idx = current.indexOfFirst { it.id.trim().equals(normExamId, ignoreCase = true) }
         if (idx < 0) return null
         val existing = current[idx]
         val totalMarks = questions.sumOf { it.marks }.let { if (it > 0) it else existing.totalMarks }
@@ -1490,7 +1492,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     fun setExamResultsDeclared(examId: String, declared: Boolean): Exam? {
         val current = _exams.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == examId }
+        val normExamId = examId.trim()
+        val idx = current.indexOfFirst { it.id.trim().equals(normExamId, ignoreCase = true) }
         if (idx < 0) return null
         val existing = current[idx]
         val updated = existing.copy(
@@ -1507,7 +1510,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     fun setExamResultDeclarationMode(examId: String, autoDeclareResults: Boolean): Exam? {
         val current = _exams.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == examId }
+        val normExamId = examId.trim()
+        val idx = current.indexOfFirst { it.id.trim().equals(normExamId, ignoreCase = true) }
         if (idx < 0) return null
         val existing = current[idx]
         val updated = existing.copy(
@@ -1522,8 +1526,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun deleteExam(examId: String) {
-        _exams.value = _exams.value.filter { it.id != examId }
-        _examSubmissions.value = _examSubmissions.value.filter { it.examId != examId }
+        val normExamId = examId.trim()
+        _exams.value = _exams.value.filterNot { it.id.trim().equals(normExamId, ignoreCase = true) }
+        _examSubmissions.value = _examSubmissions.value.filterNot { it.examId.trim().equals(normExamId, ignoreCase = true) }
         appPreferences?.saveExams(_exams.value)
         appPreferences?.saveExamSubmissions(_examSubmissions.value)
     }
@@ -1536,10 +1541,19 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         studentAvatar: String,
         selectedAnswers: Map<String, Int>,
         timeTakenSeconds: Int,
-        writtenAnswers: Map<String, String> = emptyMap()
+        writtenAnswers: Map<String, String> = emptyMap(),
+        fallbackExam: Exam? = null
     ): ExamSubmission {
-        val exam = _exams.value.find { it.id == examId }
-            ?: _exams.value.first()
+        val cleanExamId = examId.trim()
+        val exam = _exams.value.find { it.id.trim().equals(cleanExamId, ignoreCase = true) }
+            ?: fallbackExam?.takeIf { it.id.trim().equals(cleanExamId, ignoreCase = true) }
+            ?: Exam(
+                id = cleanExamId,
+                title = fallbackExam?.title?.ifBlank { "Online Exam" } ?: "Online Exam",
+                description = "",
+                teacherName = "Faculty",
+                targetClass = studentClass
+            )
 
         var calculatedScore = 0
         var totalMarksPossible = 0
@@ -1571,13 +1585,14 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val randomCertNum = String.format("%06d", (100..999999).random())
         val certificateId = "SPK-2026-$randomCertNum"
 
+        val resolvedExamId = exam.id.trim().ifBlank { cleanExamId }
         val submission = ExamSubmission(
             id = "sub_exm_${System.currentTimeMillis()}",
-            examId = exam.id,
+            examId = resolvedExamId,
             examTitle = exam.title,
-            studentId = studentId,
-            studentName = studentName,
-            studentClass = studentClass,
+            studentId = studentId.trim(),
+            studentName = studentName.trim(),
+            studentClass = studentClass.trim(),
             studentAvatar = studentAvatar,
             selectedAnswers = selectedAnswers,
             writtenAnswers = cleanedWritten,
@@ -1598,9 +1613,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         // Replace any existing submission for this student on this exam, or prepend
         val normStudentId = studentId.trim()
         val normStudentName = studentName.trim()
+        val normResolvedExamId = resolvedExamId.lowercase()
         _examSubmissions.value = listOf(submission) + _examSubmissions.value.filterNot {
-            it.examId == exam.id && (
+            it.examId.trim().lowercase() == normResolvedExamId && (
                 (normStudentId.isNotEmpty() && it.studentId.trim().equals(normStudentId, ignoreCase = true)) ||
+                    (normStudentId.equals("std_001", ignoreCase = true) && it.studentId.trim().equals("stu_alex_1", ignoreCase = true)) ||
+                    (normStudentId.equals("stu_alex_1", ignoreCase = true) && it.studentId.trim().equals("std_001", ignoreCase = true)) ||
                     (normStudentName.isNotEmpty() && it.studentName.trim().equals(normStudentName, ignoreCase = true))
                 )
         }
@@ -5591,7 +5609,11 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     // REMOTE SUPABASE CLOUD SYNC MERGERS & TOMBSTONE ENFORCEMENT
     // =========================================================================
 
-    fun applyDeletedTombstones(remoteKeys: Set<String>) {
+    fun applyDeletedTombstones(
+        remoteKeys: Set<String>,
+        protectedSubmissionIds: Set<String> = emptySet(),
+        protectedStudentIds: Set<String> = emptySet()
+    ) {
         if (remoteKeys.isNotEmpty()) {
             recordDeletedTombstones(remoteKeys)
         }
@@ -5765,8 +5787,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             appPreferences?.saveExams(filteredExams)
         }
 
-        val filteredExamSubs = _examSubmissions.value.filterNot {
-            DeletedEntityKeys.exam(it.examId) in allDeleted || DeletedEntityKeys.student(it.studentId) in allDeleted
+        val normProtectedStudentIds = protectedStudentIds.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        val filteredExamSubs = _examSubmissions.value.filterNot { sub ->
+            val subProtected = sub.id in protectedSubmissionIds
+            val studentProtected = sub.studentId.trim().lowercase() in normProtectedStudentIds
+            val examDeleted = DeletedEntityKeys.exam(sub.examId.trim()) in allDeleted
+            val studentDeleted = DeletedEntityKeys.student(sub.studentId.trim()) in allDeleted
+            !subProtected && (examDeleted || (studentDeleted && !studentProtected))
         }
         if (filteredExamSubs.size != _examSubmissions.value.size) {
             _examSubmissions.value = filteredExamSubs
@@ -5787,25 +5814,36 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     private var hasSyncedRemoteStudents = false
 
-    fun mergeRemoteStudents(remoteStudents: List<StudentManagementInfo>): List<StudentManagementInfo> {
+    fun mergeRemoteStudents(
+        remoteStudents: List<StudentManagementInfo>,
+        protectedStudentIds: Set<String> = emptySet()
+    ): List<StudentManagementInfo> {
         if (remoteStudents.isEmpty()) return emptyList()
+        val normProtected = protectedStudentIds.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        fun normalizeClassLabel(raw: String): String = raw.trim().replace(Regex("\\s+"), " ").lowercase()
         val hasLocalStudentHistory = hasSyncedRemoteStudents || (appPreferences?.getStudents() != null)
         val current = _adminStudents.value.toMutableList()
         var changed = false
         val classChangedPairs = mutableListOf<Pair<StudentManagementInfo, StudentManagementInfo>>()
         for (remote in remoteStudents) {
             if (isStudentTombstoned(remote.id, remote.email)) continue
+            if (remote.id.trim().lowercase() in normProtected) continue
             val existingIndex = current.indexOfFirst {
                 it.id == remote.id || (it.email.isNotBlank() && it.email.equals(remote.email, ignoreCase = true))
             }
             if (existingIndex >= 0) {
                 val existing = current[existingIndex]
                 val remoteBatch = remote.batch.trim()
-                val remoteClassChanged = remoteBatch.isNotBlank() &&
-                    !remoteBatch.equals("Batch Alpha", ignoreCase = true) &&
-                    !remoteBatch.equals(existing.batch.trim(), ignoreCase = true)
+                val normRemoteBatch = normalizeClassLabel(remoteBatch)
+                val normExistingBatch = normalizeClassLabel(existing.batch)
+                val remoteClassChanged = normRemoteBatch.isNotEmpty() &&
+                    normRemoteBatch != "batch alpha" &&
+                    normRemoteBatch != "all classes" &&
+                    normRemoteBatch != normExistingBatch
                 val remoteIsResetRecord = remote.xpPoints == 0 && remote.streakDays == 0 && remote.speakingScore == 0
-                if (remoteClassChanged && (remoteIsResetRecord || hasLocalStudentHistory)) {
+                // Only perform a destructive class-change wipe when the remote record is explicitly a reset record
+                // (never wipe a student's local exam submissions solely due to a stale/non-reset cloud batch string).
+                if (remoteClassChanged && remoteIsResetRecord) {
                     val resetStudent = existing.copy(
                         name = remote.name.ifBlank { existing.name },
                         email = remote.email.ifBlank { existing.email },
@@ -5837,7 +5875,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                         streakDays = if (adoptRemoteBatchDirectly || remoteIsResetRecord) remote.streakDays else maxOf(existing.streakDays, remote.streakDays),
                         speakingScore = if (remoteIsResetRecord) 0 else if (hasRemoteScores && remote.speakingScore > existing.speakingScore) remote.speakingScore else existing.speakingScore,
                         securityPin = if (remote.securityPin.isNotBlank()) remote.securityPin else existing.securityPin,
-                        batch = if (remoteBatch.isNotBlank() && !remoteBatch.equals("Batch Alpha", ignoreCase = true)) remoteBatch else existing.batch,
+                        batch = if (adoptRemoteBatchDirectly) remoteBatch else existing.batch,
                         joinedDate = existing.joinedDate.ifBlank { remote.joinedDate }
                     )
                     if (mergedStudent != existing) {
@@ -6577,19 +6615,23 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         if (remoteExams.isEmpty()) return
         val current = _exams.value.toMutableList()
         var changed = false
+        val normProtectedExamIds = protectedExamIds.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         for (item in remoteExams) {
-            if (isTombstoned(DeletedEntityKeys.exam(item.id))) continue
-            // Match strictly by exam ID so distinct exams with similar/same titles (e.g. "grammer" vs "Grammer")
+            val cleanId = item.id.trim()
+            if (cleanId.isEmpty()) continue
+            val normalizedItem = if (cleanId != item.id) item.copy(id = cleanId) else item
+            if (isTombstoned(DeletedEntityKeys.exam(cleanId))) continue
+            // Match strictly by exam ID (case-insensitive trimmed) so distinct exams with similar/same titles
             // never overwrite each other's ID and orphan existing student submissions.
-            val idx = current.indexOfFirst { it.id == item.id }
+            val idx = current.indexOfFirst { it.id.trim().equals(cleanId, ignoreCase = true) }
             if (idx >= 0) {
-                if (item.id in protectedExamIds) continue
-                if (current[idx] != item) {
-                    current[idx] = item
+                if (cleanId.lowercase() in normProtectedExamIds) continue
+                if (current[idx] != normalizedItem) {
+                    current[idx] = normalizedItem
                     changed = true
                 }
             } else {
-                current.add(item)
+                current.add(normalizedItem)
                 changed = true
             }
         }
@@ -6601,29 +6643,48 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     fun mergeRemoteExamSubmissions(
         remoteSubmissions: List<ExamSubmission>,
-        protectedSubmissionIds: Set<String> = emptySet()
+        protectedSubmissionIds: Set<String> = emptySet(),
+        protectedStudentIds: Set<String> = emptySet()
     ) {
         if (remoteSubmissions.isEmpty()) return
         val suppressedIds = appPreferences?.getSuppressedDefaultSubmissionIds() ?: emptySet()
+        val normProtectedSubIds = protectedSubmissionIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val normProtectedStudentIds = protectedStudentIds.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         val current = _examSubmissions.value.toMutableList()
         var changed = false
-        for (item in remoteSubmissions) {
+        for (rawItem in remoteSubmissions) {
+            val cleanId = rawItem.id.trim()
+            val cleanExamId = rawItem.examId.trim()
+            if (cleanId.isEmpty() || cleanExamId.isEmpty()) continue
+            val item = if (cleanId != rawItem.id || cleanExamId != rawItem.examId) {
+                rawItem.copy(id = cleanId, examId = cleanExamId)
+            } else rawItem
             if (item.id in suppressedIds) continue
-            if (isTombstoned(DeletedEntityKeys.exam(item.examId)) || isTombstoned(DeletedEntityKeys.student(item.studentId))) continue
-            if (item.id in protectedSubmissionIds) continue
-            val idx = current.indexOfFirst { it.id == item.id }
+            val examDeleted = isTombstoned(DeletedEntityKeys.exam(item.examId))
+            val studentDeleted = isTombstoned(DeletedEntityKeys.student(item.studentId.trim())) &&
+                item.studentId.trim().lowercase() !in normProtectedStudentIds
+            if (examDeleted || studentDeleted) continue
+            if (item.id in normProtectedSubIds) continue
+            val idx = current.indexOfFirst { it.id.trim() == item.id }
             if (idx >= 0) {
-                if (current[idx] != item) {
+                val local = current[idx]
+                // Never let a stale PENDING_REVIEW remote copy downgrade a locally GRADED submission
+                val localIsNewerGraded = local.gradingStatus == "GRADED" && item.gradingStatus != "GRADED"
+                if (!localIsNewerGraded && local != item) {
                     current[idx] = item
                     changed = true
                 }
             } else {
                 val supersededByProtectedLocal = current.any { local ->
-                    local.id in protectedSubmissionIds &&
-                        local.examId == item.examId && (
-                            (local.studentId.isNotBlank() && local.studentId.trim().equals(item.studentId.trim(), ignoreCase = true)) ||
-                                (local.studentName.isNotBlank() && local.studentName.trim().equals(item.studentName.trim(), ignoreCase = true))
-                            )
+                    val localSubId = local.id.trim()
+                    val sameStudent = (local.studentId.isNotBlank() && (
+                        local.studentId.trim().equals(item.studentId.trim(), ignoreCase = true) ||
+                            (local.studentId.trim().equals("std_001", ignoreCase = true) && item.studentId.trim().equals("stu_alex_1", ignoreCase = true)) ||
+                            (local.studentId.trim().equals("stu_alex_1", ignoreCase = true) && item.studentId.trim().equals("std_001", ignoreCase = true))
+                        )) || (local.studentName.isNotBlank() && local.studentName.trim().equals(item.studentName.trim(), ignoreCase = true))
+                    localSubId in normProtectedSubIds &&
+                        local.examId.trim().equals(item.examId, ignoreCase = true) &&
+                        sameStudent
                 }
                 if (!supersededByProtectedLocal) {
                     current.add(item)

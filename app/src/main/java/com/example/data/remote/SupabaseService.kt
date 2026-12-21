@@ -3738,8 +3738,18 @@ class SupabaseService {
         val list = mutableListOf<Exam>()
         val seenIds = mutableSetOf<String>()
 
+        fun optNonBlankText(obj: JSONObject, key1: String, key2: String = "", default: String = ""): String {
+            val v1 = if (obj.has(key1) && !obj.isNull(key1)) obj.optString(key1, "").trim() else ""
+            if (v1.isNotEmpty() && !v1.equals("null", ignoreCase = true)) return v1
+            if (key2.isNotEmpty()) {
+                val v2 = if (obj.has(key2) && !obj.isNull(key2)) obj.optString(key2, "").trim() else ""
+                if (v2.isNotEmpty() && !v2.equals("null", ignoreCase = true)) return v2
+            }
+            return default
+        }
+
         fun parseExamJson(obj: JSONObject, fallbackId: String = ""): Exam? {
-            val id = obj.optString("id", fallbackId).ifBlank { return null }
+            val id = optNonBlankText(obj, "id", default = fallbackId.trim()).ifBlank { return null }
             val qArr = obj.optJSONArray("questions")
             val questions = mutableListOf<ExamQuestion>()
             if (qArr != null) {
@@ -3951,41 +3961,80 @@ class SupabaseService {
             put("teacher_feedback", submission.teacherFeedback)
         }
 
-        try {
-            val patchReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/exam_submissions?id=eq.$encodedSubId")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .addHeader("Prefer", "return=representation")
-                .patch(primarySubObj.toString().toRequestBody("application/json".toMediaType()))
-                .build()
+        // Clean minimal core payload fallback for older `exam_submissions` schemas without written/grading columns
+        val coreSubObj = JSONObject().apply {
+            put("id", submission.id)
+            put("exam_id", submission.examId)
+            put("exam_title", submission.examTitle)
+            put("student_id", submission.studentId)
+            put("student_name", submission.studentName)
+            put("student_class", submission.studentClass)
+            put("student_avatar", submission.studentAvatar)
+            put("selected_answers", answersObj)
+            put("score_obtained", submission.scoreObtained)
+            put("total_marks", submission.totalMarks)
+            put("percentage", submission.percentage)
+            put("is_passed", submission.isPassed)
+            put("grade", submission.grade)
+            put("performance_title", submission.performanceTitle)
+            put("time_taken_seconds", submission.timeTakenSeconds)
+            put("certificate_id", submission.certificateId)
+        }
 
-            var patched = false
-            client.newCall(patchReq).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string() ?: ""
-                    if (body.trim().startsWith("[") && body.trim() != "[]") {
-                        patched = true
-                        saved = true
-                    }
+        try {
+            fun patchPrimary(payload: JSONObject): Boolean {
+                val patchReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/exam_submissions?id=eq.$encodedSubId")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                return client.newCall(patchReq).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = resp.body?.string() ?: ""
+                        body.trim().startsWith("[") && body.trim() != "[]"
+                    } else false
                 }
             }
 
-            if (!patched) {
+            fun postPrimary(payload: JSONObject): Pair<Int, String> {
                 val postReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/exam_submissions")
+                    .url("$supabaseUrl/rest/v1/exam_submissions?on_conflict=id")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "resolution=merge-duplicates")
-                    .post(primarySubObj.toString().toRequestBody("application/json".toMediaType()))
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
                     .build()
+                return client.newCall(postReq).execute().use { resp ->
+                    resp.code to resp.body?.string().orEmpty()
+                }
+            }
 
-                client.newCall(postReq).execute().use { resp ->
-                    if (resp.isSuccessful) {
+            var patched = patchPrimary(primarySubObj)
+            if (patched) {
+                saved = true
+            } else {
+                var (code, body) = postPrimary(primarySubObj)
+                if (code in 200..299) {
+                    saved = true
+                } else if (code == 400) {
+                    recordError("saveExamSubmission(primary)", code, body)
+                    patched = patchPrimary(coreSubObj)
+                    if (patched) {
                         saved = true
                     } else {
-                        recordError("saveExamSubmission(primary)", resp.code, resp.body?.string().orEmpty())
+                        val retry = postPrimary(coreSubObj)
+                        code = retry.first
+                        body = retry.second
+                        if (code in 200..299) {
+                            saved = true
+                        } else {
+                            recordError("saveExamSubmission(core)", code, body)
+                        }
                     }
+                } else {
+                    recordError("saveExamSubmission(primary)", code, body)
                 }
             }
         } catch (e: Exception) {
@@ -3993,24 +4042,60 @@ class SupabaseService {
         }
 
         try {
-            cleanSyncRows("SUBMISSION_SYNC", submission.id)
-            val evalObj = JSONObject().apply {
-                put("student_id", "SUBMISSION_SYNC")
-                put("target_phrase", submission.id)
+            val patchPayload = JSONObject().apply {
                 put("spoken_text", submission.examId)
                 put("feedback", subSyncObj.toString())
                 put("overall_score", submission.percentage)
             }
-            val postReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations")
+            val patchSyncReq = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&target_phrase=eq.$encodedSubId")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
-            client.newCall(postReq).execute().use { resp ->
-                if (resp.isSuccessful) saved = true
+
+            var syncPatched = false
+            client.newCall(patchSyncReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    if (body.trim().startsWith("[") && body.trim() != "[]") {
+                        syncPatched = true
+                        saved = true
+                    }
+                }
             }
-        } catch (_: Exception) {}
+
+            if (!syncPatched) {
+                cleanSyncRows("SUBMISSION_SYNC", submission.id)
+                val evalObj = JSONObject().apply {
+                    put("student_id", "SUBMISSION_SYNC")
+                    put("target_phrase", submission.id)
+                    put("spoken_text", submission.examId)
+                    put("feedback", subSyncObj.toString())
+                    put("pronunciation_score", 100)
+                    put("fluency_score", 100)
+                    put("grammar_score", 100)
+                    put("vocabulary_score", 100)
+                    put("overall_score", submission.percentage)
+                }
+                val postReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(postReq).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        saved = true
+                    } else {
+                        recordError("saveExamSubmission(sync)", resp.code, resp.body?.string().orEmpty())
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            recordException("saveExamSubmission(sync)", e)
+        }
 
         saved
     }
@@ -4020,8 +4105,19 @@ class SupabaseService {
         val list = mutableListOf<ExamSubmission>()
         val seenIds = mutableSetOf<String>()
 
-        fun parseSubJson(obj: JSONObject, fallbackId: String = ""): ExamSubmission? {
-            val id = obj.optString("id", fallbackId).ifBlank { return null }
+        fun optNonBlankText(obj: JSONObject, key1: String, key2: String = "", default: String = ""): String {
+            val v1 = if (obj.has(key1) && !obj.isNull(key1)) obj.optString(key1, "").trim() else ""
+            if (v1.isNotEmpty() && !v1.equals("null", ignoreCase = true)) return v1
+            if (key2.isNotEmpty()) {
+                val v2 = if (obj.has(key2) && !obj.isNull(key2)) obj.optString(key2, "").trim() else ""
+                if (v2.isNotEmpty() && !v2.equals("null", ignoreCase = true)) return v2
+            }
+            return default
+        }
+
+        fun parseSubJson(obj: JSONObject, fallbackId: String = "", fallbackExamId: String = ""): ExamSubmission? {
+            val id = optNonBlankText(obj, "id", default = fallbackId.trim()).ifBlank { return null }
+            val examId = optNonBlankText(obj, "examId", "exam_id", default = fallbackExamId.trim()).ifBlank { return null }
             val ansObj = obj.optJSONObject("selected_answers") ?: obj.optJSONObject("selectedAnswers")
             val answers = mutableMapOf<String, Int>()
             if (ansObj != null) {
@@ -4039,77 +4135,89 @@ class SupabaseService {
             }
             return ExamSubmission(
                 id = id,
-                examId = obj.optString("examId", obj.optString("exam_id", "")),
-                examTitle = obj.optString("examTitle", obj.optString("exam_title", "")),
-                studentId = obj.optString("studentId", obj.optString("student_id", "")),
-                studentName = obj.optString("studentName", obj.optString("student_name", "")),
-                studentClass = obj.optString("studentClass", obj.optString("student_class", "Class 10")),
-                studentAvatar = obj.optString("studentAvatar", obj.optString("student_avatar", "🎓")),
+                examId = examId,
+                examTitle = optNonBlankText(obj, "examTitle", "exam_title"),
+                studentId = optNonBlankText(obj, "studentId", "student_id"),
+                studentName = optNonBlankText(obj, "studentName", "student_name"),
+                studentClass = optNonBlankText(obj, "studentClass", "student_class", "Class 10"),
+                studentAvatar = optNonBlankText(obj, "studentAvatar", "student_avatar", "🎓"),
                 selectedAnswers = answers,
                 writtenAnswers = writtenAnswers,
                 longAnswerScores = longAnswerScores,
-                gradingStatus = obj.optString("gradingStatus", obj.optString("grading_status", "AUTO_GRADED")),
-                teacherFeedback = obj.optString("teacherFeedback", obj.optString("teacher_feedback", "")),
+                gradingStatus = optNonBlankText(obj, "gradingStatus", "grading_status", "AUTO_GRADED"),
+                teacherFeedback = optNonBlankText(obj, "teacherFeedback", "teacher_feedback"),
                 scoreObtained = if (obj.has("scoreObtained")) obj.optInt("scoreObtained", 0) else obj.optInt("score_obtained", 0),
                 totalMarks = if (obj.has("totalMarks")) obj.optInt("totalMarks", 50) else obj.optInt("total_marks", 50),
                 percentage = obj.optInt("percentage", 0),
                 isPassed = if (obj.has("isPassed")) obj.optBoolean("isPassed", false) else obj.optBoolean("is_passed", false),
-                grade = ExamSubmission.normalizeGrade(obj.optString("grade", "B"), obj.optInt("percentage", 0)),
-                performanceTitle = obj.optString("performanceTitle", obj.optString("performance_title", "Academic Distinction")),
+                grade = ExamSubmission.normalizeGrade(optNonBlankText(obj, "grade", default = "B"), obj.optInt("percentage", 0)),
+                performanceTitle = optNonBlankText(obj, "performanceTitle", "performance_title", "Academic Distinction"),
                 timeTakenSeconds = if (obj.has("timeTakenSeconds")) obj.optInt("timeTakenSeconds", 0) else obj.optInt("time_taken_seconds", 0),
-                completedAt = obj.optString("completedAt", obj.optString("completed_at", "Today")),
-                certificateId = obj.optString("certificateId", obj.optString("certificate_id", "SPK-EXM-0000"))
+                completedAt = optNonBlankText(obj, "completedAt", "completed_at", "Today"),
+                certificateId = optNonBlankText(obj, "certificateId", "certificate_id", "SPK-EXM-0000")
             )
         }
 
-        try {
-            val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/exam_submissions?select=*&limit=500")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val array = JSONArray(resp.body?.string() ?: "")
-                    for (i in 0 until array.length()) {
-                        val sub = parseSubJson(array.getJSONObject(i))
-                        if (sub != null && seenIds.add(sub.id)) list.add(sub)
+        fun getJsonArrayWithFallback(primaryUrl: String, fallbackUrl: String): JSONArray? {
+            for (url in listOf(primaryUrl, fallbackUrl)) {
+                val req = Request.Builder()
+                    .url(url)
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        return JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
                     }
+                }
+            }
+            return null
+        }
+
+        try {
+            val array = getJsonArrayWithFallback(
+                primaryUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*&order=completed_at.desc.nullslast&limit=500",
+                fallbackUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*&limit=500"
+            )
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val sub = parseSubJson(array.getJSONObject(i))
+                    if (sub != null && seenIds.add(sub.id)) list.add(sub)
                 }
             }
         } catch (_: Exception) {}
 
         try {
-            val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=*&limit=500")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val array = JSONArray(resp.body?.string() ?: "")
-                    for (i in 0 until array.length()) {
-                        val row = array.getJSONObject(i)
-                        val feedback = row.optString("feedback", "")
-                        val targetId = row.optString("target_phrase", "")
-                        if (feedback.isNotBlank()) {
-                            try {
-                                val obj = JSONObject(feedback)
-                                val sub = parseSubJson(obj, targetId)
-                                if (sub != null) {
-                                    if (seenIds.add(sub.id)) {
-                                        list.add(sub)
-                                    } else {
-                                        val existingIdx = list.indexOfFirst { it.id == sub.id }
-                                        if (existingIdx >= 0) {
+            val array = getJsonArrayWithFallback(
+                primaryUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=*&order=created_at.desc&limit=500",
+                fallbackUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=*&limit=500"
+            )
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.getJSONObject(i)
+                    val feedback = row.optString("feedback", "")
+                    val targetId = row.optString("target_phrase", "")
+                    val spokenExamId = row.optString("spoken_text", "")
+                    if (feedback.isNotBlank()) {
+                        try {
+                            val obj = JSONObject(feedback)
+                            val sub = parseSubJson(obj, targetId, spokenExamId)
+                            if (sub != null) {
+                                if (seenIds.add(sub.id)) {
+                                    list.add(sub)
+                                } else {
+                                    val existingIdx = list.indexOfFirst { it.id == sub.id }
+                                    if (existingIdx >= 0) {
+                                        val existing = list[existingIdx]
+                                        val existingIsGraded = existing.gradingStatus == "GRADED" && sub.gradingStatus != "GRADED"
+                                        if (!existingIsGraded) {
                                             list[existingIdx] = sub
                                         }
                                     }
                                 }
-                            } catch (_: Exception) {}
-                        }
+                            }
+                        } catch (_: Exception) {}
                     }
                 }
             }

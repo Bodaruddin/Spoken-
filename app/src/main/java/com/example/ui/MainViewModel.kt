@@ -122,6 +122,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val pendingVocabSyncMutex = Mutex()
     private val cloudSyncMutex = Mutex()
+    private val examSyncMutex = Mutex()
+    private val submissionUploadMutex = Mutex()
     @Volatile
     private var lastCloudSyncMillis: Long = 0L
 
@@ -315,17 +317,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun protectedSubmissionStudentIds(): Set<String> = buildSet {
+        val user = repository.currentUser.value
+        if (user.role == Role.STUDENT && user.id.isNotBlank()) {
+            add(user.id.trim())
+        }
+        val savedUser = appPreferences.getSavedUser()
+        if (savedUser?.role == Role.STUDENT && savedUser.id.isNotBlank()) {
+            add(savedUser.id.trim())
+        }
+        if (isAdminSession.value) {
+            add("std_001")
+            add("stu_alex_1")
+        }
+    }
+
     private suspend fun flushPendingExamSubmissionSyncs() {
         if (!supabaseService.isConfigured()) return
-        val pendingIds = appPreferences.getPendingExamSubmissionSyncIds()
-        if (pendingIds.isEmpty()) return
-        val byId = repository.examSubmissions.value.associateBy { it.id }
-        for (id in pendingIds) {
-            val item = byId[id]
-            if (item == null) {
-                appPreferences.removePendingExamSubmissionSyncId(id)
-            } else if (supabaseService.saveExamSubmission(item)) {
-                appPreferences.removePendingExamSubmissionSyncId(id)
+        submissionUploadMutex.withLock {
+            val pendingIds = appPreferences.getPendingExamSubmissionSyncIds()
+            if (pendingIds.isEmpty()) return
+            val byId = repository.examSubmissions.value.associateBy { it.id.trim() }
+            for (id in pendingIds) {
+                val cleanId = id.trim()
+                val item = byId[cleanId]
+                if (item == null) {
+                    appPreferences.removePendingExamSubmissionSyncId(cleanId)
+                } else if (supabaseService.saveExamSubmission(item)) {
+                    appPreferences.removePendingExamSubmissionSyncId(cleanId)
+                }
             }
         }
     }
@@ -411,13 +431,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val effectiveDeleted = remoteDeleted - staleEmailTombstones
+                val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
+                val protectedStdIds = protectedSubmissionStudentIds()
                 withContext(Dispatchers.Main) {
                     if (staleEmailTombstones.isNotEmpty()) {
                         repository.clearDeletedTombstones(staleEmailTombstones)
                         appPreferences.removePendingDeletedTombstones(staleEmailTombstones)
                     }
                     if (effectiveDeleted.isNotEmpty()) {
-                        repository.applyDeletedTombstones(effectiveDeleted)
+                        repository.applyDeletedTombstones(
+                            remoteKeys = effectiveDeleted,
+                            protectedSubmissionIds = protectedSubIds,
+                            protectedStudentIds = protectedStdIds
+                        )
                     }
                 }
                 if (staleEmailTombstones.isNotEmpty()) {
@@ -430,8 +456,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (remoteStudents.isNotEmpty()) {
+                val pendingStudentIds = appPreferences.getPendingStudentSyncs().map { it.id }.toSet()
                 withContext(Dispatchers.Main) {
-                    val activeResets = repository.mergeRemoteStudents(remoteStudents)
+                    val activeResets = repository.mergeRemoteStudents(
+                        remoteStudents = remoteStudents,
+                        protectedStudentIds = pendingStudentIds
+                    )
                     if (activeResets.isNotEmpty()) {
                         resetStudentPanelViewModelState()
                     }
@@ -570,24 +600,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (_: Exception) { }
-            try {
-                val remoteExams = supabaseService.fetchExams()
-                if (remoteExams.isNotEmpty()) {
-                    val protectedExamIds = appPreferences.getPendingExamSyncIds()
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExams(remoteExams, protectedExamIds)
+            examSyncMutex.withLock {
+                try { flushPendingExamSyncs() } catch (_: Exception) { }
+                try { flushPendingExamSubmissionSyncs() } catch (_: Exception) { }
+                try {
+                    val remoteExams = supabaseService.fetchExams()
+                    if (remoteExams.isNotEmpty()) {
+                        val protectedExamIds = appPreferences.getPendingExamSyncIds()
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                        }
                     }
-                }
-            } catch (_: Exception) { }
-            try {
-                val remoteSubmissions = supabaseService.fetchExamSubmissions()
-                if (remoteSubmissions.isNotEmpty()) {
-                    val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExamSubmissions(remoteSubmissions, protectedSubmissionIds)
+                } catch (_: Exception) { }
+                try {
+                    val remoteSubmissions = supabaseService.fetchExamSubmissions()
+                    if (remoteSubmissions.isNotEmpty()) {
+                        val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
+                        val protectedStudentIds = protectedSubmissionStudentIds()
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteExamSubmissions(
+                                remoteSubmissions = remoteSubmissions,
+                                protectedSubmissionIds = protectedSubmissionIds,
+                                protectedStudentIds = protectedStudentIds
+                            )
+                        }
                     }
-                }
-            } catch (_: Exception) { }
+                } catch (_: Exception) { }
+            }
             lastCloudSyncMillis = System.currentTimeMillis()
             _lastCloudSyncAtMillis.value = lastCloudSyncMillis
             _lastCloudSyncError.value = supabaseService.lastSyncError
@@ -604,8 +643,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 flushPendingDeletedTombstones()
                 val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
                 if (remoteDeleted.isNotEmpty()) {
+                    val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
+                    val protectedStdIds = protectedSubmissionStudentIds()
                     withContext(Dispatchers.Main) {
-                        repository.applyDeletedTombstones(remoteDeleted)
+                        repository.applyDeletedTombstones(
+                            remoteKeys = remoteDeleted,
+                            protectedSubmissionIds = protectedSubIds,
+                            protectedStudentIds = protectedStdIds
+                        )
                     }
                 }
                 flushPendingGameChallengeSyncs()
@@ -622,35 +667,48 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshExamsFromCloud() {
         if (!supabaseService.isConfigured()) return
         viewModelScope.launch(Dispatchers.IO) {
-            try {
-                flushPendingDeletedTombstones()
-                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
-                if (remoteDeleted.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.applyDeletedTombstones(remoteDeleted)
+            examSyncMutex.withLock {
+                try {
+                    flushPendingDeletedTombstones()
+                    val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                    if (remoteDeleted.isNotEmpty()) {
+                        val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
+                        val protectedStdIds = protectedSubmissionStudentIds()
+                        withContext(Dispatchers.Main) {
+                            repository.applyDeletedTombstones(
+                                remoteKeys = remoteDeleted,
+                                protectedSubmissionIds = protectedSubIds,
+                                protectedStudentIds = protectedStdIds
+                            )
+                        }
                     }
-                }
-            } catch (_: Exception) {}
-            try { flushPendingExamSyncs() } catch (_: Exception) {}
-            try { flushPendingExamSubmissionSyncs() } catch (_: Exception) {}
-            try {
-                val remoteExams = supabaseService.fetchExams()
-                if (remoteExams.isNotEmpty()) {
-                    val protectedExamIds = appPreferences.getPendingExamSyncIds()
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                } catch (_: Exception) {}
+                try { flushPendingExamSyncs() } catch (_: Exception) {}
+                try { flushPendingExamSubmissionSyncs() } catch (_: Exception) {}
+                try {
+                    val remoteExams = supabaseService.fetchExams()
+                    if (remoteExams.isNotEmpty()) {
+                        val protectedExamIds = appPreferences.getPendingExamSyncIds()
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                        }
                     }
-                }
-            } catch (_: Exception) {}
-            try {
-                val remoteSubmissions = supabaseService.fetchExamSubmissions()
-                if (remoteSubmissions.isNotEmpty()) {
-                    val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExamSubmissions(remoteSubmissions, protectedSubmissionIds)
+                } catch (_: Exception) {}
+                try {
+                    val remoteSubmissions = supabaseService.fetchExamSubmissions()
+                    if (remoteSubmissions.isNotEmpty()) {
+                        val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
+                        val protectedStudentIds = protectedSubmissionStudentIds()
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteExamSubmissions(
+                                remoteSubmissions = remoteSubmissions,
+                                protectedSubmissionIds = protectedSubmissionIds,
+                                protectedStudentIds = protectedStudentIds
+                            )
+                        }
                     }
-                }
-            } catch (_: Exception) {}
+                } catch (_: Exception) {}
+            }
         }
     }
 
@@ -1100,6 +1158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         writtenAnswers: Map<String, String> = emptyMap()
     ): ExamSubmission {
         val student = currentUser.value
+        val fallbackExam = _activeStudentExam.value?.takeIf { it.id.trim() == examId.trim() }
         val submission = repository.submitExam(
             examId = examId,
             studentId = student.id,
@@ -1108,14 +1167,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             studentAvatar = student.avatarEmoji,
             selectedAnswers = selectedAnswers,
             timeTakenSeconds = timeTakenSeconds,
-            writtenAnswers = writtenAnswers
+            writtenAnswers = writtenAnswers,
+            fallbackExam = fallbackExam
         )
         appPreferences.enqueuePendingExamSubmissionSyncId(submission.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    val ok = supabaseService.saveExamSubmission(submission)
-                    if (ok) appPreferences.removePendingExamSubmissionSyncId(submission.id)
+                    submissionUploadMutex.withLock {
+                        val ok = supabaseService.saveExamSubmission(submission)
+                        if (ok) appPreferences.removePendingExamSubmissionSyncId(submission.id)
+                    }
                 } catch (_: Exception) {}
             }
         }
@@ -1137,8 +1199,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (supabaseService.isConfigured()) {
                 viewModelScope.launch(Dispatchers.IO) {
                     try {
-                        val ok = supabaseService.saveExamSubmission(graded)
-                        if (ok) appPreferences.removePendingExamSubmissionSyncId(graded.id)
+                        submissionUploadMutex.withLock {
+                            val ok = supabaseService.saveExamSubmission(graded)
+                            if (ok) appPreferences.removePendingExamSubmissionSyncId(graded.id)
+                        }
                     } catch (_: Exception) {}
                 }
             }

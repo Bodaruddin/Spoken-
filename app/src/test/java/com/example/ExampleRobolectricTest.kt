@@ -1935,4 +1935,213 @@ class ExampleRobolectricTest {
     assertNotNull(syncedLevel)
     assertEquals(3, syncedLevel?.missions?.size)
   }
+
+  @Test
+  fun `submitted exam persists across restart and survives stale student tombstone and remote sync`() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    app.getSharedPreferences("linguaquest_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+    val prefs = AppPreferences(app)
+
+    val now = System.currentTimeMillis()
+    val liveExam = com.example.data.model.Exam(
+      id = "exm_english_app_99",
+      title = "English App",
+      description = "Complete all multiple choice questions within the allotted time.",
+      teacherName = "Dean Arthur Pendelton",
+      targetClass = "All Classes",
+      subjectCategory = "English Grammar",
+      durationMinutes = 15,
+      totalMarks = 25,
+      passingPercentage = 60,
+      questions = listOf(
+        com.example.data.model.ExamQuestion(
+          id = "q1",
+          question = "Choose the correct verb form: She ___ to school.",
+          options = listOf("go", "goes", "going", "gone"),
+          correctOptionIndex = 1,
+          marks = 25
+        )
+      ),
+      isPublished = true,
+      availableFromMillis = now - 60_000L,
+      availableUntilMillis = now + 15 * 60_000L
+    )
+
+    // 1. Seed live exam and submit as std_001 (Alex Morgan)
+    val repo = com.example.data.repository.LinguaQuestRepository(prefs)
+    prefs.saveExams(listOf(liveExam) + repo.exams.value.filterNot { it.id == liveExam.id })
+    repo.mergeRemoteExams(listOf(liveExam))
+
+    val submission = repo.submitExam(
+      examId = liveExam.id,
+      studentId = "std_001",
+      studentName = "Alex Morgan",
+      studentClass = "Class 10",
+      studentAvatar = "🎓",
+      selectedAnswers = mapOf("q1" to 1),
+      timeTakenSeconds = 95,
+      fallbackExam = liveExam
+    )
+    assertEquals(liveExam.id, submission.examId)
+    assertEquals(25, submission.scoreObtained)
+    assertTrue(submission.isPassed)
+    prefs.enqueuePendingExamSubmissionSyncId(submission.id)
+
+    // 2. Simulate full app restart with a fresh repository reading only SharedPreferences
+    val restartedRepo = com.example.data.repository.LinguaQuestRepository(prefs)
+    val protectedSubIds = prefs.getPendingExamSubmissionSyncIds()
+    val protectedStdIds = setOf("std_001", "stu_alex_1")
+
+    // 3. Apply a stale remote tombstone for STUDENT:std_001 and merge remote exam + submission snapshots
+    restartedRepo.applyDeletedTombstones(
+      remoteKeys = setOf(com.example.util.DeletedEntityKeys.student("std_001")),
+      protectedSubmissionIds = protectedSubIds,
+      protectedStudentIds = protectedStdIds
+    )
+    restartedRepo.mergeRemoteExams(listOf(liveExam.copy(title = "English App ")))
+    restartedRepo.mergeRemoteExamSubmissions(
+      remoteSubmissions = listOf(
+        submission.copy(id = "sub_remote_older", examId = " ${liveExam.id} ", scoreObtained = 10)
+      ),
+      protectedSubmissionIds = protectedSubIds,
+      protectedStudentIds = protectedStdIds
+    )
+
+    // 4. Verify the submission survived, matches the student, and removes the exam from pending list
+    val surviving = restartedRepo.examSubmissions.value.firstOrNull { it.examId.trim() == liveExam.id }
+    assertNotNull("Expected submitted exam to survive restart and stale student tombstone", surviving)
+    assertEquals(submission.id, surviving?.id)
+    assertTrue(
+      com.example.ui.screens.student.isSubmissionForStudent(
+        submission = surviving!!,
+        studentId = "std_001",
+        studentName = "Alex Morgan"
+      )
+    )
+    val pendingExams = com.example.ui.screens.student.getPendingStudentExams(
+      exams = restartedRepo.exams.value,
+      examSubmissions = restartedRepo.examSubmissions.value,
+      studentId = "std_001",
+      studentName = "Alex Morgan",
+      studentClass = "Class 10",
+      currentTimeMillis = now
+    )
+    assertTrue(
+      "Submitted exam should not appear as pending/live after restart",
+      pendingExams.none { it.id == liveExam.id }
+    )
+
+    // 5. Verify submitting with fallbackExam when examId is not yet in _exams.value preserves fallbackExam.id
+    val missingExam = liveExam.copy(id = "exm_missing_local_42", title = "Fallback Exam Test")
+    val fallbackSub = restartedRepo.submitExam(
+      examId = missingExam.id,
+      studentId = "std_001",
+      studentName = "Alex Morgan",
+      studentClass = "Class 10",
+      studentAvatar = "🎓",
+      selectedAnswers = mapOf("q1" to 1),
+      timeTakenSeconds = 40,
+      fallbackExam = missingExam
+    )
+    assertEquals("exm_missing_local_42", fallbackSub.examId)
+    assertEquals("Fallback Exam Test", fallbackSub.examTitle)
+    assertEquals(25, fallbackSub.scoreObtained)
+    assertTrue(fallbackSub.isPassed)
+  }
+
+  @Test
+  fun `submitted exam survives non-reset remote class mismatch legacy store wipe and graded downgrade`() {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    app.getSharedPreferences("speakly_local_db", Context.MODE_PRIVATE).edit().clear().commit()
+    app.getSharedPreferences("speakly_exam_submissions_db", Context.MODE_PRIVATE).edit().clear().commit()
+    val prefs = AppPreferences(app)
+
+    val now = System.currentTimeMillis()
+    val liveExam = com.example.data.model.Exam(
+      id = "exm_English_App_101",
+      title = "English App",
+      description = "Complete all multiple choice questions within the allotted time.",
+      teacherName = "Dean Arthur Pendelton",
+      targetClass = "All Classes",
+      subjectCategory = "English Grammar",
+      durationMinutes = 15,
+      totalMarks = 25,
+      passingPercentage = 60,
+      questions = listOf(
+        com.example.data.model.ExamQuestion(
+          id = "q1",
+          question = "She ___ to school every day.",
+          options = listOf("go", "goes", "going", "gone"),
+          correctOptionIndex = 1,
+          marks = 25
+        )
+      ),
+      isPublished = true,
+      availableFromMillis = now - 60_000L,
+      availableUntilMillis = now + 15 * 60_000L
+    )
+
+    val repo = com.example.data.repository.LinguaQuestRepository(prefs)
+    repo.mergeRemoteExams(listOf(liveExam))
+
+    val submission = repo.submitExam(
+      examId = liveExam.id,
+      studentId = "std_001",
+      studentName = "Alex Morgan",
+      studentClass = "Class 10",
+      studentAvatar = "🎓",
+      selectedAnswers = mapOf("q1" to 1),
+      timeTakenSeconds = 80,
+      fallbackExam = liveExam
+    )
+    // Persist a locally GRADED version of the submission
+    val gradedSubmission = submission.copy(gradingStatus = "GRADED", teacherFeedback = "Great job!")
+    prefs.saveExamSubmissions(listOf(gradedSubmission) + repo.examSubmissions.value.filterNot { it.id == submission.id })
+
+    // Corrupt/wipe ONLY the legacy speakly_local_db submission key to verify isolated store recovery
+    app.getSharedPreferences("speakly_local_db", Context.MODE_PRIVATE)
+      .edit()
+      .putString("key_exam_submissions", "{broken_json")
+      .commit()
+
+    // Simulate full app restart
+    val restartedRepo = com.example.data.repository.LinguaQuestRepository(prefs)
+    val alex = restartedRepo.adminStudents.value.first { it.id == "std_001" }
+
+    // 1. Merge non-reset remote student records with differing/whitespace class labels and "All Classes"
+    val resetsFromClassMismatch = restartedRepo.mergeRemoteStudents(
+      listOf(
+        alex.copy(batch = "  Class 9 ", xpPoints = 1450, streakDays = 5, speakingScore = 82),
+        alex.copy(batch = "All Classes", xpPoints = 1450, streakDays = 5, speakingScore = 82)
+      )
+    )
+    assertTrue("Non-reset remote class mismatch must not trigger destructive reset", resetsFromClassMismatch.isEmpty())
+
+    // 2. Merge remote exam with altered casing/whitespace in ID
+    restartedRepo.mergeRemoteExams(listOf(liveExam.copy(id = "  exm_english_app_101  ")))
+
+    // 3. Attempt to downgrade locally GRADED submission with a stale PENDING_REVIEW remote copy
+    restartedRepo.mergeRemoteExamSubmissions(
+      remoteSubmissions = listOf(gradedSubmission.copy(gradingStatus = "PENDING_REVIEW", teacherFeedback = ""))
+    )
+
+    // 4. Verify recovered submission survived, stayed GRADED, and keeps exam out of pending/live list
+    val recovered = restartedRepo.examSubmissions.value.firstOrNull { it.id == submission.id }
+    assertNotNull("Expected submission to recover from speakly_exam_submissions_db", recovered)
+    assertEquals("GRADED", recovered?.gradingStatus)
+    assertEquals("Great job!", recovered?.teacherFeedback)
+
+    val pendingExams = com.example.ui.screens.student.getPendingStudentExams(
+      exams = restartedRepo.exams.value,
+      examSubmissions = restartedRepo.examSubmissions.value,
+      studentId = "std_001",
+      studentName = "Alex Morgan",
+      studentClass = "Class 10",
+      currentTimeMillis = now
+    )
+    assertTrue(
+      "Submitted exam must remain excluded from pending/live exams after restart and case mismatch",
+      pendingExams.none { it.id.trim().equals(liveExam.id, ignoreCase = true) }
+    )
+  }
 }

@@ -11,9 +11,12 @@ import org.json.JSONObject
 class AppPreferences(context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val examSubmissionsPrefs: SharedPreferences =
+        context.getSharedPreferences(EXAM_SUBMISSIONS_PREFS_NAME, Context.MODE_PRIVATE)
 
     companion object {
         private const val PREFS_NAME = "speakly_local_db"
+        private const val EXAM_SUBMISSIONS_PREFS_NAME = "speakly_exam_submissions_db"
 
         // Session Keys
         private const val KEY_IS_LOGGED_IN = "key_is_logged_in"
@@ -155,7 +158,7 @@ class AppPreferences(context: Context) {
         if (sanitizedUser.role == Role.ADMIN) {
             editor.putBoolean(KEY_IS_ADMIN_SESSION, true)
         }
-        editor.apply()
+        editor.commit()
     }
 
     fun setAdminSession(isAdmin: Boolean) {
@@ -399,8 +402,11 @@ class AppPreferences(context: Context) {
             for (exam in exams) {
                 array.put(examToJson(exam))
             }
-            prefs.edit().putString(KEY_EXAMS_LIST, array.toString()).apply()
-        } catch (_: Exception) {}
+            val ok = prefs.edit().putString(KEY_EXAMS_LIST, array.toString()).commit()
+            if (!ok) android.util.Log.e("AppPreferences", "saveExams commit returned false (count=${exams.size})")
+        } catch (e: Exception) {
+            android.util.Log.e("AppPreferences", "saveExams failed", e)
+        }
     }
 
     fun getExams(): List<Exam>? {
@@ -409,10 +415,15 @@ class AppPreferences(context: Context) {
             val array = JSONArray(raw)
             val list = mutableListOf<Exam>()
             for (i in 0 until array.length()) {
-                list.add(jsonToExam(array.getJSONObject(i)))
+                try {
+                    list.add(jsonToExam(array.getJSONObject(i)))
+                } catch (e: Exception) {
+                    android.util.Log.e("AppPreferences", "Skipping corrupt exam entry at index $i", e)
+                }
             }
             list
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.e("AppPreferences", "getExams failed", e)
             null
         }
     }
@@ -423,24 +434,54 @@ class AppPreferences(context: Context) {
             for (sub in submissions) {
                 array.put(submissionToJson(sub))
             }
-            prefs.edit().putString(KEY_EXAM_SUBMISSIONS, array.toString()).commit()
-        } catch (_: Exception) {}
+            val payload = array.toString()
+            val isolatedOk = examSubmissionsPrefs.edit().putString(KEY_EXAM_SUBMISSIONS, payload).commit()
+            if (!isolatedOk) {
+                android.util.Log.e("AppPreferences", "saveExamSubmissions isolated commit returned false (count=${submissions.size})")
+            }
+            val legacyOk = prefs.edit().putString(KEY_EXAM_SUBMISSIONS, payload).commit()
+            if (!legacyOk) {
+                android.util.Log.e("AppPreferences", "saveExamSubmissions legacy commit returned false (count=${submissions.size})")
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("AppPreferences", "saveExamSubmissions failed", e)
+        }
     }
 
     fun getExamSubmissions(): List<ExamSubmission>? {
-        val raw = prefs.getString(KEY_EXAM_SUBMISSIONS, null) ?: return null
-        return try {
-            val array = JSONArray(raw)
-            val list = mutableListOf<ExamSubmission>()
-            for (i in 0 until array.length()) {
-                try {
-                    list.add(jsonToSubmission(array.getJSONObject(i)))
-                } catch (_: Exception) {}
+        fun parseRaw(raw: String): List<ExamSubmission>? {
+            return try {
+                val array = JSONArray(raw)
+                val list = mutableListOf<ExamSubmission>()
+                for (i in 0 until array.length()) {
+                    try {
+                        val parsed = jsonToSubmission(array.getJSONObject(i))
+                        if (parsed.id.isNotBlank() && parsed.examId.isNotBlank()) {
+                            list.add(parsed)
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("AppPreferences", "Skipping corrupt exam submission entry at index $i", e)
+                    }
+                }
+                list
+            } catch (e: Exception) {
+                android.util.Log.e("AppPreferences", "getExamSubmissions parse failed", e)
+                null
             }
-            list
-        } catch (_: Exception) {
+        }
+
+        val isolatedRaw = if (examSubmissionsPrefs.contains(KEY_EXAM_SUBMISSIONS)) {
+            examSubmissionsPrefs.getString(KEY_EXAM_SUBMISSIONS, null)
+        } else {
             null
         }
+        if (isolatedRaw != null) {
+            val parsedIsolated = parseRaw(isolatedRaw)
+            if (parsedIsolated != null) return parsedIsolated
+        }
+
+        val legacyRaw = prefs.getString(KEY_EXAM_SUBMISSIONS, null) ?: return null
+        return parseRaw(legacyRaw)
     }
 
     // =========================================================================
@@ -1401,7 +1442,7 @@ class AppPreferences(context: Context) {
     }
 
     private fun jsonToSubmission(obj: JSONObject): ExamSubmission {
-        val answersObj = obj.optJSONObject("selectedAnswers")
+        val answersObj = obj.optJSONObject("selectedAnswers") ?: obj.optJSONObject("selected_answers")
         val selectedAnswers = mutableMapOf<String, Int>()
         if (answersObj != null) {
             val keys = answersObj.keys()
@@ -1410,7 +1451,7 @@ class AppPreferences(context: Context) {
                 selectedAnswers[k] = answersObj.optInt(k, 0)
             }
         }
-        val writtenObj = obj.optJSONObject("writtenAnswers")
+        val writtenObj = obj.optJSONObject("writtenAnswers") ?: obj.optJSONObject("written_answers")
         val writtenAnswers = mutableMapOf<String, String>()
         if (writtenObj != null) {
             val keys = writtenObj.keys()
@@ -1419,7 +1460,7 @@ class AppPreferences(context: Context) {
                 writtenAnswers[k] = writtenObj.optString(k, "")
             }
         }
-        val longScoresObj = obj.optJSONObject("longAnswerScores")
+        val longScoresObj = obj.optJSONObject("longAnswerScores") ?: obj.optJSONObject("long_answer_scores")
         val longAnswerScores = mutableMapOf<String, Int>()
         if (longScoresObj != null) {
             val keys = longScoresObj.keys()
@@ -1428,28 +1469,51 @@ class AppPreferences(context: Context) {
                 longAnswerScores[k] = longScoresObj.optInt(k, 0)
             }
         }
+        fun cleanStr(key: String, fallbackKey: String? = null, default: String = ""): String {
+            for (candidate in listOfNotNull(key, fallbackKey)) {
+                if (obj.has(candidate) && !obj.isNull(candidate)) {
+                    val raw = obj.optString(candidate, "").trim()
+                    if (raw.isNotEmpty() && !raw.equals("null", ignoreCase = true)) {
+                        return raw
+                    }
+                }
+            }
+            return default
+        }
+        fun optIntFallback(key: String, fallbackKey: String, default: Int): Int {
+            return when {
+                obj.has(key) && !obj.isNull(key) -> obj.optInt(key, default)
+                obj.has(fallbackKey) && !obj.isNull(fallbackKey) -> obj.optInt(fallbackKey, default)
+                else -> default
+            }
+        }
+        val percentage = optIntFallback("percentage", "percentage", 0)
         return ExamSubmission(
-            id = obj.optString("id", ""),
-            examId = obj.optString("examId", ""),
-            examTitle = obj.optString("examTitle", ""),
-            studentId = obj.optString("studentId", ""),
-            studentName = obj.optString("studentName", ""),
-            studentClass = obj.optString("studentClass", ""),
-            studentAvatar = obj.optString("studentAvatar", "🎓"),
+            id = cleanStr("id"),
+            examId = cleanStr("examId", "exam_id"),
+            examTitle = cleanStr("examTitle", "exam_title"),
+            studentId = cleanStr("studentId", "student_id"),
+            studentName = cleanStr("studentName", "student_name"),
+            studentClass = cleanStr("studentClass", "student_class"),
+            studentAvatar = cleanStr("studentAvatar", "student_avatar", "🎓"),
             selectedAnswers = selectedAnswers,
             writtenAnswers = writtenAnswers,
             longAnswerScores = longAnswerScores,
-            gradingStatus = obj.optString("gradingStatus", "AUTO_GRADED"),
-            teacherFeedback = obj.optString("teacherFeedback", ""),
-            scoreObtained = obj.optInt("scoreObtained", 0),
-            totalMarks = obj.optInt("totalMarks", 100),
-            percentage = obj.optInt("percentage", 0),
-            isPassed = obj.optBoolean("isPassed", false),
-            grade = ExamSubmission.normalizeGrade(obj.optString("grade", "C"), obj.optInt("percentage", 0)),
-            performanceTitle = obj.optString("performanceTitle", "Satisfactory"),
-            timeTakenSeconds = obj.optInt("timeTakenSeconds", 0),
-            completedAt = obj.optString("completedAt", "Today"),
-            certificateId = obj.optString("certificateId", "SPK-EXM-2026-0000")
+            gradingStatus = cleanStr("gradingStatus", "grading_status", "AUTO_GRADED"),
+            teacherFeedback = cleanStr("teacherFeedback", "teacher_feedback"),
+            scoreObtained = optIntFallback("scoreObtained", "score_obtained", 0),
+            totalMarks = optIntFallback("totalMarks", "total_marks", 100),
+            percentage = percentage,
+            isPassed = when {
+                obj.has("isPassed") && !obj.isNull("isPassed") -> obj.optBoolean("isPassed", false)
+                obj.has("is_passed") && !obj.isNull("is_passed") -> obj.optBoolean("is_passed", false)
+                else -> false
+            },
+            grade = ExamSubmission.normalizeGrade(cleanStr("grade", default = "C"), percentage),
+            performanceTitle = cleanStr("performanceTitle", "performance_title", "Satisfactory"),
+            timeTakenSeconds = optIntFallback("timeTakenSeconds", "time_taken_seconds", 0),
+            completedAt = cleanStr("completedAt", "completed_at", "Today"),
+            certificateId = cleanStr("certificateId", "certificate_id", "SPK-EXM-2026-0000")
         )
     }
 
@@ -2393,7 +2457,7 @@ class AppPreferences(context: Context) {
         existing.addAll(ids)
         val arr = JSONArray()
         existing.forEach { arr.put(it) }
-        prefs.edit().putString(KEY_SUPPRESSED_DEFAULT_SUBMISSIONS, arr.toString()).apply()
+        prefs.edit().putString(KEY_SUPPRESSED_DEFAULT_SUBMISSIONS, arr.toString()).commit()
     }
 
     fun getSuppressedDefaultSubmissionIds(): Set<String> {
