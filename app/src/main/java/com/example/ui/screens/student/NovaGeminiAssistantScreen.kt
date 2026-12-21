@@ -217,6 +217,7 @@ fun NovaGeminiAssistantScreen(
     }
 
     val studentProfile by viewModel.studentProfile.collectAsState()
+    val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
 
     Box(
         modifier = modifier
@@ -231,10 +232,9 @@ fun NovaGeminiAssistantScreen(
             Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
                 StudentBrandHeader(
                     xpPoints = studentProfile.xpPoints,
-                    notificationCount = 0,
+                    avatarRes = resolveStudentAvatarDrawable(selectedAvatarId),
                     lightTextOnDarkHeader = false,
-                    onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
-                    onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                    onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) }
                 )
             }
 

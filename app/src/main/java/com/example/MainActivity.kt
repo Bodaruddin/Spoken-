@@ -108,21 +108,15 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
         com.example.ui.screens.auth.LoginScreen(viewModel = viewModel)
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
-            val isStudentRole = currentUser.role == Role.STUDENT
+            val strongTopPurple = (currentUser.role == Role.STUDENT && currentStudentTab == StudentTab.HOME) ||
+                (currentUser.role == Role.ADMIN && currentAdminTab == com.example.ui.AdminTab.DASHBOARD) ||
+                (currentUser.role == Role.TEACHER && currentTeacherTab == com.example.ui.TeacherTab.DASHBOARD)
             Scaffold(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (isStudentRole) {
-                            Modifier.studentPastelBackground(
-                                strongTopPurple = currentStudentTab == StudentTab.HOME
-                            )
-                        } else {
-                            Modifier.premiumAppBackground()
-                        }
-                    ),
+                    .studentPastelBackground(strongTopPurple = strongTopPurple),
                 containerColor = Color.Transparent,
-                contentColor = if (isStudentRole) PastelTokens.DeepIndigoText else Color.White,
+                contentColor = PastelTokens.DeepIndigoText,
                 topBar = {
                     if (currentUser.role != Role.STUDENT) {
                         AppTopBar(
@@ -195,15 +189,15 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    when (currentUser.role) {
-                        Role.TEACHER -> {
-                            TeacherMainScreen(viewModel = viewModel)
-                        }
-                        Role.ADMIN -> {
-                            AdminMainScreen(viewModel = viewModel)
-                        }
-                        Role.STUDENT -> {
-                            StudentPastelScope {
+                    StudentPastelScope {
+                        when (currentUser.role) {
+                            Role.TEACHER -> {
+                                TeacherMainScreen(viewModel = viewModel)
+                            }
+                            Role.ADMIN -> {
+                                AdminMainScreen(viewModel = viewModel)
+                            }
+                            Role.STUDENT -> {
                                 when (currentStudentTab) {
                                     StudentTab.HOME -> StudentHomeScreen(viewModel = viewModel)
                                     StudentTab.EXAMS -> StudentExamsScreen(viewModel = viewModel)

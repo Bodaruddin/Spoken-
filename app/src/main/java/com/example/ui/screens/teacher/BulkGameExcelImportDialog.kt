@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,19 +34,20 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,23 +61,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.AdventureMissionType
 import com.example.data.model.VocabularyActivityType
 import com.example.ui.MainViewModel
-import com.example.ui.theme.CoralAccent
-import com.example.ui.theme.EmeraldSuccess
-import com.example.ui.theme.MutedGray
-import com.example.ui.theme.RoyalBlue
+import com.example.ui.theme.PastelGlassCard
+import com.example.ui.theme.PastelTokens
 import com.example.util.BulkImportGameType
 import com.example.util.GameExcelImportParser
 import com.example.util.ParsedGameImportRow
 
 /**
- * Reusable emerald-accented toolbar banner displayed on every Teacher Game tab
+ * Reusable mint-accented frosted glass toolbar banner displayed on every Teacher Game tab
  * so teachers can import .xlsx / .csv spreadsheets directly with one tap.
  */
 @Composable
@@ -87,10 +85,11 @@ fun BulkExcelImportBannerCard(
     testTag: String,
     onClick: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A).copy(alpha = 0.95f)),
-        border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.55f)),
+    PastelGlassCard(
+        shape = RoundedCornerShape(18.dp),
+        borderColor = PastelTokens.MintGreen.copy(alpha = 0.7f),
+        borderWidth = 1.2.dp,
+        elevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
@@ -114,14 +113,14 @@ fun BulkExcelImportBannerCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(EmeraldSuccess.copy(alpha = 0.18f))
-                        .border(1.dp, EmeraldSuccess.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                        .background(PastelTokens.TintGreenBg)
+                        .border(1.dp, PastelTokens.MintGreen.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.TableChart,
                         contentDescription = null,
-                        tint = EmeraldSuccess,
+                        tint = PastelTokens.MintGreenDeep,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -130,14 +129,14 @@ fun BulkExcelImportBannerCard(
                         text = title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.5.sp,
-                        color = Color.White,
+                        color = PastelTokens.DeepIndigoText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
+                        color = PastelTokens.MidVioletText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -146,7 +145,10 @@ fun BulkExcelImportBannerCard(
 
             Button(
                 onClick = onClick,
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White
+                ),
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier
@@ -184,9 +186,9 @@ fun BulkExcelInlineCallout(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF059669).copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(14.dp),
+        color = PastelTokens.TintGreenBg,
+        border = BorderStroke(1.dp, PastelTokens.MintGreen.copy(alpha = 0.7f)),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -208,7 +210,7 @@ fun BulkExcelInlineCallout(
                 Icon(
                     imageVector = Icons.Rounded.TableChart,
                     contentDescription = null,
-                    tint = Color(0xFF059669),
+                    tint = PastelTokens.MintGreenDeep,
                     modifier = Modifier.size(20.dp)
                 )
                 Column {
@@ -216,12 +218,12 @@ fun BulkExcelInlineCallout(
                         text = title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp,
-                        color = Color(0xFF059669)
+                        color = Color(0xFF065F46)
                     )
                     Text(
                         text = subtitle,
                         fontSize = 10.5.sp,
-                        color = MutedGray
+                        color = PastelTokens.MidVioletText
                     )
                 }
             }
@@ -229,7 +231,7 @@ fun BulkExcelInlineCallout(
                 text = "Open Import →",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF059669)
+                color = PastelTokens.MintGreenDeep
             )
         }
     }
@@ -258,7 +260,7 @@ fun BulkGameExcelImportDialog(
     val fastVocabPacks by viewModel.fastVocabularyPacks.collectAsState()
     val adventureWorlds by viewModel.adventureWorlds.collectAsState()
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = Upload .xlsx/.csv, 1 = Paste / Template
+    var selectedTab by remember { mutableIntStateOf(0) }
     var selectedVocabMode by remember {
         mutableStateOf(initialVocabMode ?: VocabularyActivityType.MEANING_MATCHING)
     }
@@ -380,6 +382,10 @@ fun BulkGameExcelImportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("bulk_game_excel_dialog"),
@@ -396,9 +402,9 @@ fun BulkGameExcelImportDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(EmeraldSuccess),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(PastelTokens.MintGreenDeep),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(category.emoji, fontSize = 18.sp)
@@ -406,15 +412,16 @@ fun BulkGameExcelImportDialog(
                     Column {
                         Text(
                             text = "Bulk ${category.title} Excel Import",
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
+                            color = PastelTokens.DeepIndigoText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = destinationSubtitle,
                             fontSize = 11.sp,
-                            color = EmeraldSuccess,
+                            color = PastelTokens.MintGreenDeep,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -427,7 +434,7 @@ fun BulkGameExcelImportDialog(
                         .size(48.dp)
                         .testTag("bulk_excel_close_btn")
                 ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close bulk import", tint = MutedGray)
+                    Icon(Icons.Filled.Close, contentDescription = "Close bulk import", tint = PastelTokens.MidVioletText)
                 }
             }
         },
@@ -440,18 +447,29 @@ fun BulkGameExcelImportDialog(
             ) {
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                    contentColor = RoyalBlue
+                    containerColor = PastelTokens.BgSoftLavender,
+                    contentColor = PastelTokens.RoyalPurple,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = PastelTokens.RoyalPurple
+                        )
+                    },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
+                        selectedContentColor = PastelTokens.RoyalPurple,
+                        unselectedContentColor = PastelTokens.MidVioletText,
                         modifier = Modifier.testTag("bulk_excel_upload_tab"),
                         text = { Text("📁 Upload .xlsx / .csv", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
+                        selectedContentColor = PastelTokens.RoyalPurple,
+                        unselectedContentColor = PastelTokens.MidVioletText,
                         modifier = Modifier.testTag("bulk_excel_paste_tab"),
                         text = { Text("📋 Paste / Template", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
                     )
@@ -464,7 +482,7 @@ fun BulkGameExcelImportDialog(
                             Text(
                                 text = "Default Activity Mode (when Mode column is blank):",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Row(
@@ -477,8 +495,13 @@ fun BulkGameExcelImportDialog(
                                     val isSel = selectedVocabMode == mode
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
+                                        color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorder
+                                        ),
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .clickable {
                                                 selectedVocabMode = mode
                                                 if (selectedTab == 1 && rawInputText.isNotBlank()) {
@@ -491,8 +514,8 @@ fun BulkGameExcelImportDialog(
                                             text = "${mode.emoji} ${mode.title}",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                         )
                                     }
                                 }
@@ -506,7 +529,7 @@ fun BulkGameExcelImportDialog(
                                 Text(
                                     text = "Import into Grammar Challenge Pack:",
                                     fontSize = 11.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Row(
@@ -519,8 +542,13 @@ fun BulkGameExcelImportDialog(
                                         val isSel = selectedGrammarPackId == pack.id
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
+                                            color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorder
+                                            ),
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .clickable {
                                                     selectedGrammarPackId = pack.id
                                                     if (selectedTab == 1 && rawInputText.isNotBlank()) {
@@ -533,8 +561,8 @@ fun BulkGameExcelImportDialog(
                                                 text = pack.title,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                             )
                                         }
                                     }
@@ -549,7 +577,7 @@ fun BulkGameExcelImportDialog(
                                 Text(
                                     text = "Import into Fast Vocabulary Pack:",
                                     fontSize = 11.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Row(
@@ -562,8 +590,13 @@ fun BulkGameExcelImportDialog(
                                         val isSel = selectedFastVocabPackId == pack.id
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
+                                            color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorder
+                                            ),
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .clickable { selectedFastVocabPackId = pack.id }
                                                 .testTag("bulk_fast_vocab_pack_${pack.id}")
                                         ) {
@@ -571,8 +604,8 @@ fun BulkGameExcelImportDialog(
                                                 text = pack.title,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                             )
                                         }
                                     }
@@ -587,7 +620,7 @@ fun BulkGameExcelImportDialog(
                                 Text(
                                     text = "Import Levels into Adventure World:",
                                     fontSize = 11.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Row(
@@ -600,8 +633,13 @@ fun BulkGameExcelImportDialog(
                                         val isSel = selectedAdventureWorldId == world.id
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
+                                            color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorder
+                                            ),
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .clickable { selectedAdventureWorldId = world.id }
                                                 .testTag("bulk_adventure_world_${world.id}")
                                         ) {
@@ -609,8 +647,8 @@ fun BulkGameExcelImportDialog(
                                                 text = "${world.emoji} ${world.name}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                             )
                                         }
                                     }
@@ -625,9 +663,9 @@ fun BulkGameExcelImportDialog(
                 // Tab content
                 if (selectedTab == 0) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = EmeraldSuccess.copy(alpha = 0.08f),
-                        border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, PastelTokens.MintGreen.copy(alpha = 0.7f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -638,20 +676,21 @@ fun BulkGameExcelImportDialog(
                             Icon(
                                 imageVector = Icons.Rounded.UploadFile,
                                 contentDescription = null,
-                                tint = EmeraldSuccess,
+                                tint = PastelTokens.MintGreenDeep,
                                 modifier = Modifier.size(30.dp)
                             )
                             Text(
                                 text = selectedFileName ?: "Choose an Excel (.xlsx) or CSV (.csv) sheet",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Columns: ${columnGuide.joinToString(" | ")}",
                                 fontSize = 10.5.sp,
-                                color = MutedGray
+                                color = PastelTokens.MidVioletText
                             )
                             Button(
                                 onClick = {
@@ -666,7 +705,10 @@ fun BulkGameExcelImportDialog(
                                         )
                                     )
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PastelTokens.MintGreenDeep,
+                                    contentColor = Color.White
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -694,7 +736,7 @@ fun BulkGameExcelImportDialog(
                                 text = "Paste Excel / CSV rows:",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MutedGray
+                                color = PastelTokens.MidVioletText
                             )
                             OutlinedButton(
                                 onClick = {
@@ -704,8 +746,10 @@ fun BulkGameExcelImportDialog(
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, PastelTokens.RoyalPurple),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
                                 modifier = Modifier
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("bulk_excel_load_sample_btn")
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -726,6 +770,19 @@ fun BulkGameExcelImportDialog(
                                     fontSize = 11.sp
                                 )
                             },
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = PastelTokens.DeepIndigoText,
+                                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                                focusedBorderColor = PastelTokens.RoyalPurple,
+                                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                cursorColor = PastelTokens.RoyalPurple,
+                                focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                                unfocusedPlaceholderColor = PastelTokens.MutedLavenderText
+                            ),
+                            shape = RoundedCornerShape(14.dp),
                             minLines = 4,
                             maxLines = 6,
                             modifier = Modifier
@@ -741,22 +798,26 @@ fun BulkGameExcelImportDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp,
+                            color = PastelTokens.RoyalPurple
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("Parsing spreadsheet...", fontSize = 12.sp, color = MutedGray)
+                        Text("Parsing spreadsheet...", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     }
                 }
 
                 errorMessage?.let { err ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = CoralAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, CoralAccent.copy(alpha = 0.4f)),
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = err,
-                            color = CoralAccent,
+                            color = Color(0xFFBE123C),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(10.dp)
@@ -775,7 +836,7 @@ fun BulkGameExcelImportDialog(
                             text = "Preview Ready (${parsedRows.size} ${if (parsedRows.size == 1) "row" else "rows"})",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
-                            color = EmeraldSuccess
+                            color = Color(0xFF065F46)
                         )
                         TextButton(
                             onClick = {
@@ -783,9 +844,10 @@ fun BulkGameExcelImportDialog(
                                 rawInputText = ""
                                 selectedFileName = null
                                 errorMessage = null
-                            }
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear All", fontSize = 11.5.sp, color = CoralAccent)
+                            Text("Clear All", fontSize = 11.5.sp, color = Color(0xFFBE123C), fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -797,15 +859,15 @@ fun BulkGameExcelImportDialog(
                     ) {
                         itemsIndexed(parsedRows) { idx, row ->
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                                border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -823,19 +885,20 @@ fun BulkGameExcelImportDialog(
                                                 text = "${idx + 1}. ${row.previewTitle}",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
+                                                color = PastelTokens.DeepIndigoText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = RoyalBlue.copy(alpha = 0.14f)
+                                                color = PastelTokens.TintLavenderBg
                                             ) {
                                                 Text(
                                                     text = row.previewBadge,
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = RoyalBlue,
+                                                    color = PastelTokens.RoyalPurple,
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                 )
                                             }
@@ -843,7 +906,7 @@ fun BulkGameExcelImportDialog(
                                         Text(
                                             text = row.previewSubtitle,
                                             fontSize = 10.5.sp,
-                                            color = MutedGray,
+                                            color = PastelTokens.MidVioletText,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -853,12 +916,12 @@ fun BulkGameExcelImportDialog(
                                         onClick = {
                                             parsedRows = parsedRows.filterIndexed { i, _ -> i != idx }
                                         },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = "Remove row ${idx + 1}",
-                                            tint = CoralAccent,
+                                            tint = Color(0xFFBE123C),
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -889,7 +952,12 @@ fun BulkGameExcelImportDialog(
                     onImported(count, destLabel)
                 },
                 enabled = parsedRows.isNotEmpty() && !isProcessing,
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.CardBorder,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -897,8 +965,7 @@ fun BulkGameExcelImportDialog(
             ) {
                 Text(
                     text = "Import All (${parsedRows.size}) 🚀",
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    fontWeight = FontWeight.Bold
                 )
             }
         },
@@ -907,7 +974,7 @@ fun BulkGameExcelImportDialog(
                 onClick = onDismiss,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Cancel")
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )

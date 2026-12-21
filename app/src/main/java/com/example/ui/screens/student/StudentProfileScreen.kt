@@ -1276,6 +1276,12 @@ fun StudentProfileScreen(
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontFamily = BodyFontFamily,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = PastelTokens.DeepIndigoText
+                    ),
                     label = { Text("Your Name") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(

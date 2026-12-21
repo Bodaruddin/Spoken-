@@ -109,6 +109,8 @@ fun EnglishAdventureScreen(
             .fillMaxSize()
             .testTag("english_adventure_screen")
     ) {
+        GamePastelBackdrop()
+
         // If an active quest is running, show the Interactive Mission Player with live-resolved state
         val resolvedWorld = worlds.firstOrNull { it.id == selectedWorld?.id }
             ?: selectedWorld
@@ -197,9 +199,10 @@ fun EnglishAdventureScreen(
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(2.dp, Color(0xFFD97706)),
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color(0xFFFAF5FF),
+                    border = BorderStroke(2.dp, Color.White),
+                    shadowElevation = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth(0.94f)
                         .fillMaxHeight(0.85f)
@@ -207,6 +210,7 @@ fun EnglishAdventureScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(GamePastelColors.CardBgBrush)
                             .padding(16.dp)
                     ) {
                         Row(
@@ -214,18 +218,44 @@ fun EnglishAdventureScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("🗺️", fontSize = 24.sp)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "English Adventure Worlds",
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 18.sp,
-                                    color = Color.White
+                                    color = GamePastelColors.InkDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { showWorldMapDialog = false }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showWorldMapDialog = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(GamePastelColors.PillPurpleBrush)
+                                        .border(1.2.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -258,9 +288,10 @@ fun EnglishAdventureScreen(
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(2.dp, Color(0xFFA855F7)),
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color(0xFFFAF5FF),
+                    border = BorderStroke(2.dp, Color.White),
+                    shadowElevation = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth(0.94f)
                         .fillMaxHeight(0.85f)
@@ -268,6 +299,7 @@ fun EnglishAdventureScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(GamePastelColors.CardBgBrush)
                             .padding(16.dp)
                     ) {
                         Row(
@@ -275,18 +307,44 @@ fun EnglishAdventureScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("🏆", fontSize = 24.sp)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "Adventure Leaderboard",
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 18.sp,
-                                    color = Color.White
+                                    color = GamePastelColors.InkDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { showLeaderboardDialog = false }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showLeaderboardDialog = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(GamePastelColors.PillPurpleBrush)
+                                        .border(1.2.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -305,9 +363,10 @@ fun EnglishAdventureScreen(
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(2.dp, Color(0xFFF59E0B)),
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color(0xFFFAF5FF),
+                    border = BorderStroke(2.dp, Color.White),
+                    shadowElevation = 18.dp,
                     modifier = Modifier
                         .fillMaxWidth(0.94f)
                         .fillMaxHeight(0.85f)
@@ -315,6 +374,7 @@ fun EnglishAdventureScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .background(GamePastelColors.CardBgBrush)
                             .padding(16.dp)
                     ) {
                         Row(
@@ -322,18 +382,44 @@ fun EnglishAdventureScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Text("🎖️", fontSize = 24.sp)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "Badges & Trophies",
-                                    fontWeight = FontWeight.Black,
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 18.sp,
-                                    color = Color.White
+                                    color = GamePastelColors.InkDark,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { showBadgesDialog = false }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showBadgesDialog = false },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(GamePastelColors.PillPurpleBrush)
+                                        .border(1.2.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -365,7 +451,7 @@ fun EnglishAdventureScreen(
                             painter = painterResource(id = R.drawable.ic_adventure_chest),
                             contentDescription = "Chest",
                             modifier = Modifier
-                                .size(80.dp)
+                                .size(82.dp)
                                 .graphicsLayer {
                                     alpha = if (!isAllTasksCompleted && !isChestClaimed) 0.55f else 1f
                                 }
@@ -373,13 +459,14 @@ fun EnglishAdventureScreen(
                         if (!isAllTasksCompleted && !isChestClaimed) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xCC0F172A),
-                                border = BorderStroke(1.5.dp, Color(0xFFF59E0B))
+                                color = Color.White.copy(alpha = 0.92f),
+                                border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
+                                shadowElevation = 4.dp
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Lock,
                                     contentDescription = "Treasure Locked",
-                                    tint = Color(0xFFFBBF24),
+                                    tint = Color(0xFFD97706),
                                     modifier = Modifier
                                         .padding(8.dp)
                                         .size(22.dp)
@@ -395,15 +482,17 @@ fun EnglishAdventureScreen(
                             !isAllTasksCompleted -> "🔒 Treasure Chest Locked!"
                             else -> "🌴 Island Treasure Unlocked!"
                         },
-                        fontWeight = FontWeight.Black,
-                        color = if (!isAllTasksCompleted && !isChestClaimed) Color(0xFFFBBF24) else Color(0xFFFACC15),
-                        fontSize = 18.sp
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (!isAllTasksCompleted && !isChestClaimed) Color(0xFFB45309) else GamePastelColors.InkDark,
+                        fontSize = 18.sp,
+                        textAlign = TextAlign.Center
                     )
                 },
                 text = {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
                             when {
@@ -414,51 +503,53 @@ fun EnglishAdventureScreen(
                                 else ->
                                     "Awesome work completing all $totalTasksCount tasks in ${targetChestWorld.name}! Claim your hidden captain's loot!"
                             },
-                            color = Color.White,
+                            fontFamily = BodyFontFamily,
+                            color = GamePastelColors.InkMuted,
                             textAlign = TextAlign.Center,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
                         )
                         if (!isAllTasksCompleted && !isChestClaimed) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF1E293B),
-                                border = BorderStroke(1.dp, Color(0xFF475569))
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFF3E8FF),
+                                border = BorderStroke(1.dp, Color(0xFFD8B4FE))
                             ) {
                                 Text(
                                     text = "Tasks Completed: $completedTasksCount / $totalTasksCount",
-                                    color = Color(0xFFFDE047),
+                                    color = Color(0xFF6D28D9),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
                         }
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF0F172A),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.2.dp, Color(0xFFF59E0B))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("🪙 +25 Coins", fontWeight = FontWeight.Bold, color = Color(0xFFFACC15), fontSize = 13.sp)
+                                    Text("🪙 +25 Coins", fontWeight = FontWeight.Bold, color = Color(0xFF92400E), fontSize = 12.5.sp)
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF0F172A),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8))
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFEFF6FF),
+                                border = BorderStroke(1.2.dp, Color(0xFF38BDF8))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("⚡ +50 XP", fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8), fontSize = 13.sp)
+                                    Text("⚡ +50 XP", fontWeight = FontWeight.Bold, color = Color(0xFF0369A1), fontSize = 12.5.sp)
                                 }
                             }
                         }
@@ -467,37 +558,41 @@ fun EnglishAdventureScreen(
                 confirmButton = {
                     when {
                         isChestClaimed -> {
-                            Button(
+                            GamePastelPrimaryButton(
                                 onClick = { showChestRewardDialog = false },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                                height = 48.dp
                             ) {
-                                Text("Got It! 👍")
+                                Text("Got It! 👍", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         !isAllTasksCompleted -> {
-                            Button(
+                            GamePastelSecondaryButton(
                                 onClick = { showChestRewardDialog = false },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF475569)),
+                                height = 48.dp,
                                 modifier = Modifier.testTag("adventure_chest_locked_ok_btn")
                             ) {
-                                Text("Complete Tasks First")
+                                Text("Complete Tasks First", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         else -> {
-                            Button(
+                            GamePastelPrimaryButton(
                                 onClick = {
                                     viewModel.claimChestAdventureReward(targetChestWorld.id, 50, 25)
                                     showChestRewardDialog = false
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                height = 48.dp,
+                                brush = Brush.horizontalGradient(
+                                    listOf(Color(0xFF10B981), Color(0xFF059669))
+                                ),
                                 modifier = Modifier.testTag("adventure_claim_loot_btn")
                             ) {
-                                Text("Claim Loot!")
+                                Text("Claim Loot!", color = Color.White, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
                 },
-                containerColor = Color(0xFF0F172A),
+                containerColor = Color(0xFFFAF5FF),
+                shape = RoundedCornerShape(26.dp),
                 modifier = Modifier.testTag("adventure_chest_dialog")
             )
         }
@@ -509,20 +604,26 @@ fun EnglishAdventureScreen(
                 lockedSnackbarMsg = null
             }
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color(0xEE1E293B),
-                border = BorderStroke(1.dp, Color(0xFFE11D48)),
+                shape = RoundedCornerShape(16.dp),
+                color = GamePastelColors.ErrorBg,
+                border = BorderStroke(1.5.dp, GamePastelColors.ErrorBorder),
+                shadowElevation = 10.dp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 70.dp, start = 20.dp, end = 20.dp)
+                    .padding(bottom = 78.dp, start = 20.dp, end = 20.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("🔒", fontSize = 16.sp)
                     Spacer(Modifier.width(8.dp))
-                    Text(msg, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(
+                        msg,
+                        color = GamePastelColors.ErrorInk,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
                 }
             }
         }
@@ -563,118 +664,107 @@ private fun AdventureMainView(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 1. FULL BACKGROUND IMAGE (Tropical Island, Lagoon, Palms, Beach)
-        Image(
-            painter = painterResource(id = R.drawable.bg_adventure_beach_full),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
+        // 1. Bright silky pastel purple-lavender wave backdrop
+        GamePastelBackdrop()
 
-        // 2. BACK BUTTON (Top-Left)
-        IconButton(
-            onClick = onBack,
-            modifier = Modifier
-                .padding(start = 12.dp, top = 8.dp)
-                .size(40.dp)
-                .background(Color(0xAA0A1128), CircleShape)
-                .border(1.2.dp, Color(0x66FFFFFF), CircleShape)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        // 3. SCROLLABLE ADVENTURE CONTENT
+        // 2. Scrollable adventure content
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("adventure_island_list"),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 110.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // A. HERO SIGNBOARD (English Adventure with Parrot, Compasses, Wood banner)
+            // A. Glossy Pastel Header Bar
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_adventure_banner),
-                        contentDescription = "English Adventure - Explore Learn Play Win",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxWidth(0.95f)
-                            .height(125.dp)
-                    )
-                }
+                GamePastelHeader(
+                    title = "English Adventure",
+                    subtitle = "Explore • Learn • Play • Win",
+                    onBack = onBack,
+                    leadingEmoji = "🧭",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                    trailing = {
+                        GamePastelXpPill(xpText = "${progress.totalXp} XP")
+                    }
+                )
             }
 
-            // B. RESOURCE STAT CAPSULES: ⭐ 3 | 🪙 60 | ⚡ 120
+            // B. Hero Signboard Card framing the vibrant adventure banner
             item {
-                Row(
+                GamePastelCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp),
+                    cornerRadius = 26.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Stars Capsule
-                        AdventureStatCapsule(
-                            icon = "⭐",
-                            value = "${progress.totalStars}",
-                            iconColor = Color(0xFFFACC15)
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_adventure_banner),
+                            contentDescription = "English Adventure - Explore Learn Play Win",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(122.dp)
                         )
-                        // Coins Capsule
-                        AdventureStatCapsule(
-                            icon = "🪙",
-                            value = "${progress.totalCoins}",
-                            iconColor = Color(0xFFF59E0B)
-                        )
-                        // Energy / XP Capsule
-                        AdventureStatCapsule(
-                            icon = "⚡",
-                            value = "${progress.totalXp}",
-                            iconColor = Color(0xFF38BDF8)
-                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    // Resource Stat Capsules inside hero card footer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AdventureStatCapsule(
+                                icon = "⭐",
+                                value = "${progress.totalStars}",
+                                iconColor = Color(0xFFF59E0B)
+                            )
+                            AdventureStatCapsule(
+                                icon = "🪙",
+                                value = "${progress.totalCoins}",
+                                iconColor = Color(0xFFD97706)
+                            )
+                            AdventureStatCapsule(
+                                icon = "⚡",
+                                value = "${progress.totalXp}",
+                                iconColor = Color(0xFF0284C7)
+                            )
+                        }
                     }
                 }
             }
 
-            // C. THREE WOOD / BAMBOO ACTION BUTTONS: [ 🗺️ World Map ] [ 🏆 Leaderboard ] [ 🎖️ Badges & Rewards ]
+            // C. Three Pastel Glass Action Buttons: World Map | Leaderboard | Badges & Rewards
             item {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                        .padding(horizontal = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // World Map Button
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0C1736),
-                        border = BorderStroke(
-                            2.dp,
-                            Brush.linearGradient(
-                                listOf(Color(0xFFD97706), Color(0xFF78350F), Color(0xFFD97706))
-                            )
-                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White.copy(alpha = 0.94f),
+                        border = BorderStroke(1.5.dp, Color(0xFFD8B4FE)),
+                        shadowElevation = 6.dp,
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clickable { onOpenWorldMap() }
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -682,37 +772,35 @@ private fun AdventureMainView(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "World Map",
-                                color = Color.White,
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // Leaderboard Button (Selected style with rich purple gradient & golden frame)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
-                        border = BorderStroke(
-                            2.dp,
-                            Brush.linearGradient(
-                                listOf(Color(0xFFFDE047), Color(0xFFCA8A04), Color(0xFFFDE047))
-                            )
-                        ),
+                    // Leaderboard Button (Highlighted primary pink-violet gradient pill)
+                    Box(
                         modifier = Modifier
-                            .weight(1.15f)
-                            .height(44.dp)
-                            .shadow(6.dp, RoundedCornerShape(16.dp), spotColor = Color(0xFFA855F7))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF6D28D9), Color(0xFF9333EA), Color(0xFFA855F7))
-                                ),
-                                RoundedCornerShape(16.dp)
+                            .weight(1.12f)
+                            .height(48.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(18.dp),
+                                ambientColor = Color(0xFFB337F2).copy(alpha = 0.45f),
+                                spotColor = Color(0xFF5B3AF5).copy(alpha = 0.45f)
                             )
-                            .clickable { onOpenLeaderboard() }
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(GamePastelColors.PrimaryBtnBrush)
+                            .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                            .clickable { onOpenLeaderboard() },
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -720,48 +808,51 @@ private fun AdventureMainView(
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "Leaderboard",
+                                fontFamily = DisplayFontFamily,
                                 color = Color.White,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     // Badges & Rewards Button
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0C1736),
-                        border = BorderStroke(
-                            2.dp,
-                            Brush.linearGradient(
-                                listOf(Color(0xFFD97706), Color(0xFF78350F), Color(0xFFD97706))
-                            )
-                        ),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White.copy(alpha = 0.94f),
+                        border = BorderStroke(1.5.dp, Color(0xFFD8B4FE)),
+                        shadowElevation = 6.dp,
                         modifier = Modifier
-                            .weight(1.2f)
-                            .height(44.dp)
+                            .weight(1.16f)
+                            .height(48.dp)
                             .clickable { onOpenBadges() }
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
                             Text("🎖️", fontSize = 14.sp)
-                            Spacer(Modifier.width(3.dp))
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                "Badges & Rewards",
-                                color = Color.White,
+                                "Badges",
+                                fontFamily = DisplayFontFamily,
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                maxLines = 1
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             }
 
-            // D. ALL REALMS AND EVERY CHALLENGE PLACED BELOW ONE BY ONE (Arrow buttons removed!)
+            // D. All realms and every challenge placed below one by one
             sortedWorlds.forEachIndexed { worldIndex, world ->
                 val prevWorld = if (worldIndex > 0) sortedWorlds[worldIndex - 1] else null
                 val isPrevWorldCompleted = prevWorld == null || prevWorld.levels.all { lvl ->
@@ -773,80 +864,91 @@ private fun AdventureMainView(
                         progress.totalStars >= world.requiredTotalStars ||
                         isPrevWorldCompleted
 
-                // D1. Realm Parchment Scroll Banner (ARROW BUTTONS REMOVED)
+                // D1. Frosted Pastel Realm Banner Card
                 item(key = "realm_banner_${world.id}") {
-                    Column(
+                    GamePastelCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(horizontal = 14.dp, vertical = 2.dp),
+                        cornerRadius = 22.dp,
+                        borderColor = if (isWorldUnlocked) Color.White else Color(0xFFFCD34D),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Parchment Scroll Box
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(64.dp),
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (isWorldUnlocked) {
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    Color(world.gradientStartHex),
+                                                    Color(world.gradientEndHex)
+                                                )
+                                            )
+                                        } else {
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFFDDD6FE), Color(0xFFC4B5FD))
+                                            )
+                                        }
+                                    )
+                                    .border(1.5.dp, Color.White, RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.ic_parchment_scroll),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize()
+                                Text(
+                                    text = if (isWorldUnlocked) world.emoji else "🔒",
+                                    fontSize = 24.sp
                                 )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = world.emoji,
-                                        fontSize = 20.sp
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = world.name,
-                                            color = Color(0xFF381403),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFamily = FontFamily(Font(R.font.cinzel, FontWeight.Bold)),
-                                            fontSize = 15.sp,
-                                            letterSpacing = 0.5.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Realm ${worldIndex + 1} of ${sortedWorlds.size} • ${world.levels.size} Challenges",
-                                            color = Color(0xFF78350F),
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.5.sp
-                                        )
-                                    }
-                                }
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    text = world.name,
+                                    fontFamily = DisplayFontFamily,
+                                    color = GamePastelColors.InkDark,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                GamePastelBadge(
+                                    text = "Realm ${worldIndex + 1} of ${sortedWorlds.size} • ${world.levels.size} Challenges",
+                                    fontSize = 10.5.sp
+                                )
                             }
                         }
 
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(8.dp))
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0x77000000),
-                            border = BorderStroke(0.8.dp, Color(0x33FFFFFF)),
-                            modifier = Modifier.padding(top = 2.dp)
+                            color = if (isWorldUnlocked) Color(0xFFF3E8FF) else Color(0xFFFFFBEB),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isWorldUnlocked) Color(0xFFD8B4FE) else Color(0xFFF59E0B)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = if (isWorldUnlocked) world.tagline.ifBlank { "Complete missions to earn stars and unlock next realm" }
-                                else "Earn ${world.requiredTotalStars} stars to unlock this realm",
-                                color = if (isWorldUnlocked) Color(0xFFE2E8F0) else Color(0xFFFBBF24),
+                                text = if (isWorldUnlocked) {
+                                    world.tagline.ifBlank { "Complete missions to earn stars and unlock next realm" }
+                                } else {
+                                    "Earn ${world.requiredTotalStars} stars to unlock this realm"
+                                },
+                                fontFamily = BodyFontFamily,
+                                color = if (isWorldUnlocked) GamePastelColors.InkMuted else Color(0xFF92400E),
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -900,18 +1002,24 @@ private fun AdventureMainView(
                     val totalLevelsCount = levelsList.size
                     val isChestUnlocked = totalLevelsCount > 0 && completedLevelsCount >= totalLevelsCount
 
-                    Box(
+                    GamePastelCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 16.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .testTag("adventure_chest_card_${world.id}"),
+                        cornerRadius = 24.dp,
+                        borderColor = when {
+                            isChestClaimed -> GamePastelColors.SuccessBorder
+                            isChestUnlocked -> Color(0xFFF59E0B)
+                            else -> Color.White
+                        },
+                        borderWidth = if (isChestUnlocked || isChestClaimed) 2.dp else 1.6.dp,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        onClick = { onOpenChest(world) }
                     ) {
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clickable { onOpenChest(world) }
-                                .padding(8.dp)
-                                .testTag("adventure_chest_card_${world.id}")
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Image(
@@ -923,7 +1031,7 @@ private fun AdventureMainView(
                                     },
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
-                                        .size(width = 160.dp, height = 105.dp)
+                                        .size(width = 148.dp, height = 96.dp)
                                         .graphicsLayer {
                                             alpha = if (!isChestUnlocked && !isChestClaimed) 0.58f else 1f
                                         }
@@ -931,38 +1039,41 @@ private fun AdventureMainView(
                                 if (!isChestUnlocked && !isChestClaimed) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xDD0F172A),
+                                        color = Color.White.copy(alpha = 0.92f),
                                         border = BorderStroke(1.5.dp, Color(0xFFF59E0B)),
                                         shadowElevation = 6.dp
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Lock,
                                             contentDescription = "Locked",
-                                            tint = Color(0xFFFBBF24),
+                                            tint = Color(0xFFD97706),
                                             modifier = Modifier
                                                 .padding(8.dp)
-                                                .size(22.dp)
+                                                .size(20.dp)
                                         )
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(6.dp))
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xB3000000),
+                                shape = RoundedCornerShape(50),
+                                color = when {
+                                    isChestClaimed -> GamePastelColors.SuccessBg
+                                    isChestUnlocked -> Color(0xFFFFFBEB)
+                                    else -> Color(0xFFF3E8FF)
+                                },
                                 border = BorderStroke(
-                                    1.dp,
+                                    1.2.dp,
                                     when {
-                                        isChestClaimed -> Color(0xFF10B981)
-                                        isChestUnlocked -> Color(0xFFFBBF24)
-                                        else -> Color(0xFF64748B)
+                                        isChestClaimed -> GamePastelColors.SuccessBorder
+                                        isChestUnlocked -> Color(0xFFF59E0B)
+                                        else -> Color(0xFFD8B4FE)
                                     }
-                                ),
-                                shadowElevation = 4.dp
+                                )
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = when {
@@ -972,7 +1083,7 @@ private fun AdventureMainView(
                                         },
                                         fontSize = 12.sp
                                     )
-                                    Spacer(Modifier.width(4.dp))
+                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = when {
                                             isChestClaimed -> "${world.name} Treasure Claimed"
@@ -980,12 +1091,13 @@ private fun AdventureMainView(
                                             else -> "Complete All Tasks ($completedLevelsCount/$totalLevelsCount) to Unlock Loot"
                                         },
                                         color = when {
-                                            isChestClaimed -> Color(0xFF4ADE80)
-                                            isChestUnlocked -> Color(0xFFFDE047)
-                                            else -> Color(0xFFCBD5E1)
+                                            isChestClaimed -> GamePastelColors.SuccessInk
+                                            isChestUnlocked -> Color(0xFF92400E)
+                                            else -> GamePastelColors.InkMuted
                                         },
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 11.5.sp
+                                        fontSize = 11.5.sp,
+                                        textAlign = TextAlign.Center
                                     )
                                 }
                             }
@@ -1007,21 +1119,22 @@ private fun AdventureStatCapsule(
     iconColor: Color
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = Color(0xFF081433),
-        border = BorderStroke(1.5.dp, Color(0xFF1E3A8A)),
+        shape = RoundedCornerShape(50),
+        color = Color.White.copy(alpha = 0.96f),
+        border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
         shadowElevation = 4.dp
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(icon, fontSize = 15.sp)
             Text(
                 text = value,
-                color = Color.White,
-                fontWeight = FontWeight.Black,
+                fontFamily = DisplayFontFamily,
+                color = GamePastelColors.InkDark,
+                fontWeight = FontWeight.ExtraBold,
                 fontSize = 14.sp
             )
         }
@@ -1050,27 +1163,22 @@ private fun AdventureLevelCardExact(
     isGlowingBorder: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF07112C),
-        border = BorderStroke(
-            if (isGlowingBorder) 2.dp else 1.5.dp,
-            if (isGlowingBorder) Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF10B981)))
-            else Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF172554)))
-        ),
+    GamePastelCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .then(
-                if (isGlowingBorder) Modifier.shadow(8.dp, RoundedCornerShape(22.dp), spotColor = Color(0xFF06B6D4))
-                else Modifier
-            )
-            .clickable { onClick() }
+            .padding(horizontal = 14.dp),
+        cornerRadius = 22.dp,
+        borderColor = when {
+            isGlowingBorder -> GamePastelColors.SuccessBorder
+            hasCheckmark -> Color(0xFF86EFAC)
+            else -> Color.White
+        },
+        borderWidth = if (isGlowingBorder) 2.2.dp else 1.8.dp,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        onClick = onClick
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // LEFT THUMBNAIL
@@ -1085,17 +1193,17 @@ private fun AdventureLevelCardExact(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(16.dp))
                 )
 
                 if (hasCheckmark) {
-                    // Green checkmark badge overlapping right edge
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF22C55E),
+                        color = Color(0xFF10B981),
                         border = BorderStroke(1.5.dp, Color.White),
                         modifier = Modifier
-                            .size(20.dp)
-                            .align(Alignment.CenterEnd)
+                            .size(22.dp)
+                            .align(Alignment.TopEnd)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -1109,21 +1217,20 @@ private fun AdventureLevelCardExact(
                 }
 
                 if (isLocked) {
-                    // Center padlock on thumbnail
                     Surface(
                         shape = CircleShape,
-                        color = Color(0x990A1128),
-                        border = BorderStroke(1.dp, Color(0xFF94A3B8)),
+                        color = Color.White.copy(alpha = 0.88f),
+                        border = BorderStroke(1.2.dp, Color(0xFFC4B5FD)),
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .align(Alignment.Center)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 Icons.Filled.Lock,
                                 contentDescription = "Locked",
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp)
+                                tint = Color(0xFF6D28D9),
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
@@ -1139,9 +1246,10 @@ private fun AdventureLevelCardExact(
             ) {
                 Text(
                     text = title,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = Color.White,
+                    fontFamily = DisplayFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.5.sp,
+                    color = GamePastelColors.InkDark,
                     maxLines = 2,
                     lineHeight = 16.sp,
                     overflow = TextOverflow.Ellipsis
@@ -1149,8 +1257,9 @@ private fun AdventureLevelCardExact(
 
                 Text(
                     text = description,
-                    fontSize = 10.5.sp,
-                    color = Color(0xFF94A3B8),
+                    fontFamily = BodyFontFamily,
+                    fontSize = 11.sp,
+                    color = GamePastelColors.InkMuted,
                     lineHeight = 14.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -1163,33 +1272,32 @@ private fun AdventureLevelCardExact(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Stars
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (i in 1..3) {
                             val filled = i <= starsEarned
                             Text(
                                 text = if (filled) "⭐" else "☆",
                                 fontSize = 11.sp,
-                                color = if (filled) Color(0xFFFACC15) else Color(0xFF64748B)
+                                color = if (filled) Color(0xFFF59E0B) else Color(0xFF94A3B8)
                             )
                         }
                     }
 
                     // XP Pill
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF0C223E),
-                        border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.5f))
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFEFF6FF),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("⚡", fontSize = 9.sp)
                             Spacer(Modifier.width(2.dp))
                             Text(
                                 "+$xp XP",
-                                color = Color(0xFF38BDF8),
+                                color = Color(0xFF0369A1),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
@@ -1198,19 +1306,19 @@ private fun AdventureLevelCardExact(
 
                     // Coins Pill
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF261D0B),
-                        border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.5f))
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFFFFFBEB),
+                        border = BorderStroke(1.dp, Color(0xFFF59E0B))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("🪙", fontSize = 9.sp)
                             Spacer(Modifier.width(2.dp))
                             Text(
                                 "+$coins",
-                                color = Color(0xFFFACC15),
+                                color = Color(0xFF92400E),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
@@ -1221,49 +1329,48 @@ private fun AdventureLevelCardExact(
 
             Spacer(Modifier.width(8.dp))
 
-            // RIGHT ACTION BUTTON
+            // RIGHT ACTION BUTTON (48.dp min touch target)
             if (!isLocked) {
-                // Bright 3D glossy neon green play button
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.5.dp, Color(0xFF86EFAC)),
+                Box(
                     modifier = Modifier
-                        .size(width = 52.dp, height = 46.dp)
-                        .shadow(6.dp, RoundedCornerShape(16.dp), spotColor = Color(0xFF22C55E))
+                        .size(width = 50.dp, height = 48.dp)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            ambientColor = Color(0xFF10B981).copy(alpha = 0.45f),
+                            spotColor = Color(0xFF059669).copy(alpha = 0.45f)
+                        )
+                        .clip(RoundedCornerShape(16.dp))
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF4ADE80), Color(0xFF16A34A), Color(0xFF15803D))
-                            ),
-                            RoundedCornerShape(16.dp)
+                                listOf(Color(0xFF34D399), Color(0xFF10B981), Color(0xFF059669))
+                            )
                         )
+                        .border(1.5.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "Play Level",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = "Play Level",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
             } else {
-                // Slate metallic lock button
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1E293B),
-                    border = BorderStroke(1.5.dp, Color(0xFF475569)),
+                Box(
                     modifier = Modifier
-                        .size(width = 52.dp, height = 46.dp)
+                        .size(width = 50.dp, height = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFEDE9FE))
+                        .border(1.4.dp, Color(0xFFC4B5FD), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.Lock,
-                            contentDescription = "Locked",
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = "Locked",
+                        tint = Color(0xFF6D28D9),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -1286,36 +1393,29 @@ private fun AdventureWorldMapView(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            // Hero Intro Banner
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF13173B),
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.linearGradient(
-                        listOf(Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF06B6D4))
-                    )
-                ),
-                modifier = Modifier.fillMaxWidth()
+            GamePastelCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                contentPadding = PaddingValues(16.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "⚔️ Your English Odyssey",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.sp,
-                            color = Color(0xFFFACC15)
+                            color = GamePastelColors.InkDark
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "Conquer quizzes, decipher listening audio, solve word puzzles, and speak to advance to the Fluent English Castle!",
+                            fontFamily = BodyFontFamily,
                             fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = GamePastelColors.InkMuted,
                             lineHeight = 17.sp
                         )
                     }
@@ -1360,12 +1460,12 @@ private fun WorldCardItem(
     val context = LocalContext.current
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = Color(0xFF101435),
+        color = Color.White,
         border = BorderStroke(
-            1.5.dp,
-            if (isUnlocked) Brush.linearGradient(listOf(Color(world.themeColorHex), Color(0xFF38BDF8)))
-            else Brush.linearGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
+            1.8.dp,
+            if (isUnlocked) Color.White else Color(0xFFE9D5FF)
         ),
+        shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
@@ -1376,12 +1476,19 @@ private fun WorldCardItem(
                 }
             }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(GamePastelColors.CardBgBrush)
+        ) {
             // Header Color Strip with World Emoji & Stars
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(if (isUnlocked) gradientBrush else Brush.linearGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A))))
+                    .background(
+                        if (isUnlocked) gradientBrush
+                        else Brush.linearGradient(listOf(Color(0xFFC4B5FD), Color(0xFFDDD6FE)))
+                    )
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Row(
@@ -1391,11 +1498,13 @@ private fun WorldCardItem(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(0x33000000),
+                            color = Color.White.copy(alpha = 0.30f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
                             modifier = Modifier.size(46.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1405,45 +1514,52 @@ private fun WorldCardItem(
                         Column {
                             Text(
                                 text = "World ${world.order}: ${world.name}",
-                                fontWeight = FontWeight.Black,
-                                fontSize = 16.sp,
-                                color = Color.White
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.5.sp,
+                                color = if (isUnlocked) Color.White else GamePastelColors.InkDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = world.tagline,
+                                fontFamily = BodyFontFamily,
                                 fontSize = 11.sp,
-                                color = Color.White.copy(alpha = 0.8f)
+                                color = if (isUnlocked) Color.White.copy(alpha = 0.90f) else GamePastelColors.InkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // Unlock Badge or Star Count
+                    Spacer(Modifier.width(8.dp))
+
                     if (isUnlocked) {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0x33000000),
-                            border = BorderStroke(1.dp, Color(0x55FFFFFF))
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A))
                         ) {
                             Text(
                                 text = "⭐ $worldStars / $maxWorldStars",
-                                color = Color(0xFFFACC15),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
+                                color = Color(0xFF92400E),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.5.sp,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0x55000000),
-                            border = BorderStroke(1.dp, Color(0xFF64748B))
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, Color(0xFFC4B5FD))
                         ) {
                             Text(
-                                text = "🔒 Need ${world.requiredTotalStars} ⭐",
-                                color = Color(0xFFCBD5E1),
+                                text = "🔒 ${world.requiredTotalStars} ⭐",
+                                color = GamePastelColors.InkDark,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -1459,12 +1575,12 @@ private fun WorldCardItem(
             ) {
                 Text(
                     text = world.description,
+                    fontFamily = BodyFontFamily,
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8),
+                    color = GamePastelColors.InkMuted,
                     lineHeight = 17.sp
                 )
 
-                // Level Progress
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1472,60 +1588,49 @@ private fun WorldCardItem(
                 ) {
                     Text(
                         text = if (isUnlocked) "Levels: $completedLevelsCount / $totalLevelsCount Completed" else "Locked Territory",
-                        fontSize = 11.sp,
-                        color = Color(0xFFCBD5E1),
-                        fontWeight = FontWeight.Medium
+                        fontSize = 11.5.sp,
+                        color = GamePastelColors.InkDark,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "${world.levels.size} Interactive Missions",
                         fontSize = 11.sp,
-                        color = Color(world.themeColorHex),
+                        color = Color(0xFF6D28D9),
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                // Progress Indicator
                 val progressFraction = if (totalLevelsCount > 0) completedLevelsCount.toFloat() / totalLevelsCount else 0f
                 LinearProgressIndicator(
                     progress = { progressFraction },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = Color(world.themeColorHex),
-                    trackColor = Color(0xFF1E293B)
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50)),
+                    color = Color(0xFF8B5CF6),
+                    trackColor = Color(0xFFEDE9FE)
                 )
 
-                // Action Button
                 if (isUnlocked) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(gradientBrush, RoundedCornerShape(14.dp))
+                    GamePastelPrimaryButton(
+                        onClick = onClick,
+                        height = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                "Enter ${world.name}",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+                        Text(
+                            "Enter ${world.name}",
+                            fontFamily = DisplayFontFamily,
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
@@ -1547,71 +1652,41 @@ private fun AdventureLevelMapView(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Top Return & World Hero
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .background(Color(0xFF1E244D), CircleShape)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
-                        tint = Color.White
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "${world.emoji} ${world.name}",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Complete missions to earn stars and unlock next realm",
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
-                    )
-                }
-            }
+            GamePastelHeader(
+                title = world.name,
+                subtitle = "Complete missions to earn stars and unlock next realm",
+                onBack = onBack,
+                leadingEmoji = world.emoji
+            )
         }
 
-        // Level Nodes List
         items(world.levels) { level ->
             val isUnlocked = level.isUnlocked || level.levelNumber == 1
             val isCompleted = level.isCompleted
 
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color(0xFF11163A),
-                border = BorderStroke(
-                    1.dp,
-                    if (isCompleted) Color(0xFF4ADE80)
-                    else if (isUnlocked) Color(world.themeColorHex)
-                    else Color(0xFF334155)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = isUnlocked) { onSelectLevel(level) }
+            GamePastelCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 22.dp,
+                borderColor = when {
+                    isCompleted -> GamePastelColors.SuccessBorder
+                    isUnlocked -> Color(world.themeColorHex)
+                    else -> Color(0xFFE9D5FF)
+                },
+                borderWidth = if (isCompleted || isUnlocked) 2.dp else 1.5.dp,
+                contentPadding = PaddingValues(16.dp),
+                onClick = if (isUnlocked) ({ onSelectLevel(level) }) else null
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Level Number Circle with 3D feel
                     Surface(
                         shape = CircleShape,
-                        color = if (isCompleted) Color(0xFF166534) else if (isUnlocked) Color(world.themeColorHex) else Color(0xFF1E293B),
+                        color = if (isCompleted) Color(0xFF10B981) else if (isUnlocked) Color(world.themeColorHex) else Color(0xFFEDE9FE),
+                        border = BorderStroke(1.5.dp, Color.White),
                         modifier = Modifier.size(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1620,7 +1695,7 @@ private fun AdventureLevelMapView(
                             } else if (isUnlocked) {
                                 Text(level.iconEmoji, fontSize = 24.sp)
                             } else {
-                                Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFF94A3B8))
+                                Icon(Icons.Filled.Lock, contentDescription = null, tint = Color(0xFF6D28D9))
                             }
                         }
                     }
@@ -1628,27 +1703,23 @@ private fun AdventureLevelMapView(
                     Spacer(Modifier.width(14.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                "Level ${level.levelNumber}: ${level.title}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                color = Color.White
-                            )
-                        }
+                        Text(
+                            "Level ${level.levelNumber}: ${level.title}",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            color = GamePastelColors.InkDark
+                        )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = level.description,
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8),
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            color = GamePastelColors.InkMuted,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(6.dp))
-                        // Stars Rating
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1658,26 +1729,25 @@ private fun AdventureLevelMapView(
                                 Text(
                                     text = if (filled) "⭐" else "☆",
                                     fontSize = 14.sp,
-                                    color = if (filled) Color(0xFFFACC15) else Color(0xFF64748B)
+                                    color = if (filled) Color(0xFFF59E0B) else Color(0xFF94A3B8)
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "+${level.xpReward} XP • +${level.coinsReward} 🪙",
                                 fontSize = 11.sp,
-                                color = Color(0xFF38BDF8),
+                                color = Color(0xFF0369A1),
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
 
-                    // Arrow
                     if (isUnlocked) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Start Level",
-                            tint = Color(world.themeColorHex),
-                            modifier = Modifier.size(20.dp)
+                            tint = Color(0xFF6D28D9),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -1780,52 +1850,75 @@ private fun AdventureMissionPlayer(
     ) {
         // Mission Top Navigation Bar
         item {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF13173D),
-                border = BorderStroke(1.dp, Color(0xFF2B3466)),
-                modifier = Modifier.fillMaxWidth()
+            GamePastelCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(world.emoji, fontSize = 20.sp)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF3E8FF))
+                                .border(1.dp, Color(0xFFD8B4FE), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(world.emoji, fontSize = 20.sp)
+                        }
                         Column {
                             Text(
                                 "Level ${level.levelNumber} • $resolvedTypeName",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color.White,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp,
+                                color = GamePastelColors.InkDark,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 mission.title,
-                                fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.5.sp,
+                                color = GamePastelColors.InkMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    IconButton(
-                        onClick = onClose,
+                    Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .background(Color(0xFF212850), CircleShape)
-                            .testTag("adventure_mission_close_btn")
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onClose)
+                            .testTag("adventure_mission_close_btn"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(GamePastelColors.PillPurpleBrush)
+                                .border(1.2.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.Close,
+                                contentDescription = "Close",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1833,48 +1926,42 @@ private fun AdventureMissionPlayer(
 
         // Mission Prompt Card
         item {
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF0F1335),
-                border = BorderStroke(1.5.dp, Color(world.themeColorHex)),
-                modifier = Modifier.fillMaxWidth()
+            GamePastelCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 24.dp,
+                contentPadding = PaddingValues(18.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(world.themeColorHex).copy(alpha = 0.2f),
-                        border = BorderStroke(1.dp, Color(world.themeColorHex))
-                    ) {
-                        Text(
-                            text = "$resolvedTypeEmoji $resolvedTypeName",
-                            color = Color(world.themeColorHex),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
+                    GamePastelBadge(
+                        text = "$resolvedTypeEmoji $resolvedTypeName",
+                        fontSize = 11.5.sp
+                    )
 
                     Text(
                         text = effectivePrompt,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = Color.White,
-                        textAlign = TextAlign.Center
+                        fontFamily = DisplayFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.5.sp,
+                        color = GamePastelColors.InkDark,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 22.sp
                     )
 
                     if (mission.clue.isNotBlank()) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E2652),
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBEB),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "💡 Clue: ${mission.clue}",
-                                color = Color(0xFFFBBF24),
+                                color = Color(0xFF92400E),
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(10.dp),
                                 textAlign = TextAlign.Center
@@ -1898,15 +1985,16 @@ private fun AdventureMissionPlayer(
                     ) {
                         if (cleanQuizOptions.isEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF1E2652),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "No answer options have been added for this mission yet. Please ask your teacher to edit this question.",
-                                    color = Color(0xFFFDE68A),
+                                    color = Color(0xFF92400E),
                                     fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(16.dp)
                                 )
@@ -1921,28 +2009,42 @@ private fun AdventureMissionPlayer(
                                     cleanOptions = cleanQuizOptions
                                 )
 
+                                val useGradient = !quizSubmitted && isSelected
                                 val containerColor = when {
-                                    quizSubmitted && isCorrect -> Color(0xFF166534)
-                                    quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
-                                    isSelected -> Color(0xFF7C3AED)
-                                    else -> Color(0xFF13173D)
+                                    quizSubmitted && isCorrect -> GamePastelColors.SuccessBg
+                                    quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorBg
+                                    isSelected -> Color.Transparent
+                                    else -> Color.White.copy(alpha = 0.96f)
+                                }
+                                val optionTextColor = when {
+                                    quizSubmitted && isCorrect -> GamePastelColors.SuccessInk
+                                    quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorInk
+                                    useGradient -> Color.White
+                                    else -> GamePastelColors.InkDark
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = containerColor,
                                     border = BorderStroke(
-                                        1.2.dp,
+                                        1.5.dp,
                                         when {
-                                            quizSubmitted && isCorrect -> Color(0xFF4ADE80)
-                                            quizSubmitted && isSelected && !isCorrect -> Color(0xFFF87171)
+                                            quizSubmitted && isCorrect -> GamePastelColors.SuccessBorder
+                                            quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorBorder
                                             isSelected -> Color.White
-                                            else -> Color(0xFF2C3565)
+                                            else -> Color(0xFFD8B4FE)
                                         }
                                     ),
+                                    shadowElevation = if (isSelected) 6.dp else 3.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 52.dp)
+                                        .then(
+                                            if (useGradient) Modifier.background(
+                                                GamePastelColors.PillPurpleBrush,
+                                                RoundedCornerShape(16.dp)
+                                            ) else Modifier
+                                        )
                                         .clickable(enabled = !quizSubmitted) {
                                             selectedQuizOption = option
                                         }
@@ -1958,33 +2060,36 @@ private fun AdventureMissionPlayer(
                                         Surface(
                                             shape = CircleShape,
                                             color = when {
-                                                quizSubmitted && isCorrect -> Color(0xFF22C55E)
+                                                quizSubmitted && isCorrect -> Color(0xFF10B981)
                                                 quizSubmitted && isSelected && !isCorrect -> Color(0xFFEF4444)
-                                                isSelected -> Color.White.copy(alpha = 0.25f)
-                                                else -> Color(0xFF222A5A)
+                                                useGradient -> Color.White.copy(alpha = 0.25f)
+                                                else -> Color(0xFFF3E8FF)
                                             },
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = letter,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
+                                                    color = when {
+                                                        (quizSubmitted && (isCorrect || isSelected)) || useGradient -> Color.White
+                                                        else -> Color(0xFF6D28D9)
+                                                    },
+                                                    fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 13.sp
                                                 )
                                             }
                                         }
                                         Text(
                                             text = option,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Medium,
+                                            color = optionTextColor,
+                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 14.5.sp,
                                             modifier = Modifier.weight(1f)
                                         )
                                         if (quizSubmitted && isCorrect) {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF4ADE80))
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF10B981))
                                         } else if (quizSubmitted && isSelected && !isCorrect) {
-                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFF87171))
+                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFEF4444))
                                         }
                                     }
                                 }
@@ -1993,7 +2098,7 @@ private fun AdventureMissionPlayer(
                             Spacer(Modifier.height(6.dp))
 
                             if (!quizSubmitted) {
-                                Button(
+                                GamePastelPrimaryButton(
                                     onClick = {
                                         quizSubmitted = true
                                         val isRight = AdventureMissionHelper.isOptionCorrect(
@@ -2011,28 +2116,32 @@ private fun AdventureMissionPlayer(
                                         }
                                     },
                                     enabled = selectedQuizOption != null,
+                                    height = 50.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(50.dp)
-                                        .testTag("adventure_quiz_submit_btn"),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED))
+                                        .testTag("adventure_quiz_submit_btn")
                                 ) {
-                                    Text("Submit Answer", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(
+                                        "Submit Answer",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.5.sp
+                                    )
                                 }
                             } else {
                                 quizFeedback?.let { errMsg ->
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFF3B1515),
-                                        border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = GamePastelColors.ErrorBg,
+                                        border = BorderStroke(1.2.dp, GamePastelColors.ErrorBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = "❌ $errMsg",
-                                            color = Color(0xFFFECACA),
+                                            color = GamePastelColors.ErrorInk,
                                             fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            fontWeight = FontWeight.SemiBold,
                                             textAlign = TextAlign.Center,
                                             modifier = Modifier.padding(12.dp)
                                         )
@@ -2041,14 +2150,16 @@ private fun AdventureMissionPlayer(
 
                                 if (mission.explanation.isNotBlank()) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFF141A40),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color(0xFFF3E8FF),
+                                        border = BorderStroke(1.dp, Color(0xFFD8B4FE)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = "📖 Explanation: ${mission.explanation}",
-                                            color = Color(0xFFCBD5E1),
+                                            color = GamePastelColors.InkDark,
                                             fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
                                             modifier = Modifier.padding(12.dp)
                                         )
                                     }
@@ -2056,22 +2167,23 @@ private fun AdventureMissionPlayer(
 
                                 if (!missionCompletedSuccess) {
                                     Spacer(Modifier.height(4.dp))
-                                    Button(
+                                    GamePastelPrimaryButton(
                                         onClick = {
                                             quizSubmitted = false
                                             selectedQuizOption = null
                                             quizFeedback = null
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                                        height = 48.dp,
+                                        brush = Brush.horizontalGradient(
+                                            listOf(Color(0xFFF59E0B), Color(0xFFD97706))
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("adventure_quiz_retry_btn"),
-                                        shape = RoundedCornerShape(14.dp)
+                                            .testTag("adventure_quiz_retry_btn")
                                     ) {
-                                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = Color.White)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Try Again 🔄", fontWeight = FontWeight.Bold)
+                                        Text("Try Again 🔄", color = Color.White, fontWeight = FontWeight.ExtraBold)
                                     }
                                 }
                             }
@@ -2094,70 +2206,89 @@ private fun AdventureMissionPlayer(
                     ) {
                         if (initialChips.isEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF1E2652),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "No puzzle pieces configured yet. Please edit this mission and add a target ${if (isWordPuzzle) "word" else "sentence"}.",
-                                    color = Color(0xFFFDE68A),
+                                    color = Color(0xFF92400E),
                                     fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
                         } else {
                             // Word / Sentence Target Tray
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = Color(0xFF0B0E2A),
-                                border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                            GamePastelCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 2.dp),
+                                cornerRadius = 20.dp,
+                                borderColor = Color(0xFFC4B5FD),
+                                contentPadding = PaddingValues(16.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
                                         if (isWordPuzzle) "Tap letter tiles below to spell the word:"
                                         else "Tap word chips below to build the sentence:",
-                                        fontSize = 11.5.sp,
-                                        color = Color(0xFF94A3B8)
+                                        fontSize = 12.sp,
+                                        color = GamePastelColors.InkMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
                                     )
 
-                                    if (selectedChips.isEmpty()) {
-                                        Text(
-                                            "--- [ Tap items below to place here ] ---",
-                                            color = Color(0xFF64748B),
-                                            fontSize = 13.sp,
-                                            modifier = Modifier.padding(vertical = 12.dp)
-                                        )
-                                    } else {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.Center
-                                        ) {
-                                            selectedChips.forEachIndexed { idx, chip ->
-                                                Surface(
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = Color(0xFF7C3AED),
-                                                    modifier = Modifier
-                                                        .padding(4.dp)
-                                                        .clickable(enabled = !missionCompletedSuccess) {
-                                                            selectedChips = selectedChips.filterIndexed { i, _ -> i != idx }
-                                                            availableChips = availableChips + chip
-                                                            puzzleFeedback = null
-                                                        }
-                                                ) {
-                                                    Text(
-                                                        text = chip.text,
-                                                        color = Color.White,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 14.sp,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFFF3E8FF))
+                                            .border(1.2.dp, Color(0xFFD8B4FE), RoundedCornerShape(14.dp))
+                                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (selectedChips.isEmpty()) {
+                                            Text(
+                                                "Tap items below to place here",
+                                                color = GamePastelColors.InkSoft,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.padding(vertical = 8.dp)
+                                            )
+                                        } else {
+                                            FlowRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                selectedChips.forEachIndexed { idx, chip ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .padding(4.dp)
+                                                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(GamePastelColors.PillPurpleBrush)
+                                                            .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                                            .clickable(enabled = !missionCompletedSuccess) {
+                                                                selectedChips = selectedChips.filterIndexed { i, _ -> i != idx }
+                                                                availableChips = availableChips + chip
+                                                                puzzleFeedback = null
+                                                            }
+                                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = chip.text,
+                                                            color = Color.White,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            fontSize = 14.sp
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -2168,8 +2299,8 @@ private fun AdventureMissionPlayer(
                             // Available Pieces
                             Text(
                                 text = if (isWordPuzzle) "Available Letters:" else "Available Word Pieces:",
-                                fontSize = 12.sp,
-                                color = Color(0xFFCBD5E1),
+                                fontSize = 12.5.sp,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
 
@@ -2179,24 +2310,30 @@ private fun AdventureMissionPlayer(
                             ) {
                                 availableChips.forEachIndexed { idx, chip ->
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF1E2652),
-                                        border = BorderStroke(1.dp, Color(0xFF3B487A)),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.4.dp, Color(0xFFD8B4FE)),
+                                        shadowElevation = 4.dp,
                                         modifier = Modifier
                                             .padding(4.dp)
+                                            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                                             .clickable(enabled = !missionCompletedSuccess) {
                                                 selectedChips = selectedChips + chip
                                                 availableChips = availableChips.filterIndexed { i, _ -> i != idx }
                                                 puzzleFeedback = null
                                             }
                                     ) {
-                                        Text(
-                                            text = chip.text,
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Text(
+                                                text = chip.text,
+                                                color = GamePastelColors.InkDark,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 14.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2213,16 +2350,21 @@ private fun AdventureMissionPlayer(
                                         puzzleFeedback = null
                                     },
                                     enabled = !missionCompletedSuccess,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color.White.copy(alpha = 0.94f),
+                                        contentColor = GamePastelColors.InkDark
+                                    ),
+                                    border = BorderStroke(1.4.dp, Color(0xFFC4B5FD)),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(48.dp)
                                         .testTag("adventure_puzzle_reset_btn")
                                 ) {
-                                    Text("Reset")
+                                    Text("Reset", color = GamePastelColors.InkDark, fontWeight = FontWeight.Bold)
                                 }
 
-                                Button(
+                                GamePastelPrimaryButton(
                                     onClick = {
                                         val constructed = if (isWordPuzzle) {
                                             selectedChips.joinToString("") { it.text }
@@ -2241,23 +2383,25 @@ private fun AdventureMissionPlayer(
                                         }
                                     },
                                     enabled = selectedChips.isNotEmpty() && !missionCompletedSuccess,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                                    height = 48.dp,
                                     modifier = Modifier
                                         .weight(1.5f)
-                                        .height(48.dp)
                                         .testTag("adventure_puzzle_verify_btn")
                                 ) {
-                                    Text("Verify & Claim", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Verify & Claim",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             }
 
-                            // Puzzle Feedback Warning Card
                             puzzleFeedback?.let { feedback ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF3B1515),
-                                    border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = GamePastelColors.ErrorBg,
+                                    border = BorderStroke(1.2.dp, GamePastelColors.ErrorBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -2268,9 +2412,9 @@ private fun AdventureMissionPlayer(
                                         Text("💡", fontSize = 16.sp)
                                         Text(
                                             text = feedback,
-                                            color = Color(0xFFFECACA),
+                                            color = GamePastelColors.ErrorInk,
                                             fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -2291,47 +2435,70 @@ private fun AdventureMissionPlayer(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Native Audio Speaker Trigger
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF151B44),
-                            border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
-                            modifier = Modifier.fillMaxWidth()
+                        GamePastelCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 22.dp,
+                            contentPadding = PaddingValues(18.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(18.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(36.dp))
-                                Text("Listen to Native Speaker Audio", fontWeight = FontWeight.Bold, color = Color.White, fontSize = 15.sp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE0F2FE))
+                                        .border(1.5.dp, Color(0xFF38BDF8), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.VolumeUp,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0284C7),
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                                Text(
+                                    "Listen to Native Speaker Audio",
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = GamePastelColors.InkDark,
+                                    fontSize = 15.sp,
+                                    textAlign = TextAlign.Center
+                                )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Button(
+                                    GamePastelPrimaryButton(
                                         onClick = { viewModel.speakAudio(effectiveAudioPrompt, slow = false) },
                                         enabled = effectiveAudioPrompt.isNotBlank(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                                        modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
-                                            .testTag("adventure_listening_play_btn")
+                                        height = 48.dp,
+                                        brush = Brush.horizontalGradient(
+                                            listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                        ),
+                                        modifier = Modifier.testTag("adventure_listening_play_btn")
                                     ) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Play Audio", fontWeight = FontWeight.Bold)
+                                        Text("Play Audio", color = Color.White, fontWeight = FontWeight.ExtraBold)
                                     }
                                     OutlinedButton(
                                         onClick = { viewModel.speakAudio(effectiveAudioPrompt, slow = true) },
                                         enabled = effectiveAudioPrompt.isNotBlank(),
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, Color(0xFF38BDF8)),
+                                        shape = RoundedCornerShape(50),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color.White,
+                                            contentColor = Color(0xFF0369A1)
+                                        ),
+                                        border = BorderStroke(1.4.dp, Color(0xFF38BDF8)),
                                         modifier = Modifier
-                                            .defaultMinSize(minHeight = 48.dp)
+                                            .height(48.dp)
                                             .testTag("adventure_listening_slow_btn")
                                     ) {
-                                        Text("🐢 Slow", color = Color(0xFF7DD3FC), fontWeight = FontWeight.Bold)
+                                        Text("🐢 Slow", color = Color(0xFF0369A1), fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -2339,21 +2506,21 @@ private fun AdventureMissionPlayer(
 
                         if (cleanQuizOptions.isEmpty()) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color(0xFF1E2652),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "No answer options have been added for this listening challenge yet.",
-                                    color = Color(0xFFFDE68A),
+                                    color = Color(0xFF92400E),
                                     fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
                         } else {
-                            // Answer Options
                             cleanQuizOptions.forEachIndexed { idx, option ->
                                 val letter = ('A' + idx).toString()
                                 val isSelected = selectedQuizOption == option
@@ -2363,28 +2530,42 @@ private fun AdventureMissionPlayer(
                                     cleanOptions = cleanQuizOptions
                                 )
 
+                                val useGradient = !quizSubmitted && isSelected
                                 val bg = when {
-                                    quizSubmitted && isCorrect -> Color(0xFF166534)
-                                    quizSubmitted && isSelected && !isCorrect -> Color(0xFF991B1B)
-                                    isSelected -> Color(0xFF0284C7)
-                                    else -> Color(0xFF13173D)
+                                    quizSubmitted && isCorrect -> GamePastelColors.SuccessBg
+                                    quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorBg
+                                    useGradient -> Color.Transparent
+                                    else -> Color.White.copy(alpha = 0.96f)
+                                }
+                                val optionInk = when {
+                                    quizSubmitted && isCorrect -> GamePastelColors.SuccessInk
+                                    quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorInk
+                                    useGradient -> Color.White
+                                    else -> GamePastelColors.InkDark
                                 }
 
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     color = bg,
                                     border = BorderStroke(
-                                        1.2.dp,
+                                        1.5.dp,
                                         when {
-                                            quizSubmitted && isCorrect -> Color(0xFF4ADE80)
-                                            quizSubmitted && isSelected && !isCorrect -> Color(0xFFF87171)
+                                            quizSubmitted && isCorrect -> GamePastelColors.SuccessBorder
+                                            quizSubmitted && isSelected && !isCorrect -> GamePastelColors.ErrorBorder
                                             isSelected -> Color.White
-                                            else -> Color(0xFF2A3462)
+                                            else -> Color(0xFFD8B4FE)
                                         }
                                     ),
+                                    shadowElevation = if (isSelected) 6.dp else 3.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 52.dp)
+                                        .then(
+                                            if (useGradient) Modifier.background(
+                                                Brush.horizontalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7))),
+                                                RoundedCornerShape(16.dp)
+                                            ) else Modifier
+                                        )
                                         .clickable(enabled = !quizSubmitted) {
                                             selectedQuizOption = option
                                         }
@@ -2398,34 +2579,43 @@ private fun AdventureMissionPlayer(
                                         Surface(
                                             shape = CircleShape,
                                             color = when {
-                                                quizSubmitted && isCorrect -> Color(0xFF22C55E)
+                                                quizSubmitted && isCorrect -> Color(0xFF10B981)
                                                 quizSubmitted && isSelected && !isCorrect -> Color(0xFFEF4444)
-                                                isSelected -> Color.White.copy(alpha = 0.25f)
-                                                else -> Color(0xFF222A5A)
+                                                useGradient -> Color.White.copy(alpha = 0.25f)
+                                                else -> Color(0xFFE0F2FE)
                                             },
                                             modifier = Modifier.size(30.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Text(
                                                     text = letter,
-                                                    color = Color.White,
-                                                    fontWeight = FontWeight.Bold,
+                                                    color = when {
+                                                        (quizSubmitted && (isCorrect || isSelected)) || useGradient -> Color.White
+                                                        else -> Color(0xFF0369A1)
+                                                    },
+                                                    fontWeight = FontWeight.ExtraBold,
                                                     fontSize = 13.sp
                                                 )
                                             }
                                         }
-                                        Text(option, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                                        Text(
+                                            option,
+                                            color = optionInk,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         if (quizSubmitted && isCorrect) {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF4ADE80))
+                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct option", tint = Color(0xFF10B981))
                                         } else if (quizSubmitted && isSelected && !isCorrect) {
-                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFF87171))
+                                            Icon(Icons.Filled.Cancel, contentDescription = "Incorrect option", tint = Color(0xFFEF4444))
                                         }
                                     }
                                 }
                             }
 
                             if (!quizSubmitted) {
-                                Button(
+                                GamePastelPrimaryButton(
                                     onClick = {
                                         quizSubmitted = true
                                         val isRight = AdventureMissionHelper.isOptionCorrect(
@@ -2443,49 +2633,57 @@ private fun AdventureMissionPlayer(
                                         }
                                     },
                                     enabled = selectedQuizOption != null,
+                                    height = 50.dp,
+                                    brush = Brush.horizontalGradient(
+                                        listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                    ),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(50.dp)
-                                        .testTag("adventure_listening_confirm_btn"),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                                        .testTag("adventure_listening_confirm_btn")
                                 ) {
-                                    Text("Confirm Answer", fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Confirm Answer",
+                                        fontFamily = DisplayFontFamily,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
                                 }
                             } else {
                                 if (!missionCompletedSuccess) {
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFF3B1515),
-                                        border = BorderStroke(1.dp, Color(0xFFEF4444)),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = GamePastelColors.ErrorBg,
+                                        border = BorderStroke(1.2.dp, GamePastelColors.ErrorBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
                                             text = quizFeedback ?: "Try listening again!",
-                                            color = Color(0xFFFECACA),
-                                            fontSize = 12.sp,
+                                            color = GamePastelColors.ErrorInk,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(12.dp),
                                             textAlign = TextAlign.Center
                                         )
                                     }
 
                                     Spacer(Modifier.height(4.dp))
-                                    Button(
+                                    GamePastelPrimaryButton(
                                         onClick = {
                                             quizSubmitted = false
                                             selectedQuizOption = null
                                             quizFeedback = null
                                         },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
+                                        height = 48.dp,
+                                        brush = Brush.horizontalGradient(
+                                            listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("adventure_listening_retry_btn"),
-                                        shape = RoundedCornerShape(14.dp)
+                                            .testTag("adventure_listening_retry_btn")
                                     ) {
-                                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = Color.White)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("Listen & Try Again 🔄", fontWeight = FontWeight.Bold)
+                                        Text("Listen & Try Again 🔄", color = Color.White, fontWeight = FontWeight.ExtraBold)
                                     }
                                 }
                             }
@@ -2504,76 +2702,112 @@ private fun AdventureMissionPlayer(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Spoken Target Sentence
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF11173F),
-                            border = BorderStroke(1.5.dp, Color(0xFFA855F7)),
-                            modifier = Modifier.fillMaxWidth()
+                        GamePastelCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 22.dp,
+                            contentPadding = PaddingValues(18.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(18.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("Speak This Sentence Loud & Clear:", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                                Text(
+                                    "Speak This Sentence Loud & Clear:",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = GamePastelColors.InkMuted
+                                )
                                 Text(
                                     text = "\"$effectiveSpeakingTarget\"",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    fontFamily = DisplayFontFamily,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = GamePastelColors.InkDark,
                                     textAlign = TextAlign.Center
                                 )
-
-                                Spacer(Modifier.height(4.dp))
 
                                 OutlinedButton(
                                     onClick = { viewModel.speakAudio(effectiveAudioPrompt) },
                                     enabled = effectiveAudioPrompt.isNotBlank(),
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.defaultMinSize(minHeight = 44.dp)
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = Color.White,
+                                        contentColor = Color(0xFF6D28D9)
+                                    ),
+                                    border = BorderStroke(1.3.dp, Color(0xFFC4B5FD)),
+                                    modifier = Modifier.height(48.dp)
                                 ) {
-                                    Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Rounded.VolumeUp,
+                                        contentDescription = null,
+                                        tint = Color(0xFF6D28D9),
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Listen to Native Pronunciation", fontSize = 12.sp)
+                                    Text(
+                                        "Listen to Native Pronunciation",
+                                        color = Color(0xFF6D28D9),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
                                 }
                             }
                         }
 
-                        // Microphone Orb
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFF0C1033),
-                            border = BorderStroke(
-                                3.dp,
-                                Brush.sweepGradient(listOf(Color(0xFF00E5FF), Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFF00E5FF)))
-                            ),
-                            modifier = Modifier
-                                .size(100.dp)
-                                .clickable {
-                                    if (isListening) {
-                                        viewModel.stopSpeakingPractice()
-                                    } else {
-                                        val hasMicPermission = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.RECORD_AUDIO
-                                        ) == PackageManager.PERMISSION_GRANTED
-
-                                        if (hasMicPermission) {
-                                            viewModel.startSpeakingPractice()
+                        // Concentric pastel purple-pink Microphone Orb
+                        Box(
+                            modifier = Modifier.size(116.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(116.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = if (isListening) 0.40f else 0.24f))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(94.dp)
+                                    .shadow(
+                                        elevation = 12.dp,
+                                        shape = CircleShape,
+                                        ambientColor = Color(0xFFB337F2).copy(alpha = 0.5f),
+                                        spotColor = Color(0xFF5B3AF5).copy(alpha = 0.5f)
+                                    )
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isListening) {
+                                            Brush.linearGradient(listOf(Color(0xFFEC4899), Color(0xFFEF4444)))
                                         } else {
-                                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            GamePastelColors.PrimaryBtnBrush
+                                        }
+                                    )
+                                    .border(2.5.dp, Color.White, CircleShape)
+                                    .clickable {
+                                        if (isListening) {
+                                            viewModel.stopSpeakingPractice()
+                                        } else {
+                                            val hasMicPermission = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+
+                                            if (hasMicPermission) {
+                                                viewModel.startSpeakingPractice()
+                                            } else {
+                                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
                                         }
                                     }
-                                }
-                                .testTag("adventure_speaking_mic_btn")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
+                                    .testTag("adventure_speaking_mic_btn"),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 Icon(
                                     imageVector = if (isListening) Icons.Filled.Stop else Icons.Filled.Mic,
                                     contentDescription = "Mic",
                                     tint = Color.White,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(38.dp)
                                 )
                             }
                         }
@@ -2581,34 +2815,47 @@ private fun AdventureMissionPlayer(
                         Text(
                             text = if (isListening) "Listening... Speak Now!" else "Tap Mic to Speak",
                             color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp
                         )
 
                         // Sample voice button
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF1A1F45),
-                            border = BorderStroke(1.dp, Color(0xFF3B487A)),
+                            shape = RoundedCornerShape(50),
+                            color = Color.White.copy(alpha = 0.94f),
+                            border = BorderStroke(1.3.dp, Color(0xFFD8B4FE)),
+                            shadowElevation = 4.dp,
                             modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
                                 .clickable(enabled = effectiveSpeakingTarget.isNotBlank()) {
                                     viewModel.simulateVoiceInput(effectiveSpeakingTarget)
                                 }
                                 .testTag("adventure_speaking_sample_btn")
                         ) {
-                            Text(
-                                "🔊 Test with Sample Voice",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    "🔊 Test with Sample Voice",
+                                    color = GamePastelColors.InkDark,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp
+                                )
+                            }
                         }
 
                         // Speech Evaluation Feedback
                         lastEval?.let { eval ->
+                            val isGreat = eval.pronunciationScore >= 75
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (eval.pronunciationScore >= 75) Color(0xFF14532D) else Color(0xFF78350F),
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (isGreat) GamePastelColors.SuccessBg else Color(0xFFFFFBEB),
+                                border = BorderStroke(
+                                    1.4.dp,
+                                    if (isGreat) GamePastelColors.SuccessBorder else Color(0xFFF59E0B)
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -2618,14 +2865,16 @@ private fun AdventureMissionPlayer(
                                 ) {
                                     Text(
                                         "Pronunciation Score: ${eval.pronunciationScore}%",
+                                        fontFamily = DisplayFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 15.sp,
-                                        color = Color.White
+                                        color = if (isGreat) GamePastelColors.SuccessInk else Color(0xFF92400E)
                                     )
                                     Text(
                                         eval.feedback,
                                         fontSize = 12.sp,
-                                        color = Color.White.copy(alpha = 0.9f),
+                                        fontWeight = FontWeight.Medium,
+                                        color = GamePastelColors.InkDark,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -2637,28 +2886,46 @@ private fun AdventureMissionPlayer(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     OutlinedButton(
-                                        onClick = {
-                                            viewModel.clearEvaluation()
-                                        },
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier.weight(1f).height(48.dp)
+                                        onClick = { viewModel.clearEvaluation() },
+                                        shape = RoundedCornerShape(50),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color.White,
+                                            contentColor = GamePastelColors.InkDark
+                                        ),
+                                        border = BorderStroke(1.3.dp, Color(0xFFC4B5FD)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
                                     ) {
-                                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(
+                                            Icons.Filled.Refresh,
+                                            contentDescription = null,
+                                            tint = GamePastelColors.InkDark,
+                                            modifier = Modifier.size(16.dp)
+                                        )
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Re-try 🎤", fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Re-try 🎤",
+                                            color = GamePastelColors.InkDark,
+                                            fontWeight = FontWeight.Bold
+                                        )
                                     }
 
-                                    Button(
+                                    GamePastelPrimaryButton(
                                         onClick = {
                                             val result = viewModel.completeAdventureMission(world.id, level.id, mission.id, eval.pronunciationScore)
                                             earnedStars = result.first
                                             missionCompletedSuccess = true
                                         },
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                                        modifier = Modifier.weight(1.5f).height(48.dp)
+                                        height = 48.dp,
+                                        modifier = Modifier.weight(1.5f)
                                     ) {
-                                        Text("Claim Reward ⭐", fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "Claim Reward ⭐",
+                                            fontFamily = DisplayFontFamily,
+                                            color = Color.White,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
                                     }
                                 }
                             }
@@ -2672,36 +2939,55 @@ private fun AdventureMissionPlayer(
         if (missionCompletedSuccess) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF0F2E1E),
-                    border = BorderStroke(1.5.dp, Color(0xFF4ADE80)),
+                    shape = RoundedCornerShape(24.dp),
+                    color = GamePastelColors.SuccessBg,
+                    border = BorderStroke(2.dp, GamePastelColors.SuccessBorder),
+                    shadowElevation = 10.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("🎉 Mission Conquered!", fontWeight = FontWeight.Black, fontSize = 18.sp, color = Color(0xFF4ADE80))
+                        Text(
+                            "🎉 Mission Conquered!",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 19.sp,
+                            color = GamePastelColors.SuccessInk
+                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (i in 1..earnedStars) {
                                 Text("⭐", fontSize = 24.sp)
                             }
                         }
-                        Text("+${mission.xp} XP • +${mission.coins} Coins Credited!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            "+${mission.xp} XP • +${mission.coins} Coins Credited!",
+                            color = GamePastelColors.InkDark,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp
+                        )
 
                         Spacer(Modifier.height(4.dp))
 
-                        Button(
+                        GamePastelPrimaryButton(
                             onClick = onNextMission,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981)),
+                            height = 50.dp,
+                            brush = Brush.horizontalGradient(
+                                listOf(Color(0xFF10B981), Color(0xFF059669))
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                if (isLastMissionInLevel) "🏆 Level ${level.levelNumber} Completed! Return to Island Map 🗺️"
+                                if (isLastMissionInLevel) "🏆 Level ${level.levelNumber} Completed! Return to Map"
                                 else "Next Quest ➡️",
-                                fontWeight = FontWeight.Bold
+                                fontFamily = DisplayFontFamily,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -2721,33 +3007,35 @@ private fun AdventureLeaderboardView(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
+            .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF141944),
-                border = BorderStroke(1.dp, Color(0xFF3B487A)),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.2.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🏆", fontSize = 32.sp)
+                    Text("🏆", fontSize = 30.sp)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
                             "Adventure Hall of Fame",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Color.White
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp,
+                            color = GamePastelColors.InkDark
                         )
                         Text(
                             "Top adventurers ranked by stars, coins and XP",
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            color = GamePastelColors.InkMuted
                         )
                     }
                 }
@@ -2763,12 +3051,13 @@ private fun AdventureLeaderboardView(
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = if (entry.isCurrentUser) Color(0xFF261858) else Color(0xFF111538),
+                shape = RoundedCornerShape(18.dp),
+                color = if (entry.isCurrentUser) Color(0xFFF3E8FF) else Color.White,
                 border = BorderStroke(
-                    1.dp,
-                    if (entry.isCurrentUser) Color(0xFFA855F7) else Color(0xFF242C5B)
+                    if (entry.isCurrentUser) 1.8.dp else 1.2.dp,
+                    if (entry.isCurrentUser) Color(0xFF9333EA) else Color(0xFFE9D5FF)
                 ),
+                shadowElevation = if (entry.isCurrentUser) 5.dp else 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -2780,15 +3069,16 @@ private fun AdventureLeaderboardView(
                     Text(
                         text = rankIcon,
                         fontSize = if (entry.rank <= 3) 22.sp else 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GamePastelColors.InkDark,
                         modifier = Modifier.width(36.dp)
                     )
 
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF1E2652),
-                        modifier = Modifier.size(38.dp)
+                        color = Color(0xFFEDE9FE),
+                        border = BorderStroke(1.dp, Color(0xFFD8B4FE)),
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text(entry.avatar, fontSize = 20.sp)
@@ -2805,48 +3095,40 @@ private fun AdventureLeaderboardView(
                             val cleanName = entry.studentName.replace(" (You)", "").replace("(You)", "").trim()
                             Text(
                                 text = cleanName,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
-                                color = Color.White,
+                                color = GamePastelColors.InkDark,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             if (entry.isCurrentUser) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF7C3AED)
-                                ) {
-                                    Text(
-                                        "YOU",
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        softWrap = false,
-                                        maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
+                                GamePastelBadge(
+                                    text = "YOU",
+                                    fontSize = 9.5.sp
+                                )
                             }
                         }
                         Text(
                             text = "${entry.className} • ${entry.currentWorld}",
+                            fontFamily = BodyFontFamily,
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            color = GamePastelColors.InkMuted
                         )
                     }
 
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "⭐ ${entry.totalStars}",
-                            color = Color(0xFFFACC15),
+                            color = Color(0xFFB45309),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 14.sp
                         )
                         Text(
                             text = "${entry.xp} XP",
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFF0369A1),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -2868,33 +3150,35 @@ private fun AdventureBadgesView(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(14.dp),
+            .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF141A40),
-                border = BorderStroke(1.dp, Color(0xFF3B487A)),
+                color = Color(0xFFF3E8FF),
+                border = BorderStroke(1.2.dp, Color(0xFFD8B4FE)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🎖️", fontSize = 32.sp)
+                    Text("🎖️", fontSize = 30.sp)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
                             "Adventure Trophy Cabinet",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = Color.White
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp,
+                            color = GamePastelColors.InkDark
                         )
                         Text(
                             "Earn badges by conquering all 5 worlds and collecting stars",
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            color = GamePastelColors.InkMuted
                         )
                     }
                 }
@@ -2904,25 +3188,26 @@ private fun AdventureBadgesView(
         items(badges) { badge ->
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = if (badge.isUnlocked) Color(0xFF121B40) else Color(0xFF0F1228),
+                color = if (badge.isUnlocked) Color(0xFFFFFBEB) else Color.White,
                 border = BorderStroke(
-                    1.dp,
-                    if (badge.isUnlocked) Color(0xFFFACC15) else Color(0xFF283058)
+                    if (badge.isUnlocked) 1.6.dp else 1.2.dp,
+                    if (badge.isUnlocked) Color(0xFFF59E0B) else Color(0xFFE9D5FF)
                 ),
+                shadowElevation = if (badge.isUnlocked) 5.dp else 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (badge.isUnlocked) Color(0xFF261D52) else Color(0xFF181C38),
+                        color = if (badge.isUnlocked) Color(0xFFFEF3C7) else Color(0xFFF3E8FF),
                         border = BorderStroke(
-                            1.dp,
-                            if (badge.isUnlocked) Color(0xFFFACC15) else Color(0xFF3B487A)
+                            1.4.dp,
+                            if (badge.isUnlocked) Color(0xFFF59E0B) else Color(0xFFD8B4FE)
                         ),
                         modifier = Modifier.size(54.dp)
                     ) {
@@ -2930,7 +3215,9 @@ private fun AdventureBadgesView(
                             Text(
                                 text = badge.emoji,
                                 fontSize = 26.sp,
-                                modifier = Modifier.then(if (!badge.isUnlocked) Modifier else Modifier)
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = if (badge.isUnlocked) 1f else 0.55f
+                                }
                             )
                         }
                     }
@@ -2944,21 +3231,23 @@ private fun AdventureBadgesView(
                         ) {
                             Text(
                                 text = badge.name,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
-                                color = Color.White
+                                color = GamePastelColors.InkDark
                             )
                             if (badge.isUnlocked) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF166534)
+                                    shape = RoundedCornerShape(50),
+                                    color = GamePastelColors.SuccessBg,
+                                    border = BorderStroke(1.dp, GamePastelColors.SuccessBorder)
                                 ) {
                                     Text(
                                         "UNLOCKED",
-                                        color = Color(0xFF4ADE80),
+                                        color = GamePastelColors.SuccessInk,
                                         fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -2966,14 +3255,15 @@ private fun AdventureBadgesView(
                         Text(
                             text = badge.worldName,
                             fontSize = 11.sp,
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFF6D28D9),
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = badge.description,
-                            fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            fontFamily = BodyFontFamily,
+                            fontSize = 11.5.sp,
+                            color = GamePastelColors.InkMuted
                         )
                     }
                 }

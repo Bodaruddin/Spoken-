@@ -240,78 +240,102 @@ fun TeacherBottomBar(
     onTabSelected: (TeacherTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = Color(0xFF11141E).copy(alpha = 0.94f),
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shadowElevation = 18.dp,
+    val teacherTabs = listOf(
+        TeacherTabItem(TeacherTab.DASHBOARD, "Overview", Icons.Rounded.BarChart),
+        TeacherTabItem(TeacherTab.STUDENTS, "Students", Icons.Rounded.People),
+        TeacherTabItem(TeacherTab.GAMES, "Games", Icons.Rounded.SportsEsports),
+        TeacherTabItem(TeacherTab.SPEAKING_REVIEW, "Review", Icons.Rounded.Mic),
+        TeacherTabItem(TeacherTab.EXAMS, "Exams", Icons.Rounded.Quiz)
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag("teacher_bottom_bar")
     ) {
-        val teacherTabs = listOf(
-            TeacherTabItem(TeacherTab.DASHBOARD, "Overview", Icons.Rounded.BarChart),
-            TeacherTabItem(TeacherTab.STUDENTS, "Students", Icons.Rounded.People),
-            TeacherTabItem(TeacherTab.GAMES, "Games", Icons.Rounded.SportsEsports),
-            TeacherTabItem(TeacherTab.SPEAKING_REVIEW, "Review", Icons.Rounded.Mic),
-            TeacherTabItem(TeacherTab.EXAMS, "Exams", Icons.Rounded.Quiz)
-        )
-
-        Row(
+        Surface(
+            color = Color.White.copy(alpha = 0.96f),
+            shape = RoundedCornerShape(32.dp),
+            border = BorderStroke(1.6.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .clip(RoundedCornerShape(32.dp))
         ) {
-            teacherTabs.forEach { item ->
-                val isSelected = currentTab == item.tab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onTabSelected(item.tab) }
-                        .padding(horizontal = 4.dp, vertical = 4.dp)
-                        .testTag("teacher_tab_${item.tab.name.lowercase()}"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                teacherTabs.forEach { item ->
+                    val isSelected = currentTab == item.tab
                     Box(
                         modifier = Modifier
-                            .size(width = 52.dp, height = 30.dp)
-                            .then(
-                                if (isSelected) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(15.dp))
-                                        .background(AccentCobalt.copy(alpha = 0.18f))
-                                        .border(0.8.dp, AccentCobalt.copy(alpha = 0.35f), RoundedCornerShape(15.dp))
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 52.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable { onTabSelected(item.tab) }
+                            .testTag("teacher_tab_${item.tab.name.lowercase()}"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (isSelected) AccentCobalt else TextTertiaryColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        if (isSelected) {
+                            Column(
+                                modifier = Modifier
+                                    .size(width = 58.dp, height = 52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(PastelTokens.PrimaryPurpleVerticalGrad)
+                                    .border(1.6.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(26.dp)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Text(
+                                    text = item.label,
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = Color(0xFF4C229E),
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = item.label,
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PastelTokens.DeepIndigoText,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = item.label,
-                        fontFamily = BodyFontFamily,
-                        fontSize = 10.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) TextPrimaryColor else TextTertiaryColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }
@@ -330,77 +354,102 @@ fun AdminBottomBar(
     onTabSelected: (AdminTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        color = Color(0xFF11141E).copy(alpha = 0.94f),
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shadowElevation = 18.dp,
+    val adminTabs = listOf(
+        AdminTabItem(AdminTab.DASHBOARD, "Overview", Icons.Rounded.Home),
+        AdminTabItem(AdminTab.STUDENTS, "Students", Icons.Rounded.School),
+        AdminTabItem(AdminTab.GAMES, "Games", Icons.Rounded.SportsEsports),
+        AdminTabItem(AdminTab.TEACHERS, "Faculty", Icons.Rounded.RecordVoiceOver),
+        AdminTabItem(AdminTab.CURRICULUM, "Courses", Icons.Rounded.MenuBook)
+    )
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
             .testTag("admin_bottom_bar")
     ) {
-        val adminTabs = listOf(
-            AdminTabItem(AdminTab.DASHBOARD, "Overview", Icons.Rounded.Home),
-            AdminTabItem(AdminTab.STUDENTS, "Students", Icons.Rounded.School),
-            AdminTabItem(AdminTab.GAMES, "Games", Icons.Rounded.SportsEsports),
-            AdminTabItem(AdminTab.TEACHERS, "Faculty", Icons.Rounded.RecordVoiceOver),
-            AdminTabItem(AdminTab.CURRICULUM, "Courses", Icons.Rounded.MenuBook)
-        )
-
-        Row(
+        Surface(
+            color = Color.White.copy(alpha = 0.96f),
+            shape = RoundedCornerShape(32.dp),
+            border = BorderStroke(1.6.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 14.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .clip(RoundedCornerShape(32.dp))
         ) {
-            adminTabs.forEach { item ->
-                val isSelected = currentTab == item.tab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onTabSelected(item.tab) }
-                        .padding(horizontal = 4.dp, vertical = 4.dp)
-                        .testTag("admin_tab_${item.tab.name.lowercase()}"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                adminTabs.forEach { item ->
+                    val isSelected = currentTab == item.tab
                     Box(
                         modifier = Modifier
-                            .size(width = 52.dp, height = 30.dp)
-                            .then(
-                                if (isSelected) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(15.dp))
-                                        .background(AccentCobalt.copy(alpha = 0.18f))
-                                        .border(0.8.dp, AccentCobalt.copy(alpha = 0.35f), RoundedCornerShape(15.dp))
-                                } else {
-                                    Modifier
-                                }
-                            ),
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 52.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable { onTabSelected(item.tab) }
+                            .testTag("admin_tab_${item.tab.name.lowercase()}"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            tint = if (isSelected) AccentCobalt else TextTertiaryColor,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        if (isSelected) {
+                            Column(
+                                modifier = Modifier
+                                    .size(width = 58.dp, height = 52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .background(PastelTokens.PrimaryPurpleVerticalGrad)
+                                    .border(1.6.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(26.dp)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Text(
+                                    text = item.label,
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(vertical = 4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.label,
+                                    tint = Color(0xFF4C229E),
+                                    modifier = Modifier.size(21.dp)
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = item.label,
+                                    fontFamily = BodyFontFamily,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PastelTokens.DeepIndigoText,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = item.label,
-                        fontFamily = BodyFontFamily,
-                        fontSize = 10.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) TextPrimaryColor else TextTertiaryColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
         }

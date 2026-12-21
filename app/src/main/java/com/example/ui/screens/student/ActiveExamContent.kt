@@ -545,6 +545,12 @@ internal fun ActiveExamContent(
                                 OutlinedTextField(
                                     value = currentWritten,
                                     onValueChange = { onUpdateWrittenAnswer(q.id, it) },
+                                    textStyle = androidx.compose.ui.text.TextStyle(
+                                        fontFamily = BodyFontFamily,
+                                        fontSize = 14.sp,
+                                        lineHeight = 21.sp,
+                                        color = ActiveExamDeepIndigo
+                                    ),
                                     placeholder = {
                                         Text(
                                             "Write your detailed answer clearly inside this box...",

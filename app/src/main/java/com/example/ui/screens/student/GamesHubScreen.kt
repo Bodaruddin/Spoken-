@@ -97,6 +97,7 @@ fun GamesHubScreen(
     val pictureVocabs by viewModel.pictureVocabChallenges.collectAsState()
 
     val studentProfile by viewModel.studentProfile.collectAsState()
+    val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
     var selectedCategory by remember { mutableStateOf("All Games") }
 
     val filteredGames = remember(selectedCategory) {
@@ -134,10 +135,9 @@ fun GamesHubScreen(
             item(span = { GridItemSpan(2) }) {
                 StudentBrandHeader(
                     xpPoints = studentProfile.xpPoints,
-                    notificationCount = 0,
+                    avatarRes = resolveStudentAvatarDrawable(selectedAvatarId),
                     lightTextOnDarkHeader = false,
-                    onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) },
-                    onBellClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.EXAMS) }
+                    onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) }
                 )
             }
 
@@ -7292,6 +7292,12 @@ fun SpellingBeeGame(viewModel: MainViewModel) {
                     }
                 },
                 label = { Text("Type spelling here", color = GamePastelColors.InkMuted) },
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontFamily = BodyFontFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GamePastelColors.InkDark
+                ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(

@@ -2803,15 +2803,16 @@ fun ActivePronunciationDrillCard(
     Card(
         shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         border = BorderStroke(
-            2.dp,
+            1.8.dp,
             Brush.linearGradient(
                 listOf(
-                    Color(0xFF00D2FF), // Electric cyan
-                    Color(0xFF818CF8), // Indigo
-                    Color(0xFFEC4899), // Hot pink
-                    Color(0xFF8B5CF6), // Purple
-                    Color(0xFF00D2FF)  // Electric cyan
+                    PastelTokens.SkyBlue.copy(alpha = 0.85f),
+                    PastelTokens.SoftViolet,
+                    PastelTokens.CandyPink.copy(alpha = 0.85f),
+                    PastelTokens.VibrantViolet.copy(alpha = 0.85f),
+                    PastelTokens.SkyBlue.copy(alpha = 0.85f)
                 )
             )
         ),
@@ -2825,14 +2826,14 @@ fun ActivePronunciationDrillCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF090D2E),
-                            Color(0xFF130D3E),
-                            Color(0xFF07051E)
+                            Color.White.copy(alpha = 0.97f),
+                            Color(0xFFF7F2FF),
+                            PastelTokens.BgSoftLavender.copy(alpha = 0.95f)
                         )
                     )
                 )
         ) {
-            // Smooth wavy fluid curves at the bottom matching reference screenshot
+            // Soft pastel fluid waves at the bottom matching the bright Student Panel theme
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2842,10 +2843,10 @@ fun ActivePronunciationDrillCard(
                 val w = size.width
                 val h = size.height
 
-                // Violet wave
+                // Soft lavender-pink wave
                 val wave1 = Path().apply {
-                    moveTo(0f, h * 0.70f)
-                    cubicTo(w * 0.35f, h * 0.45f, w * 0.65f, h * 0.95f, w, h * 0.58f)
+                    moveTo(0f, h * 0.68f)
+                    cubicTo(w * 0.35f, h * 0.44f, w * 0.65f, h * 0.94f, w, h * 0.56f)
                     lineTo(w, h)
                     lineTo(0f, h)
                     close()
@@ -2854,16 +2855,16 @@ fun ActivePronunciationDrillCard(
                     path = wave1,
                     brush = Brush.horizontalGradient(
                         listOf(
-                            Color(0xFF8B5CF6).copy(alpha = 0.28f),
-                            Color(0xFFEC4899).copy(alpha = 0.20f)
+                            PastelTokens.SoftViolet.copy(alpha = 0.16f),
+                            PastelTokens.CandyPink.copy(alpha = 0.14f)
                         )
                     )
                 )
 
-                // Cyan wave
+                // Soft sky-blue wave
                 val wave2 = Path().apply {
-                    moveTo(0f, h * 0.88f)
-                    cubicTo(w * 0.40f, h * 0.68f, w * 0.70f, h * 1.05f, w, h * 0.76f)
+                    moveTo(0f, h * 0.86f)
+                    cubicTo(w * 0.40f, h * 0.66f, w * 0.70f, h * 1.04f, w, h * 0.74f)
                     lineTo(w, h)
                     lineTo(0f, h)
                     close()
@@ -2872,8 +2873,8 @@ fun ActivePronunciationDrillCard(
                     path = wave2,
                     brush = Brush.horizontalGradient(
                         listOf(
-                            Color(0xFF00D2FF).copy(alpha = 0.16f),
-                            Color(0xFF6366F1).copy(alpha = 0.16f)
+                            PastelTokens.SkyBlue.copy(alpha = 0.14f),
+                            PastelTokens.VibrantViolet.copy(alpha = 0.10f)
                         )
                     )
                 )
@@ -2898,8 +2899,8 @@ fun ActivePronunciationDrillCard(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = Color(0xFF031C38).copy(alpha = 0.9f),
-                            border = BorderStroke(1.5.dp, Color(0xFF00D2FF)),
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(1.3.dp, PastelTokens.SkyBlue),
                             modifier = Modifier.testTag("active_practice_badge")
                         ) {
                             Row(
@@ -2910,14 +2911,14 @@ fun ActivePronunciationDrillCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Mic,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = PastelTokens.SkyBlueDeep,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "Active Practice",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = PastelTokens.SkyBlueDeep,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -2926,29 +2927,30 @@ fun ActivePronunciationDrillCard(
 
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color(0xFF281552).copy(alpha = 0.95f),
-                            border = BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.7f)),
+                            color = PastelTokens.TintPinkBg,
+                            border = BorderStroke(1.dp, PastelTokens.CandyPink.copy(alpha = 0.8f)),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(18.dp))
                                 .clickable { onOpenVoiceStudio() }
                                 .testTag("active_drill_voice_btn")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.RecordVoiceOver,
                                     contentDescription = "Select Indian Female Voice",
-                                    tint = Color(0xFFF472B6),
-                                    modifier = Modifier.size(13.dp)
+                                    tint = PastelTokens.CandyPinkDeep,
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = "$voicePersonaName ▾",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFCE7F3),
+                                    color = PastelTokens.CandyPinkDeep,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -2958,10 +2960,12 @@ fun ActivePronunciationDrillCard(
 
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF1B1748).copy(alpha = 0.95f),
-                        border = BorderStroke(1.2.dp, Color(0xFF6366F1).copy(alpha = 0.75f)),
+                        color = Color.White,
+                        border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+                        shadowElevation = 2.dp,
                         modifier = Modifier
-                            .size(36.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(38.dp)
                             .clip(CircleShape)
                             .clickable { onClose() }
                             .testTag("active_practice_close_button")
@@ -2970,7 +2974,7 @@ fun ActivePronunciationDrillCard(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = "Close Drill",
-                                tint = Color.White,
+                                tint = PastelTokens.DeepIndigoText,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -2994,28 +2998,29 @@ fun ActivePronunciationDrillCard(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
                             Text(
                                 text = drill.wordOrSentence,
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color.White,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.width(8.dp))
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF00B4D8),
-                                modifier = Modifier.size(20.dp)
+                                color = PastelTokens.SkyBlueDeep,
+                                modifier = Modifier.size(22.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
                                         contentDescription = "Verified Drill",
                                         tint = Color.White,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }
@@ -3033,29 +3038,30 @@ fun ActivePronunciationDrillCard(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = Color(0xFF26195E).copy(alpha = 0.92f),
-                            border = BorderStroke(1.2.dp, Color(0xFFA855F7).copy(alpha = 0.8f)),
+                            color = PastelTokens.TintLavenderBg,
+                            border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(20.dp))
                                 .clickable { onPlayNormal() }
                                 .testTag("active_drill_ipa_pill")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.VolumeUp,
                                     contentDescription = "Listen Phonetic",
-                                    tint = Color.White,
+                                    tint = PastelTokens.RoyalPurple,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = drill.ipaPhonetic,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
+                                    color = PastelTokens.RoyalPurple,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -3066,15 +3072,15 @@ fun ActivePronunciationDrillCard(
                             val isGreat = eval.overallScore >= 75
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
-                                color = if (isGreat) Color(0xFF064E3B) else Color(0xFF422006),
-                                border = BorderStroke(1.2.dp, if (isGreat) Color(0xFF34D399) else Color(0xFFFBBF24))
+                                color = if (isGreat) PastelTokens.TintGreenBg else PastelTokens.TintPeachBg,
+                                border = BorderStroke(1.2.dp, if (isGreat) PastelTokens.MintGreen else PastelTokens.SunnyGold)
                             ) {
                                 Text(
                                     text = "🎯 ${eval.overallScore}%",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = if (isGreat) Color(0xFF6EE7B7) else Color(0xFFFDE68A),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    color = if (isGreat) Color(0xFF065F46) else Color(0xFF92400E),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -3088,24 +3094,22 @@ fun ActivePronunciationDrillCard(
                 ) {
                     // Slow (0.7x) Button
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = Color.Transparent,
-                        border = BorderStroke(1.2.dp, Color(0xFFC084FC).copy(alpha = 0.85f)),
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(24.dp))
                             .clickable { onPlaySlow() }
                             .testTag("active_drill_slow_btn")
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF6B21A8), Color(0xFF9333EA))
-                                    )
-                                ),
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .background(PastelTokens.PrimaryPurpleGrad),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
@@ -3132,22 +3136,24 @@ fun ActivePronunciationDrillCard(
 
                     // Normal Button
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(24.dp),
                         color = Color.Transparent,
-                        border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.85f)),
+                        shadowElevation = 3.dp,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .weight(1f)
-                            .height(46.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(24.dp))
                             .clickable { onPlayNormal() }
                             .testTag("active_drill_normal_btn")
                     ) {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .background(
                                     Brush.horizontalGradient(
-                                        listOf(Color(0xFF0284C7), Color(0xFF00B4D8))
+                                        listOf(Color(0xFF0284C7), Color(0xFF06B6D4))
                                     )
                                 ),
                             contentAlignment = Alignment.Center
@@ -3175,20 +3181,20 @@ fun ActivePronunciationDrillCard(
                     }
                 }
 
-                // 4. Coaching Tip Card
+                // 4. Coaching Tip Card (bright pastel sky glass)
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF061838).copy(alpha = 0.92f),
-                    border = BorderStroke(1.4.dp, Color(0xFF00D2FF).copy(alpha = 0.85f)),
+                    color = PastelTokens.TintBlueBg.copy(alpha = 0.92f),
+                    border = BorderStroke(1.2.dp, PastelTokens.SkyBlue.copy(alpha = 0.7f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        GlowingLightbulbSquircle(modifier = Modifier.size(54.dp))
+                        GlowingLightbulbSquircle(modifier = Modifier.size(52.dp))
 
                         Spacer(Modifier.width(12.dp))
 
@@ -3197,7 +3203,7 @@ fun ActivePronunciationDrillCard(
                                 .height(44.dp)
                                 .width(2.5.dp)
                                 .clip(RoundedCornerShape(1.dp))
-                                .background(Color(0xFF00D2FF))
+                                .background(PastelTokens.SkyBlue)
                         )
 
                         Spacer(Modifier.width(12.dp))
@@ -3211,29 +3217,28 @@ fun ActivePronunciationDrillCard(
                         ) {
                             Text(
                                 text = "Coaching Tip • $voicePersonaName",
-                                fontSize = 14.sp,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF00E5FF),
-                                maxLines = 1
+                                color = PastelTokens.SkyBlueDeep,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = tipText,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = Color.White,
+                                color = PastelTokens.DeepIndigoText,
                                 lineHeight = 16.sp
                             )
                         }
                         IconButton(
                             onClick = { onSpeakTip(tipText) },
-                            modifier = Modifier
-                                .size(42.dp)
-                                .testTag("active_drill_tip_speak_btn")
+                            modifier = Modifier.testTag("active_drill_tip_speak_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.VolumeUp,
                                 contentDescription = "Listen to Coaching Tip",
-                                tint = Color(0xFF00E5FF),
+                                tint = PastelTokens.SkyBlueDeep,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -3272,39 +3277,39 @@ fun ActivePronunciationDrillCard(
                             .testTag("active_drill_mic_radar_container"),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Outer glowing radar circle 1
+                        // Outer soft radar circle 1
                         Box(
                             modifier = Modifier
                                 .size(116.dp * if (isListening) wavePulse else 1f)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isListening) Color(0xFFEF4444).copy(alpha = 0.12f)
-                                    else Color(0xFF6366F1).copy(alpha = 0.15f)
+                                    if (isListening) Color(0xFFEF4444).copy(alpha = 0.14f)
+                                    else PastelTokens.SoftViolet.copy(alpha = 0.18f)
                                 )
                                 .border(
                                     BorderStroke(
                                         1.dp,
                                         if (isListening) Color(0xFFEF4444).copy(alpha = 0.35f)
-                                        else Color(0xFF6366F1).copy(alpha = 0.25f)
+                                        else PastelTokens.SoftViolet.copy(alpha = 0.38f)
                                     ),
                                     CircleShape
                                 )
                         )
 
-                        // Outer glowing radar circle 2
+                        // Outer soft radar circle 2
                         Box(
                             modifier = Modifier
                                 .size(96.dp * if (isListening) (wavePulse * 0.95f) else 1f)
                                 .clip(CircleShape)
                                 .background(
                                     if (isListening) Color(0xFFDC2626).copy(alpha = 0.18f)
-                                    else Color(0xFF4F46E5).copy(alpha = 0.18f)
+                                    else PastelTokens.SkyBlue.copy(alpha = 0.20f)
                                 )
                                 .border(
                                     BorderStroke(
                                         1.2.dp,
                                         if (isListening) Color(0xFFDC2626).copy(alpha = 0.55f)
-                                        else Color(0xFF818CF8).copy(alpha = 0.40f)
+                                        else PastelTokens.VibrantViolet.copy(alpha = 0.40f)
                                     ),
                                     CircleShape
                                 )
@@ -3317,9 +3322,9 @@ fun ActivePronunciationDrillCard(
                                 .clip(CircleShape)
                                 .border(
                                     BorderStroke(
-                                        1.5.dp,
+                                        1.6.dp,
                                         if (isListening) Color(0xFFFF416C).copy(alpha = waveAlpha)
-                                        else Color(0xFF00D2FF).copy(alpha = waveAlpha)
+                                        else PastelTokens.SkyBlueDeep.copy(alpha = waveAlpha * 0.7f)
                                     ),
                                     CircleShape
                                 )
@@ -3329,9 +3334,10 @@ fun ActivePronunciationDrillCard(
                         Surface(
                             shape = CircleShape,
                             color = Color.Transparent,
-                            border = BorderStroke(2.5.dp, Color.White),
+                            shadowElevation = 6.dp,
+                            border = BorderStroke(3.dp, Color.White),
                             modifier = Modifier
-                                .size(66.dp)
+                                .size(68.dp)
                                 .clip(CircleShape)
                                 .clickable { onToggleMic() }
                                 .testTag("active_drill_mic_button")
@@ -3341,8 +3347,8 @@ fun ActivePronunciationDrillCard(
                                     .fillMaxSize()
                                     .background(
                                         Brush.radialGradient(
-                                            if (isListening) listOf(Color(0xFFFF416C), Color(0xFFFF4B2B), Color(0xFF990000))
-                                            else listOf(Color(0xFF00F0FF), Color(0xFF0088FF), Color(0xFF1D4ED8))
+                                            if (isListening) listOf(Color(0xFFFF416C), Color(0xFFFF4B2B), Color(0xFFBE123C))
+                                            else listOf(Color(0xFF38BDF8), Color(0xFF3B82F6), PastelTokens.RoyalPurple)
                                         )
                                     ),
                                 contentAlignment = Alignment.Center
@@ -3367,20 +3373,21 @@ fun ActivePronunciationDrillCard(
                         },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isListening) Color(0xFFFCA5A5) else Color.White,
+                        color = if (isListening) Color(0xFFBE123C) else PastelTokens.DeepIndigoText,
                         textAlign = TextAlign.Center
                     )
 
                     if (isListening && partialText.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1E1B4B).copy(alpha = 0.85f),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f))
+                            color = PastelTokens.TintLavenderBg,
+                            border = BorderStroke(1.dp, PastelTokens.SoftViolet)
                         ) {
                             Text(
                                 text = "🎙️ \"$partialText\"",
                                 fontSize = 12.5.sp,
-                                color = Color(0xFFE0F2FE),
+                                fontWeight = FontWeight.Medium,
+                                color = PastelTokens.DeepIndigoText,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
@@ -3397,8 +3404,8 @@ fun ActivePronunciationDrillCard(
                     if (isProcessing) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF0F1E4A).copy(alpha = 0.95f),
-                            border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(1.2.dp, PastelTokens.SkyBlue),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("active_drill_processing_card")
@@ -3409,7 +3416,7 @@ fun ActivePronunciationDrillCard(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 CircularProgressIndicator(
-                                    color = Color(0xFF38BDF8),
+                                    color = PastelTokens.SkyBlueDeep,
                                     strokeWidth = 2.5.dp,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -3417,7 +3424,7 @@ fun ActivePronunciationDrillCard(
                                     text = "Scoring your pronunciation...",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                                    color = PastelTokens.SkyBlueDeep
                                 )
                             }
                         }
@@ -3426,8 +3433,8 @@ fun ActivePronunciationDrillCard(
                     if (speechState is SpeechState.Error) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF450A0A).copy(alpha = 0.92f),
-                            border = BorderStroke(1.2.dp, Color(0xFFEF4444)),
+                            color = Color(0xFFFFE4EC),
+                            border = BorderStroke(1.2.dp, PastelTokens.SoftCoral),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("active_drill_error_banner")
@@ -3440,13 +3447,14 @@ fun ActivePronunciationDrillCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Info,
                                     contentDescription = null,
-                                    tint = Color(0xFFFCA5A5),
+                                    tint = Color(0xFFBE123C),
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = speechState.message,
                                     fontSize = 12.sp,
-                                    color = Color(0xFFFEE2E2),
+                                    color = Color(0xFFBE123C),
+                                    fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -3456,10 +3464,15 @@ fun ActivePronunciationDrillCard(
                     evaluation?.let { eval ->
                         val isPassed = eval.overallScore >= 60
                         val xpEarned = if (isPassed) (eval.overallScore * 0.4).toInt().coerceAtLeast(10) else 0
+                        val cardBg = if (isPassed) PastelTokens.TintGreenBg else PastelTokens.TintPeachBg
+                        val cardBorder = if (isPassed) PastelTokens.MintGreen else PastelTokens.SunnyGold
+                        val accentInk = if (isPassed) Color(0xFF065F46) else Color(0xFF92400E)
+                        val badgeBg = if (isPassed) PastelTokens.MintGreenDeep else Color(0xFFD97706)
+
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = if (isPassed) Color(0xFF063A30).copy(alpha = 0.96f) else Color(0xFF351A08).copy(alpha = 0.96f),
-                            border = BorderStroke(1.5.dp, if (isPassed) Color(0xFF10B981) else Color(0xFFFBBF24)),
+                            color = cardBg,
+                            border = BorderStroke(1.4.dp, cardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("active_drill_evaluation_card")
@@ -3484,13 +3497,12 @@ fun ActivePronunciationDrillCard(
                                             "Pronunciation Score: ${eval.overallScore}%",
                                             fontWeight = FontWeight.Black,
                                             fontSize = 15.sp,
-                                            color = if (isPassed) Color(0xFF34D399) else Color(0xFFFBBF24)
+                                            color = accentInk
                                         )
                                     }
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isPassed) Color(0xFF047857) else Color(0xFF92400E),
-                                        border = BorderStroke(1.dp, if (isPassed) Color(0xFF6EE7B7) else Color(0xFFFDE68A))
+                                        color = badgeBg
                                     ) {
                                         Text(
                                             text = when {
@@ -3510,14 +3522,14 @@ fun ActivePronunciationDrillCard(
                                 if (isPassed) {
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF064E3B),
-                                        border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.7f))
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, PastelTokens.SunnyGold)
                                     ) {
                                         Text(
                                             text = "✨ +$xpEarned XP • +10 Coins Earned!",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFFFDE047),
+                                            color = Color(0xFF92400E),
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -3528,12 +3540,12 @@ fun ActivePronunciationDrillCard(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text("🎙️ Heard:", fontSize = 12.sp, color = Color(0xFF94A3B8))
+                                        Text("🎙️ Heard:", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                                         Text(
                                             "\"${eval.spokenText}\"",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = PastelTokens.DeepIndigoText
                                         )
                                     }
                                 }
@@ -3546,17 +3558,17 @@ fun ActivePronunciationDrillCard(
                                         eval.phonemeAccuracy.forEach { (word, matched) ->
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = if (matched) Color(0xFF065F46) else Color(0xFF7F1D1D),
+                                                color = if (matched) Color.White else Color(0xFFFFE4EC),
                                                 border = BorderStroke(
-                                                    0.8.dp,
-                                                    if (matched) Color(0xFF34D399) else Color(0xFFF87171)
+                                                    1.dp,
+                                                    if (matched) PastelTokens.MintGreen else PastelTokens.SoftCoral
                                                 )
                                             ) {
                                                 Text(
                                                     text = if (matched) "✓ $word" else "✕ $word",
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.White,
+                                                    color = if (matched) Color(0xFF065F46) else Color(0xFFBE123C),
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
@@ -3568,7 +3580,7 @@ fun ActivePronunciationDrillCard(
                                     Text(
                                         text = eval.feedback,
                                         fontSize = 12.sp,
-                                        color = if (isPassed) Color(0xFFA7F3D0) else Color(0xFFFDE68A),
+                                        color = PastelTokens.DeepIndigoText,
                                         lineHeight = 16.sp
                                     )
                                 }
@@ -3580,24 +3592,27 @@ fun ActivePronunciationDrillCard(
                 // 7. Test with Sample Voice Button
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF041838).copy(alpha = 0.95f),
-                    border = BorderStroke(1.5.dp, Color(0xFF00D2FF)),
+                    color = Color.White,
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.5.dp, PastelTokens.RoyalPurple),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .clickable { onTestSampleVoice() }
                         .testTag("active_drill_sample_voice_btn")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.VolumeUp,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = PastelTokens.RoyalPurple,
                             modifier = Modifier.size(19.dp)
                         )
                         Spacer(Modifier.width(8.dp))
@@ -3605,7 +3620,7 @@ fun ActivePronunciationDrillCard(
                             text = "Test with Sample Voice",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = PastelTokens.RoyalPurple,
                             maxLines = 1,
                             softWrap = false
                         )

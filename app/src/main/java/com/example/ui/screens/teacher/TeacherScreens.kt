@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.ui.components.SectionHeader
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -189,9 +190,10 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
         if (isAdminSession) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.White.copy(alpha = 0.94f),
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(1.4.dp, PastelTokens.CardBorderStrong),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("teacher_admin_preview_banner")
@@ -208,55 +210,55 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("👑", fontSize = 18.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(PastelTokens.SunnyGold, PastelTokens.SunnyOrange))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("👑", fontSize = 16.sp)
+                            }
                             Column {
                                 Text(
                                     "Admin Session Active",
                                     fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFDE68A)
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PastelTokens.DeepIndigoText
                                 )
                                 Text(
-                                    "You are viewing Teacher Portal • Direct return without PIN",
+                                    "Viewing Teacher Portal • Direct return without PIN",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = PastelTokens.MidVioletText
                                 )
                             }
                         }
                         Button(
                             onClick = { viewModel.returnToAdminPanel() },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF59E0B),
-                                contentColor = Color(0xFF0F172A)
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
                             ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("teacher_dashboard_back_to_admin_button")
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
                             Spacer(Modifier.width(4.dp))
-                            Text("Back to Admin", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Back to Admin", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
                     }
                 }
             }
         }
 
-        // Teacher Banner Card (Exact match to screenshot)
+        // Teacher Banner Card (Vibrant royal purple pastel hero matching Student Home & Admin)
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFFEC4899),
-                            Color(0xFF818CF8),
-                            Color(0xFF06B6D4)
-                        )
-                    )
-                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                border = BorderStroke(1.6.dp, Color.White.copy(alpha = 0.72f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
@@ -265,32 +267,32 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF13113F),
-                                    Color(0xFF0B1438),
-                                    Color(0xFF081232)
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF9333EA),
+                                    Color(0xFFEC4899).copy(alpha = 0.90f)
                                 )
                             )
                         )
                 ) {
                     KpiCardFluidWave(
-                        color = Color(0xFF818CF8),
+                        color = Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(65.dp)
+                            .height(64.dp)
                             .align(Alignment.BottomCenter)
                     )
 
                     Row(
                         modifier = Modifier
-                            .padding(14.dp)
+                            .padding(16.dp)
                             .fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         TeacherPortraitAvatar(
-                            modifier = Modifier.size(68.dp)
+                            modifier = Modifier.size(66.dp)
                         )
 
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
 
                         Column(
                             modifier = Modifier.weight(1f),
@@ -298,8 +300,9 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         ) {
                             Text(
                                 text = currentUser.name.ifBlank { "Prof. Eleanor Vance" },
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp,
+                                fontSize = 17.5.sp,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -307,17 +310,17 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             val departmentOrBatch = currentUser.batch.ifBlank { "Class 10 & 9" }
                             Text(
                                 text = "Faculty Instructor • $departmentOrBatch",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFFA5B4FC),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFF3E8FF),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(Modifier.height(3.dp))
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF04261B).copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, Color(0xFF10B981))
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White.copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp),
@@ -328,7 +331,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                         modifier = Modifier
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF10B981))
+                                            .background(Color(0xFF4ADE80))
                                     )
                                     Text(
                                         text = "Faculty Active Today",
@@ -344,7 +347,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(8.dp))
 
                         TeacherGraduationBooksIllustration(
-                            modifier = Modifier.size(width = 88.dp, height = 76.dp)
+                            modifier = Modifier.size(width = 86.dp, height = 74.dp)
                         )
                     }
                 }
@@ -381,14 +384,15 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         Icon(
                             imageVector = Icons.Rounded.BarChart,
                             contentDescription = null,
-                            tint = Color(0xFF818CF8),
+                            tint = PastelTokens.RoyalPurple,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = "Classroom Overview",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
-                            color = Color.White,
+                            fontSize = 17.5.sp,
+                            color = PastelTokens.DeepIndigoText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -397,33 +401,36 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF1E1742),
-                            border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+                            color = Color.White.copy(alpha = 0.94f),
+                            shadowElevation = 4.dp,
+                            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { showCohortDropdown = true }
                                 .testTag("teacher_kpi_scope_selector")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.FilterList,
                                     contentDescription = null,
-                                    tint = Color(0xFFC084FC),
+                                    tint = PastelTokens.RoyalPurple,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = selectedCohortScope,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    fontWeight = FontWeight.Bold,
+                                    color = PastelTokens.DeepIndigoText
                                 )
                                 Icon(
                                     imageVector = Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = Color(0xFFC084FC),
+                                    tint = PastelTokens.RoyalPurple,
                                     modifier = Modifier.size(15.dp)
                                 )
                             }
@@ -431,7 +438,8 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
                         DropdownMenu(
                             expanded = showCohortDropdown,
-                            onDismissRequest = { showCohortDropdown = false }
+                            onDismissRequest = { showCohortDropdown = false },
+                            modifier = Modifier.background(Color.White)
                         ) {
                             cohortOptions.forEach { scope ->
                                 DropdownMenuItem(
@@ -439,7 +447,8 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                         Text(
                                             text = scope,
                                             fontSize = 12.sp,
-                                            fontWeight = if (scope == selectedCohortScope) FontWeight.Bold else FontWeight.Normal
+                                            color = if (scope == selectedCohortScope) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText,
+                                            fontWeight = if (scope == selectedCohortScope) FontWeight.ExtraBold else FontWeight.Medium
                                         )
                                     },
                                     onClick = {
@@ -531,7 +540,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        // Section: Faculty Quick Operations (Matching Screenshot 2-card row)
+        // Section: Faculty Quick Operations
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -540,9 +549,10 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 Text("🚀", fontSize = 18.sp)
                 Text(
                     text = "Faculty Quick Operations",
+                    fontFamily = DisplayFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
-                    color = Color.White
+                    fontSize = 17.5.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         }
@@ -553,8 +563,8 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     title = "Manage Students",
                     subtitle = "Roster & CEFR Levels",
                     icon = Icons.Rounded.ManageAccounts,
-                    color = Color(0xFF00D2FF),
-                    gradient = listOf(Color(0xFF0C2454), Color(0xFF061430)),
+                    color = Color(0xFF29A9FF),
+                    gradient = listOf(Color(0xFF29A9FF), Color(0xFF0A6BE6)),
                     modifier = Modifier.weight(1f),
                     onClick = { viewModel.selectTeacherTab(TeacherTab.STUDENTS) }
                 )
@@ -563,7 +573,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     subtitle = "Word match, sentence, etc.",
                     icon = Icons.Rounded.SportsEsports,
                     color = Color(0xFFA855F7),
-                    gradient = listOf(Color(0xFF2E0854), Color(0xFF17042C)),
+                    gradient = listOf(Color(0xFFA855F7), Color(0xFF6B21E8)),
                     modifier = Modifier.weight(1f),
                     onClick = { viewModel.selectTeacherTab(TeacherTab.GAMES) }
                 )
@@ -575,7 +585,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     title = "AI Speaking",
                     subtitle = "Speech Prompts & Tasks",
                     icon = "🎙️",
-                    color = EmeraldSuccess,
+                    color = PastelTokens.MintGreenDeep,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.MANAGE_SPEAKING)
@@ -586,7 +596,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     title = "Phonetics & Drills",
                     subtitle = "IPA & Accent Coach",
                     icon = "🎯",
-                    color = AmberGold,
+                    color = PastelTokens.SunnyOrange,
                     modifier = Modifier.weight(1f),
                     onClick = {
                         viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.MANAGE_PHONETICS)
@@ -598,13 +608,11 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
         // Quick Access: English & Assamese Vocabulary Words Management
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.2.dp, AmberGold.copy(alpha = 0.6f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            PastelGlassCard(
+                borderColor = PastelTokens.SunnyGold.copy(alpha = 0.85f),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
                     .clickable {
                         viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.MANAGE_SPEAKING)
                         viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW)
@@ -628,8 +636,8 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(AmberGold.copy(alpha = 0.2f)),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.TintPeachBg),
                             contentAlignment = Alignment.Center
                         ) {
                             Text("📖", fontSize = 24.sp)
@@ -637,14 +645,14 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = "English & Assamese Vocabulary",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp,
+                                color = PastelTokens.DeepIndigoText
                             )
                             Text(
                                 text = "Add words with Assamese meanings, IPA & syllables so students can search and practice them.",
                                 fontSize = 11.sp,
-                                color = MutedGray
+                                color = PastelTokens.MidVioletText
                             )
                         }
                     }
@@ -655,12 +663,15 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW)
                         },
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberGold),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PastelTokens.SunnyOrange,
+                            contentColor = Color.White
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add Word", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
+                        Text("Add Word", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     }
                 }
             }
@@ -668,51 +679,71 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
         // Action Quick Access for Speaking Review
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-                border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.45f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            PastelGlassCard(
+                borderColor = PastelTokens.SkyBlue.copy(alpha = 0.55f),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
                     .clickable {
                         viewModel.selectTeacherSpeakingSection(TeacherSpeakingSection.SUBMISSIONS)
                         viewModel.selectTeacherTab(TeacherTab.SPEAKING_REVIEW)
                     }
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Review Spoken Submissions", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
-                        val pendingLabel = when (metrics.pendingVoiceSubmissions) {
-                            0 -> "All ${metrics.totalVoiceSubmissions} voice recordings have been graded"
-                            1 -> "1 voice audio recording waiting for grading"
-                            else -> "${metrics.pendingVoiceSubmissions} voice audio recordings waiting for grading"
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.TintBlueBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Headphones, contentDescription = null, tint = PastelTokens.SkyBlueDeep, modifier = Modifier.size(22.dp))
                         }
-                        Text(pendingLabel, fontSize = 12.sp, color = Color(0xFFCBD5E1))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("Review Spoken Submissions", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
+                            val pendingLabel = when (metrics.pendingVoiceSubmissions) {
+                                0 -> "All ${metrics.totalVoiceSubmissions} voice recordings have been graded"
+                                1 -> "1 voice audio recording waiting for grading"
+                                else -> "${metrics.pendingVoiceSubmissions} voice audio recordings waiting for grading"
+                            }
+                            Text(pendingLabel, fontSize = 12.sp, color = PastelTokens.MidVioletText)
+                        }
                     }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = RoyalBlue)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(PastelTokens.TintBlueBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = PastelTokens.SkyBlueDeep)
+                    }
                 }
             }
         }
 
-        // Dynamic Cohort Attention & Phoneme Alerts Card (Computed from live student scores)
+        // Dynamic Cohort Attention & Phoneme Alerts Card
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-                border = BorderStroke(1.2.dp, AmberGold.copy(alpha = 0.45f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            PastelGlassCard(
+                borderColor = PastelTokens.SunnyGold.copy(alpha = 0.65f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("⚠️ Cohort Attention & Phoneme Alerts", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                    Text("⚠️ Cohort Attention & Phoneme Alerts", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
                     metrics.cohortAlerts.forEach { alert ->
                         WeakAreaRow(
                             area = alert.title,
@@ -771,45 +802,58 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
     var activeStudentSubTab by remember { mutableStateOf("ROSTER") }
 
     Column(modifier = modifier.fillMaxSize()) {
+        // Frosted white sub-tab pill bar
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
+            color = Color.White.copy(alpha = 0.94f),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (activeStudentSubTab == "ROSTER") RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f).clickable { activeStudentSubTab = "ROSTER" }
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (activeStudentSubTab == "ROSTER") PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clickable { activeStudentSubTab = "ROSTER" }
                 ) {
-                    Text(
-                        "👥 Cohort Roster",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)) {
+                        Text(
+                            "👥 Cohort Roster",
+                            color = if (activeStudentSubTab == "ROSTER") Color.White else PastelTokens.DeepIndigoText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (activeStudentSubTab == "ADVENTURE") Color(0xFF7C3AED) else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.weight(1f).clickable { activeStudentSubTab = "ADVENTURE" }
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (activeStudentSubTab == "ADVENTURE") PastelTokens.VibrantViolet else PastelTokens.BgSoftLavender,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clickable { activeStudentSubTab = "ADVENTURE" }
                 ) {
-                    Text(
-                        "🗺️ Adventure Progress",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)) {
+                        Text(
+                            "🗺️ Adventure Progress",
+                            color = if (activeStudentSubTab == "ADVENTURE") Color.White else PastelTokens.DeepIndigoText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
@@ -823,145 +867,188 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(16.dp)
+                    .padding(horizontal = 16.dp)
                     .testTag("teacher_students_screen"),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
             ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Assigned Students Cohort", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.White)
-                        Text("Manage student levels, class groups, and enrollments", fontSize = 12.sp, color = Color(0xFF94A3B8))
-                    }
-                    IconButton(
-                        onClick = { viewModel.triggerCloudSync(force = true) },
-                        modifier = Modifier.testTag("teacher_students_refresh_btn")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (isSyncingCloud) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFF60A5FA)
-                            )
-                        } else {
-                            Icon(
-                                Icons.Rounded.Refresh,
-                                contentDescription = "Refresh students from cloud",
-                                tint = Color(0xFF60A5FA)
-                            )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Assigned Students Cohort", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PastelTokens.DeepIndigoText)
+                            Text("Manage student levels, class groups, and enrollments", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                         }
-                    }
-                }
-
-                if (!viewModel.supabaseService.isConfigured() || lastCloudSyncError != null) {
-                    val bannerText = if (!viewModel.supabaseService.isConfigured()) {
-                        "Cloud database is not connected. Newly registered students from other devices require Supabase setup."
-                    } else {
-                        "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF3F2B07),
-                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = PastelTokens.TintLavenderBg,
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong)
                         ) {
-                            Icon(
-                                Icons.Rounded.CloudOff,
-                                contentDescription = null,
-                                tint = Color(0xFFFBBF24),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = bannerText,
-                                fontSize = 12.sp,
-                                color = Color(0xFFFDE68A),
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-
-                // Action Controls: Manage Classes (Add/Delete) & Create New Student Account
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { showManageClassesDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.2.dp, RoyalBlue.copy(alpha = 0.8f)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFF0F1A3E),
-                            contentColor = Color(0xFF60A5FA)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("teacher_manage_classes_btn"),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                    ) {
-                        Icon(Icons.Rounded.Class, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF60A5FA))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Manage Classes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
-                    }
-
-                    Button(
-                        onClick = { showCreateStudentDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("teacher_create_student_btn"),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
-                    ) {
-                        Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Create Account", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
-
-                // Search Bar
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search by name, email, or class...", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                            IconButton(
+                                onClick = { viewModel.triggerCloudSync(force = true) },
+                                modifier = Modifier.testTag("teacher_students_refresh_btn")
+                            ) {
+                                if (isSyncingCloud) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = PastelTokens.RoyalPurple
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.Refresh,
+                                        contentDescription = "Refresh students from cloud",
+                                        tint = PastelTokens.RoyalPurple
+                                    )
+                                }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    singleLine = true
-                )
+                    }
 
-                // Dynamic Filter Pills (using dynamic academicClasses)
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp)
-                ) {
-                    val filters = listOf("All") + academicClasses + listOf("Needs Help (<80%)", "Top Fluency (≥85%)")
-                    items(filters) { f ->
-                        val isSel = selectedBatchFilter == f
-                        FilterChip(
-                            selected = isSel,
-                            onClick = { selectedBatchFilter = f },
-                            label = { Text(f, fontSize = 12.sp) }
-                        )
+                    if (!viewModel.supabaseService.isConfigured() || lastCloudSyncError != null) {
+                        val bannerText = if (!viewModel.supabaseService.isConfigured()) {
+                            "Cloud database is not connected. Newly registered students from other devices require Supabase setup."
+                        } else {
+                            "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = PastelTokens.TintPeachBg,
+                            border = BorderStroke(1.dp, PastelTokens.SunnyOrange.copy(alpha = 0.45f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.CloudOff,
+                                    contentDescription = null,
+                                    tint = Color(0xFFD97706),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = bannerText,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF92400E),
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    // Action Controls: Manage Classes (Add/Delete) & Create New Student Account
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showManageClassesDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("teacher_manage_classes_btn"),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Rounded.Class, contentDescription = null, modifier = Modifier.size(16.dp), tint = PastelTokens.RoyalPurple)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Manage Classes", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
+                        }
+
+                        Button(
+                            onClick = { showCreateStudentDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("teacher_create_student_btn"),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            Icon(Icons.Filled.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Create Account", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+
+                    // Search Bar
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Search by name, email, or class...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = PastelTokens.MidVioletText)
+                                }
+                            }
+                        },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true
+                    )
+
+                    // Dynamic Filter Pills (using dynamic academicClasses)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp)
+                    ) {
+                        val filters = listOf("All") + academicClasses + listOf("Needs Help (<80%)", "Top Fluency (≥85%)")
+                        items(filters) { f ->
+                            val isSel = selectedBatchFilter == f
+                            FilterChip(
+                                selected = isSel,
+                                onClick = { selectedBatchFilter = f },
+                                label = {
+                                    Text(
+                                        f,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PastelTokens.RoyalPurple,
+                                    selectedLabelColor = Color.White,
+                                    containerColor = Color.White.copy(alpha = 0.92f),
+                                    labelColor = PastelTokens.DeepIndigoText
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = PastelTokens.CardBorderStrong,
+                                    selectedBorderColor = PastelTokens.RoyalPurple
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -970,24 +1057,27 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
         actionToast?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
             }
         }
 
         if (filteredStudents.isEmpty()) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No students match the criteria", fontSize = 14.sp, color = MutedGray)
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No students match the criteria", fontSize = 14.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -1098,10 +1188,13 @@ fun ManageClassesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.Class, contentDescription = null, tint = RoyalBlue)
-                Text("Manage Academic Classes", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Icon(Icons.Rounded.Class, contentDescription = null, tint = PastelTokens.RoyalPurple)
+                Text("Manage Academic Classes", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
@@ -1114,15 +1207,15 @@ fun ManageClassesDialog(
                 Text(
                     "Add new classes or remove existing cohorts. Changes will instantly reflect across student registration, assignment targets, and class filters.",
                     fontSize = 12.sp,
-                    color = MutedGray,
+                    color = PastelTokens.MidVioletText,
                     lineHeight = 16.sp
                 )
 
                 // Add Class Input Card
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = PastelTokens.BgSoftLavender,
+                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1130,8 +1223,8 @@ fun ManageClassesDialog(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.AddCircle, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(16.dp))
-                            Text("Add New Class", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Icon(Icons.Filled.AddCircle, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
+                            Text("Add New Class", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
                         }
 
                         Row(
@@ -1145,12 +1238,22 @@ fun ManageClassesDialog(
                                     newClassName = it
                                     addError = null
                                 },
-                                placeholder = { Text("e.g. Class 5 or Spoken Batch A", fontSize = 12.sp) },
+                                placeholder = { Text("e.g. Class 5 or Spoken Batch A", fontSize = 12.sp, color = PastelTokens.MutedLavenderText) },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = Color.White,
+                                    unfocusedContainerColor = Color.White,
+                                    focusedBorderColor = PastelTokens.RoyalPurple,
+                                    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                    focusedTextColor = PastelTokens.DeepIndigoText,
+                                    unfocusedTextColor = PastelTokens.DeepIndigoText,
+                                    cursorColor = PastelTokens.RoyalPurple
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("add_class_input"),
                                 singleLine = true,
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
 
                             Button(
@@ -1166,39 +1269,39 @@ fun ManageClassesDialog(
                                         addError = null
                                     }
                                 },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("submit_add_class_btn"),
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("submit_add_class_btn"),
+                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White)
                             ) {
-                                Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
 
                         if (addError != null) {
-                            Text(addError!!, color = CoralAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(addError!!, color = Color(0xFFBE123C), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
                 // Existing Classes List
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Existing Classes (${classes.size}):", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Existing Classes (${classes.size}):", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
 
                     if (classes.isEmpty()) {
-                        Text("No classes created yet. Add your first class above.", fontSize = 12.sp, color = MutedGray)
+                        Text("No classes created yet. Add your first class above.", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     } else {
                         classes.forEach { cls ->
                             val count = students.count { it.batch.equals(cls, ignoreCase = true) }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1206,32 +1309,37 @@ fun ManageClassesDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(18.dp))
-                                        Text(cls, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
+                                        Text(cls, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
                                         Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = Color(0xFFEFF6FF)
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = PastelTokens.TintLavenderBg
                                         ) {
                                             Text(
                                                 "$count students",
                                                 fontSize = 11.sp,
-                                                color = RoyalBlue,
+                                                color = PastelTokens.RoyalPurple,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
 
-                                    IconButton(
-                                        onClick = { classToDeleteConfirmation = cls },
-                                        modifier = Modifier.testTag("delete_class_${cls.lowercase().replace(" ", "_")}")
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFFFFE4EC)
                                     ) {
-                                        Icon(
-                                            Icons.Filled.Delete,
-                                            contentDescription = "Delete Class $cls",
-                                            tint = CoralAccent,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        IconButton(
+                                            onClick = { classToDeleteConfirmation = cls },
+                                            modifier = Modifier.testTag("delete_class_${cls.lowercase().replace(" ", "_")}")
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.Delete,
+                                                contentDescription = "Delete Class $cls",
+                                                tint = Color(0xFFBE123C),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1241,8 +1349,12 @@ fun ManageClassesDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Done")
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Done", color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -1252,15 +1364,17 @@ fun ManageClassesDialog(
         val count = students.count { it.batch.equals(cls, ignoreCase = true) }
         AlertDialog(
             onDismissRequest = { classToDeleteConfirmation = null },
-            icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = CoralAccent) },
-            title = { Text("Delete $cls?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = Color(0xFFBE123C)) },
+            title = { Text("Delete $cls?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Text(
                     if (count > 0)
                         "Are you sure you want to delete '$cls'? There are currently $count students enrolled in this class. They will remain in the system, but this class option will be deleted."
                     else
                         "Are you sure you want to delete '$cls'?",
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    color = PastelTokens.MidVioletText
                 )
             },
             confirmButton = {
@@ -1269,15 +1383,15 @@ fun ManageClassesDialog(
                         onDeleteClass(cls)
                         classToDeleteConfirmation = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48), contentColor = Color.White),
                     modifier = Modifier.testTag("confirm_delete_class_btn")
                 ) {
-                    Text("Delete Class", color = Color.White)
+                    Text("Delete Class", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { classToDeleteConfirmation = null }) {
-                    Text("Cancel")
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -1305,12 +1419,25 @@ fun TeacherCreateStudentAccountDialog(
     var notes by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
+    val inputColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+        focusedBorderColor = PastelTokens.RoyalPurple,
+        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+        focusedTextColor = PastelTokens.DeepIndigoText,
+        unfocusedTextColor = PastelTokens.DeepIndigoText,
+        focusedLabelColor = PastelTokens.RoyalPurple,
+        unfocusedLabelColor = PastelTokens.MidVioletText,
+        cursorColor = PastelTokens.RoyalPurple
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.PersonAdd, contentDescription = null, tint = RoyalBlue)
-                Text("Create Student Account", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Icon(Icons.Filled.PersonAdd, contentDescription = null, tint = PastelTokens.RoyalPurple)
+                Text("Create Student Account", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
@@ -1323,7 +1450,7 @@ fun TeacherCreateStudentAccountDialog(
                 Text(
                     "Enroll a student into your cohort. Select their academic class from the dropdown menu and set initial CEFR proficiency.",
                     fontSize = 12.sp,
-                    color = MutedGray,
+                    color = PastelTokens.MidVioletText,
                     lineHeight = 16.sp
                 )
 
@@ -1333,12 +1460,14 @@ fun TeacherCreateStudentAccountDialog(
                         name = it
                         errorMessage = null
                     },
-                    label = { Text("Full Name") },
-                    placeholder = { Text("e.g. Maya Sharma") },
-                    leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = RoyalBlue) },
+                    label = { Text("Full Name", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. Maya Sharma", color = PastelTokens.MutedLavenderText) },
+                    leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                    colors = inputColors,
                     modifier = Modifier.fillMaxWidth().testTag("teacher_new_student_name"),
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 OutlinedTextField(
@@ -1347,17 +1476,19 @@ fun TeacherCreateStudentAccountDialog(
                         email = it
                         errorMessage = null
                     },
-                    label = { Text("Email Address") },
-                    placeholder = { Text("e.g. maya.s@linguaquest.edu") },
-                    leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = RoyalBlue) },
+                    label = { Text("Email Address", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. maya.s@linguaquest.edu", color = PastelTokens.MutedLavenderText) },
+                    leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                    colors = inputColors,
                     modifier = Modifier.fillMaxWidth().testTag("teacher_new_student_email"),
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 // Dropdown Option to Select Class
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Select Academic Class", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Select Academic Class", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
 
                     ExposedDropdownMenuBox(
                         expanded = classDropdownExpanded,
@@ -1370,20 +1501,29 @@ fun TeacherCreateStudentAccountDialog(
                             value = selectedClass,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Assigned Class") },
-                            leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue) },
+                            label = { Text("Assigned Class", color = PastelTokens.MidVioletText) },
+                            leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classDropdownExpanded) },
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
                             modifier = Modifier
                                 .menuAnchor()
                                 .fillMaxWidth()
                                 .testTag("teacher_class_dropdown_field"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                                focusedBorderColor = PastelTokens.RoyalPurple,
+                                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                focusedTextColor = PastelTokens.DeepIndigoText,
+                                unfocusedTextColor = PastelTokens.DeepIndigoText
+                            )
                         )
 
                         ExposedDropdownMenu(
                             expanded = classDropdownExpanded,
-                            onDismissRequest = { classDropdownExpanded = false }
+                            onDismissRequest = { classDropdownExpanded = false },
+                            modifier = Modifier.background(Color.White)
                         ) {
                             classes.forEach { cls ->
                                 val isSelected = selectedClass == cls
@@ -1392,12 +1532,12 @@ fun TeacherCreateStudentAccountDialog(
                                         Text(
                                             cls,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) RoyalBlue else MaterialTheme.colorScheme.onSurface
+                                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText
                                         )
                                     },
                                     leadingIcon = {
                                         if (isSelected) {
-                                            Icon(Icons.Filled.Check, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Filled.Check, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
                                         }
                                     },
                                     onClick = {
@@ -1413,13 +1553,30 @@ fun TeacherCreateStudentAccountDialog(
 
                 // Learning Level Selection
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Starting Learning Level", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Starting Learning Level", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(LearningLevel.values()) { lvl ->
+                            val isSel = selectedLevel == lvl
                             FilterChip(
-                                selected = selectedLevel == lvl,
+                                selected = isSel,
                                 onClick = { selectedLevel = lvl },
-                                label = { Text("${lvl.cefr} ${lvl.displayName}", fontSize = 11.sp) }
+                                label = {
+                                    Text(
+                                        "${lvl.cefr} ${lvl.displayName}",
+                                        fontSize = 11.sp,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PastelTokens.RoyalPurple,
+                                    containerColor = PastelTokens.BgSoftLavender
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = PastelTokens.CardBorderStrong,
+                                    selectedBorderColor = PastelTokens.RoyalPurple
+                                )
                             )
                         }
                     }
@@ -1431,26 +1588,30 @@ fun TeacherCreateStudentAccountDialog(
                         securityPin = it
                         errorMessage = null
                     },
-                    label = { Text("Security PIN (4-6 digits)") },
-                    placeholder = { Text("Default 1234") },
-                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = RoyalBlue) },
+                    label = { Text("Security PIN (4-6 digits)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("Default 1234", color = PastelTokens.MutedLavenderText) },
+                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                    colors = inputColors,
                     modifier = Modifier.fillMaxWidth().testTag("teacher_new_student_pin"),
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Teacher Notes (Optional)") },
-                    placeholder = { Text("e.g. Focus on pronunciation...") },
+                    label = { Text("Teacher Notes (Optional)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. Focus on pronunciation...", color = PastelTokens.MutedLavenderText) },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                    colors = inputColors,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     minLines = 2
                 )
 
                 if (errorMessage != null) {
-                    Text(errorMessage!!, color = CoralAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(errorMessage!!, color = Color(0xFFBE123C), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         },
@@ -1466,14 +1627,15 @@ fun TeacherCreateStudentAccountDialog(
                     }
                 },
                 modifier = Modifier.testTag("submit_create_student_account_btn"),
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Create Account")
+                Text("Create Account", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1485,13 +1647,7 @@ fun TeacherStudentCard(
     onManageClick: () -> Unit,
     onAssignDrill: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-        border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1501,89 +1657,100 @@ fun TeacherStudentCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(student.avatarEmoji, fontSize = 32.sp)
+                Surface(
+                    shape = CircleShape,
+                    color = PastelTokens.TintLavenderBg,
+                    border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(student.avatarEmoji, fontSize = 26.sp)
+                    }
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(student.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                        Text(student.name, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = RoyalBlue
+                            shape = RoundedCornerShape(8.dp),
+                            color = PastelTokens.RoyalPurple
                         ) {
                             Text(student.level.cefr, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                         }
                     }
-                    Text("${student.email} • Class: ${student.studentClass}", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                    Text("${student.email} • Class: ${student.studentClass}", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (student.isActive) Color(0xFF0F2E22) else Color(0xFF33151D),
-                    border = BorderStroke(1.dp, if (student.isActive) EmeraldSuccess.copy(alpha = 0.5f) else CoralAccent.copy(alpha = 0.5f))
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (student.isActive) PastelTokens.TintGreenBg else Color(0xFFFFE4EC),
+                    border = BorderStroke(1.dp, if (student.isActive) PastelTokens.MintGreenDeep.copy(alpha = 0.45f) else Color(0xFFFB7185).copy(alpha = 0.6f))
                 ) {
                     Text(
                         if (student.isActive) "Active" else "Paused",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (student.isActive) EmeraldSuccess else CoralAccent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        color = if (student.isActive) Color(0xFF065F46) else Color(0xFFBE123C),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
             }
 
             // Speaking Proficiency Progress
+            val scoreColor = if (student.speakingScore >= 80) PastelTokens.MintGreenDeep else PastelTokens.SunnyOrange
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Speaking Score", fontSize = 12.sp, color = Color(0xFFCBD5E1))
-                Text("${student.speakingScore}%", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = if (student.speakingScore >= 80) EmeraldSuccess else OrangeVibrant)
+                Text("Speaking Score", fontSize = 12.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+                Text("${student.speakingScore}%", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, color = scoreColor)
             }
             LinearProgressIndicator(
                 progress = { student.speakingScore / 100f },
-                color = if (student.speakingScore >= 80) EmeraldSuccess else OrangeVibrant,
+                color = scoreColor,
+                trackColor = PastelTokens.TintLavenderBg,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp))
             )
 
-            // Diagnostic Badges (Sleek dark glass tiles)
+            // Diagnostic Badges (Soft pastel tinted tiles)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0C1638),
-                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.30f)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = PastelTokens.TintCyanBg,
+                    border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.28f)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Pronunciation", fontSize = 9.sp, color = Color(0xFF94A3B8))
-                        Text("${student.pronunciationScore}%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
+                        Text("Pronunciation", fontSize = 9.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+                        Text("${student.pronunciationScore}%", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF0369A1))
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0C1638),
-                    border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.30f)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = PastelTokens.TintBlueBg,
+                    border = BorderStroke(1.dp, PastelTokens.SkyBlueDeep.copy(alpha = 0.25f)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Fluency", fontSize = 9.sp, color = Color(0xFF94A3B8))
-                        Text("${student.fluencyScore}%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
+                        Text("Fluency", fontSize = 9.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+                        Text("${student.fluencyScore}%", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.SkyBlueDeep)
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0C1638),
-                    border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = PastelTokens.TintPeachBg,
+                    border = BorderStroke(1.dp, PastelTokens.SunnyOrange.copy(alpha = 0.30f)),
                     modifier = Modifier.weight(1f)
                 ) {
                     Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Streak", fontSize = 9.sp, color = Color(0xFF94A3B8))
-                        Text("🔥 ${student.streakDays}d", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = AmberGold)
+                        Text("Streak", fontSize = 9.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+                        Text("🔥 ${student.streakDays}d", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC2410C))
                     }
                 }
             }
@@ -1592,27 +1759,27 @@ fun TeacherStudentCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedButton(
                     onClick = onAssignDrill,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.8f)),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color(0xFF0E1A3C),
-                        contentColor = Color(0xFF60A5FA)
+                        containerColor = PastelTokens.TintLavenderBg,
+                        contentColor = PastelTokens.RoyalPurple
                     ),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color(0xFF60A5FA))
+                    Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
                     Spacer(Modifier.width(4.dp))
-                    Text("Assign Drill", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Assign Drill", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                 }
                 Button(
                     onClick = onManageClick,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(Modifier.width(4.dp))
-                    Text("Diagnostics & Edit", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text("Diagnostics & Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -1831,94 +1998,51 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF080D26),
-                        Color(0xFF090E2A),
-                        Color(0xFF060919)
-                    )
-                )
-            )
+        modifier = modifier.fillMaxSize()
     ) {
-        // Ambient neon glow top left
-        Box(
-            modifier = Modifier
-                .size(240.dp)
-                .offset(x = (-80).dp, y = (-40).dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFFD946EF).copy(alpha = 0.25f), Color.Transparent)
-                    )
-                )
-        )
-        // Ambient neon glow top right
-        Box(
-            modifier = Modifier
-                .size(260.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 80.dp, y = 40.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.2f), Color.Transparent)
-                    )
-                )
-        )
-        // Ambient neon glow bottom
-        Box(
-            modifier = Modifier
-                .size(300.dp)
-                .align(Alignment.BottomCenter)
-                .offset(y = 100.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFF00D2FF).copy(alpha = 0.15f), Color.Transparent)
-                    )
-                )
-        )
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
                 .testTag("teacher_game_creator_screen"),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)
         ) {
-        // 1. Hero Banner: Game & Challenge Creator with cyber wave and neon border
+        // 1. Hero Banner: Game & Challenge Creator (glossy purple-to-pink matching Student/Admin hero)
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0F24).copy(alpha = 0.92f)),
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFFEC4899),
-                            Color(0xFF8B5CF6),
-                            Color(0xFF00E5FF)
-                        )
-                    )
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    // Fluid wave accent at bottom
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF9333EA),
+                                    Color(0xFFEC4899).copy(alpha = 0.90f)
+                                )
+                            )
+                        )
+                ) {
+                    // Fluid white wave accent at bottom
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(55.dp)
+                            .height(50.dp)
                             .align(Alignment.BottomCenter)
                     ) {
-                        KpiCardFluidWave(color = Color(0xFF8B5CF6))
+                        KpiCardFluidWave(color = Color.White.copy(alpha = 0.22f))
                     }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1927,48 +2051,37 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            // Glowing 3D Gamepad badge
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF9333EA), Color(0xFF6366F1), Color(0xFF3B82F6))
-                                        )
-                                    )
-                                    .border(1.dp, Color(0xFFD8B4FE).copy(alpha = 0.7f), RoundedCornerShape(14.dp)),
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.24f))
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("🎮", fontSize = 22.sp)
+                                Text("🎮", fontSize = 24.sp)
                             }
-
-                            // Vertical divider
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(34.dp)
-                                    .background(Color(0xFF334155).copy(alpha = 0.8f))
-                            )
 
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     "Game & Challenge Creator",
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp,
+                                    fontSize = 15.5.sp,
                                     color = Color.White,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     "Publish & edit interactive learning",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    fontSize = 11.5.sp,
+                                    color = Color.White.copy(alpha = 0.88f),
                                     maxLines = 1
                                 )
                             }
                         }
 
-                        // Electric cyan "+ New" button
+                        Spacer(Modifier.width(8.dp))
+
                         Button(
                             onClick = {
                                 when {
@@ -1981,32 +2094,26 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     else -> showCreateDialog = true
                                 }
                             },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color.Transparent
+                                containerColor = Color.White,
+                                contentColor = PastelTokens.RoyalPurple
                             ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF00D2FF), Color(0xFF0072FF))
-                                    ),
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                                .border(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 Icons.Filled.Add,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = PastelTokens.RoyalPurple,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 "New",
                                 fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PastelTokens.RoyalPurple,
                                 maxLines = 1
                             )
                         }
@@ -2023,26 +2130,15 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
             ) {
                 items(GameCategoryFilter.values()) { cat ->
                     val isSel = selectedCategory == cat
-                    val tabShape = RoundedCornerShape(16.dp)
+                    val tabShape = RoundedCornerShape(18.dp)
 
-                    Box(
+                    Surface(
+                        shape = tabShape,
+                        color = if (isSel) PastelTokens.RoyalPurple else Color.White.copy(alpha = 0.94f),
+                        border = BorderStroke(1.2.dp, if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                        shadowElevation = if (isSel) 6.dp else 2.dp,
                         modifier = Modifier
-                            .clip(tabShape)
-                            .then(
-                                if (isSel) {
-                                    Modifier
-                                        .background(
-                                            Brush.horizontalGradient(
-                                                listOf(Color(0xFF00D2FF), Color(0xFF0088FF))
-                                            )
-                                        )
-                                        .border(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f), tabShape)
-                                } else {
-                                    Modifier
-                                        .background(Color(0xFF0C1326).copy(alpha = 0.85f))
-                                        .border(1.dp, Color(0xFF1E293B), tabShape)
-                                }
-                            )
+                            .heightIn(min = 48.dp)
                             .clickable {
                                 selectedCategory = cat
                                 if (cat != GameCategoryFilter.SENTENCE_BUILDER) {
@@ -2055,60 +2151,43 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     selectedFastVocabPackId = null
                                 }
                             }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             when (cat) {
-                                GameCategoryFilter.WORD_MATCH -> {
-                                    Text("🧩", fontSize = 15.sp)
-                                }
+                                GameCategoryFilter.WORD_MATCH -> Text("🧩", fontSize = 16.sp)
                                 GameCategoryFilter.MISSING_LETTERS -> {
                                     Box(
                                         modifier = Modifier
                                             .size(22.dp)
                                             .clip(RoundedCornerShape(6.dp))
-                                            .background(if (isSel) Color.White.copy(alpha = 0.25f) else Color(0xFF1E3A5F)),
+                                            .background(if (isSel) Color.White.copy(alpha = 0.25f) else PastelTokens.TintBlueBg),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             "abc",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSel) Color.White else Color(0xFF38BDF8)
+                                            color = if (isSel) Color.White else PastelTokens.SkyBlueDeep
                                         )
                                     }
                                 }
-                                GameCategoryFilter.SENTENCE_BUILDER -> {
-                                    Text("🏗️", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.LISTEN_CHOOSE -> {
-                                    Text("🎧", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                                    Text("🎙️", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.FAST_VOCABULARY -> {
-                                    Text("⚡", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.PICTURE_VOCAB -> {
-                                    Text("🖼️", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                                    Text("📚", fontSize = 15.sp)
-                                }
-                                GameCategoryFilter.ENGLISH_ADVENTURE -> {
-                                    Text("🗺️", fontSize = 15.sp)
-                                }
+                                GameCategoryFilter.SENTENCE_BUILDER -> Text("🏗️", fontSize = 16.sp)
+                                GameCategoryFilter.LISTEN_CHOOSE -> Text("🎧", fontSize = 16.sp)
+                                GameCategoryFilter.PRONUNCIATION_BATTLE -> Text("🎙️", fontSize = 16.sp)
+                                GameCategoryFilter.FAST_VOCABULARY -> Text("⚡", fontSize = 16.sp)
+                                GameCategoryFilter.PICTURE_VOCAB -> Text("🖼️", fontSize = 16.sp)
+                                GameCategoryFilter.GRAMMAR_CHALLENGE -> Text("📚", fontSize = 16.sp)
+                                GameCategoryFilter.ENGLISH_ADVENTURE -> Text("🗺️", fontSize = 16.sp)
                             }
                             Text(
                                 cat.title,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
                                 fontSize = 13.sp,
-                                color = if (isSel) Color.White else Color(0xFFCBD5E1),
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                         }
@@ -2157,107 +2236,96 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 else -> "Create a question or drill to publish"
             }
 
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF09122C).copy(alpha = 0.92f)),
-                    border = BorderStroke(1.5.dp, Color(0xFF0077B6).copy(alpha = 0.7f)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(20.dp),
+                backgroundBrush = PastelTokens.PrimaryPurpleGrad,
+                borderColor = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { bannerAction() }
+                    .testTag(
+                        when {
+                            isSentencePackList -> "add_sentence_pack_banner"
+                            isGrammarPackList -> "add_grammar_pack_banner"
+                            isInsideGrammarPack -> "add_grammar_question_banner"
+                            isFastVocabPackList -> "add_fast_vocab_pack_banner"
+                            isInsideFastVocabPack -> "add_fast_vocab_question_banner"
+                            else -> "add_game_item_banner"
+                        }
+                    )
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { bannerAction() }
-                        .testTag(
-                            when {
-                                isSentencePackList -> "add_sentence_pack_banner"
-                                isGrammarPackList -> "add_grammar_pack_banner"
-                                isInsideGrammarPack -> "add_grammar_question_banner"
-                                isFastVocabPackList -> "add_fast_vocab_pack_banner"
-                                isInsideFastVocabPack -> "add_fast_vocab_question_banner"
-                                else -> "add_game_item_banner"
-                            }
-                        )
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            listOf(Color(0xFF00F0FF), Color(0xFF0072FF))
-                                        )
-                                    )
-                                    .border(1.dp, Color(0xFF7DD3FC).copy(alpha = 0.8f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.Add,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    bannerTitle,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    bannerSubtitle,
-                                    fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFFD946EF), Color(0xFF8B5CF6))
-                                    )
-                                )
-                                .border(1.dp, Color(0xFFF0ABFC).copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                .clickable { bannerAction() }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.24f))
+                                .border(1.2.dp, Color.White.copy(alpha = 0.6f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    "Add New",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.ArrowForward,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                            }
+                            Icon(
+                                Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                bannerTitle,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                bannerSubtitle,
+                                fontSize = 11.sp,
+                                color = Color.White.copy(alpha = 0.88f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                "Add New",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PastelTokens.RoyalPurple,
+                                maxLines = 1
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -2295,10 +2363,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
         if (selectedCategory == GameCategoryFilter.MISSING_LETTERS) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A).copy(alpha = 0.95f)),
-                    border = BorderStroke(1.dp, Color(0xFF00D2FF).copy(alpha = 0.5f)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth().testTag("missing_letters_management_toolbar")
                 ) {
                     Column(
@@ -2316,12 +2382,13 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 onClick = { showBulkImportMissingLettersDialog = true },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("missing_letters_bulk_import_btn"),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF059669)
+                                    containerColor = PastelTokens.MintGreenDeep,
+                                    contentColor = Color.White
                                 ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Row(
@@ -2343,13 +2410,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 onClick = { showManageCategoriesDialog = true },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .heightIn(min = 48.dp)
                                     .testTag("missing_letters_manage_categories_btn"),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(0xFF67E8F9)
+                                    containerColor = PastelTokens.TintLavenderBg,
+                                    contentColor = PastelTokens.RoyalPurple
                                 ),
-                                border = BorderStroke(1.2.dp, Color(0xFF06B6D4)),
-                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
+                                shape = RoundedCornerShape(14.dp),
                                 contentPadding = PaddingValues(horizontal = 8.dp)
                             ) {
                                 Row(
@@ -2361,6 +2429,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         "Categories (${missingLettersCategories.size})",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
+                                        color = PastelTokens.RoyalPurple,
                                         maxLines = 1
                                     )
                                 }
@@ -2378,12 +2447,13 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     "Filter by Category:",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF94A3B8)
+                                    color = PastelTokens.MidVioletText
                                 )
                                 Text(
                                     "${filteredMissingLetters.size} showing",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF38BDF8)
+                                    fontWeight = FontWeight.Bold,
+                                    color = PastelTokens.RoyalPurple
                                 )
                             }
 
@@ -2397,22 +2467,24 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 // "All" Chip
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
-                                    color = if (selectedMissingLettersCategory == "All") Color(0xFF2563EB) else Color(0xFF1E293B),
+                                    color = if (selectedMissingLettersCategory == "All") PastelTokens.RoyalPurple else Color.White,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (selectedMissingLettersCategory == "All") Color(0xFF60A5FA) else Color(0xFF334155)
+                                        if (selectedMissingLettersCategory == "All") PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
                                     ),
                                     modifier = Modifier
+                                        .heightIn(min = 48.dp)
                                         .clickable { selectedMissingLettersCategory = "All" }
                                         .testTag("category_filter_all")
                                 ) {
-                                    Text(
-                                        text = "All (${missingLetters.size})",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (selectedMissingLettersCategory == "All") Color.White else Color(0xFF94A3B8),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                        Text(
+                                            text = "All (${missingLetters.size})",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selectedMissingLettersCategory == "All") Color.White else PastelTokens.DeepIndigoText
+                                        )
+                                    }
                                 }
 
                                 missingLettersCategories.forEach { cat ->
@@ -2420,41 +2492,44 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     val isSelected = selectedMissingLettersCategory.equals(cat, ignoreCase = true)
                                     Surface(
                                         shape = RoundedCornerShape(20.dp),
-                                        color = if (isSelected) Color(0xFF8B5CF6) else Color(0xFF1E293B),
+                                        color = if (isSelected) PastelTokens.VibrantViolet else Color.White,
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSelected) Color(0xFFC084FC) else Color(0xFF334155)
+                                            if (isSelected) PastelTokens.VibrantViolet else PastelTokens.CardBorderStrong
                                         ),
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clickable { selectedMissingLettersCategory = cat }
                                             .testTag("category_filter_${cat.lowercase()}")
                                     ) {
-                                        Text(
-                                            text = "$cat ($count)",
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) Color.White else Color(0xFFCBD5E1),
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                            Text(
+                                                text = "$cat ($count)",
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) Color.White else PastelTokens.DeepIndigoText
+                                            )
+                                        }
                                     }
                                 }
 
                                 // Quick Add Category Chip
                                 Surface(
                                     shape = RoundedCornerShape(20.dp),
-                                    color = Color(0xFF0F172A),
-                                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                                    color = PastelTokens.TintLavenderBg,
+                                    border = BorderStroke(1.dp, PastelTokens.SoftViolet),
                                     modifier = Modifier
+                                        .heightIn(min = 48.dp)
                                         .clickable { showManageCategoriesDialog = true }
                                         .testTag("add_category_chip_btn")
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                     ) {
-                                        Icon(Icons.Filled.Add, contentDescription = "Add Category", tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
-                                        Text("Add Category", fontSize = 11.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.SemiBold)
+                                        Icon(Icons.Filled.Add, contentDescription = "Add Category", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(14.dp))
+                                        Text("Add Category", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -2477,10 +2552,10 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
         if (selectedCategory == GameCategoryFilter.SENTENCE_BUILDER && activeSentencePack != null) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.65f)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(18.dp),
+                    backgroundBrush = Brush.verticalGradient(listOf(PastelTokens.TintLavenderBg, Color.White)),
+                    borderColor = PastelTokens.SoftViolet.copy(alpha = 0.65f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("teacher_active_sentence_pack_header")
@@ -2499,10 +2574,9 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF2E1B69),
-                                border = BorderStroke(1.dp, Color(0xFFA855F7).copy(alpha = 0.6f)),
+                                color = PastelTokens.RoyalPurple,
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(48.dp)
                                     .clickable { selectedSentencePackId = null }
                                     .testTag("teacher_back_to_sentence_packs_btn")
                             ) {
@@ -2511,7 +2585,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Challenges",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -2524,20 +2598,20 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         text = activeSentencePack.title,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFFACC15).copy(alpha = 0.18f),
-                                        border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.6f))
+                                        color = PastelTokens.TintPeachBg,
+                                        border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                     ) {
                                         Text(
                                             text = "${activeSentencePack.difficulty} • +${activeSentencePack.xpReward} XP",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFDE047),
+                                            color = Color(0xFF92400E),
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -2545,7 +2619,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 Text(
                                     text = activeSentencePack.description,
                                     fontSize = 11.sp,
-                                    color = Color(0xFFCBD5E1),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2559,8 +2633,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             Icon(
                                 Icons.Filled.Edit,
                                 contentDescription = "Edit Challenge",
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(18.dp)
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -2568,10 +2642,10 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A).copy(alpha = 0.95f)),
-                    border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.55f)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(18.dp),
+                    backgroundBrush = Brush.verticalGradient(listOf(PastelTokens.TintGreenBg, Color.White)),
+                    borderColor = PastelTokens.MintGreenDeep.copy(alpha = 0.45f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("sentence_builder_management_toolbar")
@@ -2594,8 +2668,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(EmeraldSuccess.copy(alpha = 0.18f))
-                                    .border(1.dp, EmeraldSuccess.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                                    .background(Color.White)
+                                    .border(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("📊", fontSize = 18.sp)
@@ -2603,16 +2677,16 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = "Bulk Sentence Excel Import",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.5.sp,
-                                    color = Color.White,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Upload .xlsx / .csv into '${activeSentencePack.title}'",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2621,11 +2695,11 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
                         Button(
                             onClick = { showBulkImportSentenceBuilderDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.MintGreenDeep, contentColor = Color.White),
                             shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("sentence_builder_bulk_import_btn")
                         ) {
                             Icon(
@@ -2650,10 +2724,10 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
         if (selectedCategory == GameCategoryFilter.GRAMMAR_CHALLENGE && activeGrammarPack != null) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.65f)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(18.dp),
+                    backgroundBrush = Brush.verticalGradient(listOf(PastelTokens.TintLavenderBg, Color.White)),
+                    borderColor = PastelTokens.SoftViolet.copy(alpha = 0.65f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("teacher_active_grammar_pack_header")
@@ -2672,8 +2746,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF2E1B69),
-                                border = BorderStroke(1.dp, Color(0xFFA855F7).copy(alpha = 0.6f)),
+                                color = PastelTokens.RoyalPurple,
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clickable { selectedGrammarPackId = null }
@@ -2684,7 +2757,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Grammar Challenges",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -2697,20 +2770,20 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         text = activeGrammarPack.title,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFFACC15).copy(alpha = 0.18f),
-                                        border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.6f))
+                                        color = PastelTokens.TintPeachBg,
+                                        border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                     ) {
                                         Text(
                                             text = "${activeGrammarPack.themeStyle} • +${activeGrammarPack.xpReward} XP",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFDE047),
+                                            color = Color(0xFF92400E),
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -2718,7 +2791,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 Text(
                                     text = activeGrammarPack.description,
                                     fontSize = 11.sp,
-                                    color = Color(0xFFCBD5E1),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2732,8 +2805,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             Icon(
                                 Icons.Filled.Edit,
                                 contentDescription = "Edit Grammar Challenge",
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(18.dp)
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -2743,10 +2816,10 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
         if (selectedCategory == GameCategoryFilter.FAST_VOCABULARY && activeFastVocabPack != null) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1A103D)),
-                    border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.65f)),
+                PastelGlassCard(
+                    shape = RoundedCornerShape(18.dp),
+                    backgroundBrush = Brush.verticalGradient(listOf(PastelTokens.TintLavenderBg, Color.White)),
+                    borderColor = PastelTokens.SoftViolet.copy(alpha = 0.65f),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("teacher_active_fast_vocab_pack_header")
@@ -2765,8 +2838,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF2E1B69),
-                                border = BorderStroke(1.dp, Color(0xFFA855F7).copy(alpha = 0.6f)),
+                                color = PastelTokens.RoyalPurple,
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clickable { selectedFastVocabPackId = null }
@@ -2777,7 +2849,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Fast Vocabulary Challenges",
                                         tint = Color.White,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
@@ -2790,20 +2862,20 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         text = activeFastVocabPack.title,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = Color(0xFFFACC15).copy(alpha = 0.18f),
-                                        border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.6f))
+                                        color = PastelTokens.TintPeachBg,
+                                        border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                     ) {
                                         Text(
                                             text = "${activeFastVocabPack.durationSeconds}s • +${activeFastVocabPack.xpReward} XP",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFDE047),
+                                            color = Color(0xFF92400E),
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -2811,7 +2883,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 Text(
                                     text = activeFastVocabPack.description,
                                     fontSize = 11.sp,
-                                    color = Color(0xFFCBD5E1),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2825,8 +2897,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             Icon(
                                 Icons.Filled.Edit,
                                 contentDescription = "Edit Fast Vocabulary Challenge",
-                                tint = Color(0xFF38BDF8),
-                                modifier = Modifier.size(18.dp)
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -2867,11 +2939,12 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
         statusMsg?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -2914,38 +2987,41 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Icon(
                         Icons.Rounded.Layers,
                         contentDescription = null,
-                        tint = Color(0xFF00D2FF),
+                        tint = PastelTokens.RoyalPurple,
                         modifier = Modifier.size(22.dp)
                     )
                     Text(
                         "$categoryHeaderLabel ($currentCount)",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
-                        color = Color.White
+                        color = PastelTokens.DeepIndigoText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 // Circular search toggle button
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF0A152E))
-                        .border(1.dp, Color(0xFF0077B6).copy(alpha = 0.7f), CircleShape)
-                        .clickable { isSearchVisible = !isSearchVisible },
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.94f),
+                    border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong)
                 ) {
-                    Icon(
-                        if (isSearchVisible) Icons.Filled.Close else Icons.Filled.Search,
-                        contentDescription = "Search",
-                        tint = Color(0xFF00D2FF),
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(
+                        onClick = { isSearchVisible = !isSearchVisible }
+                    ) {
+                        Icon(
+                            if (isSearchVisible) Icons.Filled.Close else Icons.Filled.Search,
+                            contentDescription = "Search",
+                            tint = PastelTokens.RoyalPurple,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -2955,26 +3031,28 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Filter ${selectedCategory.title} challenges...", fontSize = 12.sp, color = Color(0xFF64748B)) },
+                    placeholder = { Text("Filter ${selectedCategory.title} challenges...", fontSize = 12.sp, color = PastelTokens.MutedLavenderText) },
                     leadingIcon = {
-                        Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF00D2FF), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                     },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Clear", tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Close, contentDescription = "Clear", tint = PastelTokens.MidVioletText, modifier = Modifier.size(16.dp))
                             }
                         }
                     },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFF0B1428),
-                        unfocusedContainerColor = Color(0xFF0B1428),
-                        focusedBorderColor = Color(0xFF00D2FF),
-                        unfocusedBorderColor = Color(0xFF1E293B),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                        focusedBorderColor = PastelTokens.RoyalPurple,
+                        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                        focusedTextColor = PastelTokens.DeepIndigoText,
+                        unfocusedTextColor = PastelTokens.DeepIndigoText,
+                        cursorColor = PastelTokens.RoyalPurple
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3043,10 +3121,9 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             else -> "⭐"
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633).copy(alpha = 0.94f)),
-                            border = BorderStroke(1.3.dp, packAccent.copy(alpha = 0.55f)),
+                        PastelGlassCard(
+                            shape = RoundedCornerShape(22.dp),
+                            borderColor = packAccent.copy(alpha = 0.45f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedSentencePackId = pack.id }
@@ -3068,8 +3145,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = packAccent.copy(alpha = 0.18f),
-                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.6f)),
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.4f)),
                                             modifier = Modifier.size(width = 58.dp, height = 46.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -3081,14 +3158,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                                 text = pack.title,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 15.sp,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = pack.description,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFFCBD5E1),
+                                                color = PastelTokens.MidVioletText,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -3096,7 +3173,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     }
 
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
@@ -3106,20 +3183,22 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                             Icon(
                                                 Icons.Filled.Edit,
                                                 contentDescription = "Edit Challenge",
-                                                tint = Color(0xFF38BDF8),
+                                                tint = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                        IconButton(
-                                            onClick = { packPendingDelete = pack },
-                                            modifier = Modifier.testTag("delete_sentence_pack_${pack.id}")
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Delete,
-                                                contentDescription = "Delete Challenge",
-                                                tint = CoralAccent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
+                                        Surface(shape = CircleShape, color = Color(0xFFFFE4EC)) {
+                                            IconButton(
+                                                onClick = { packPendingDelete = pack },
+                                                modifier = Modifier.testTag("delete_sentence_pack_${pack.id}")
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Delete,
+                                                    contentDescription = "Delete Challenge",
+                                                    tint = Color(0xFFBE123C),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -3135,27 +3214,27 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = packAccent.copy(alpha = 0.16f),
-                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.5f))
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = "🎯 $sentenceCount ${if (sentenceCount == 1) "Sentence" else "Sentences"}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF1F1638),
-                                            border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.45f))
+                                            color = PastelTokens.TintPeachBg,
+                                            border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                         ) {
                                             Text(
                                                 text = "⚡ +${pack.xpReward} XP",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
+                                                color = Color(0xFF92400E),
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -3164,14 +3243,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     Button(
                                         onClick = { selectedSentencePackId = pack.id },
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = packAccent),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         modifier = Modifier
-                                            .height(36.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("open_sentence_pack_${pack.id}")
                                     ) {
                                         Text(
-                                            text = "Add / Edit Sentences →",
+                                            text = "Add / Edit →",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp,
                                             color = Color.White
@@ -3184,12 +3263,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 } else {
                     if (filteredSentenceBuilders.isEmpty()) {
                         item {
-                            Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633)),
-                                border = BorderStroke(1.dp, Color(0xFF334155)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -3202,13 +3276,13 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         "No sentences inside '${activeSentencePack.title}' yet",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
                                         "Tap '+ Add Sentences' or 'Import Sheet' above to add many sentences to this challenge.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = PastelTokens.MidVioletText,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -3321,10 +3395,9 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             else -> "⚡"
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633).copy(alpha = 0.94f)),
-                            border = BorderStroke(1.3.dp, packAccent.copy(alpha = 0.6f)),
+                        PastelGlassCard(
+                            shape = RoundedCornerShape(22.dp),
+                            borderColor = packAccent.copy(alpha = 0.45f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedFastVocabPackId = pack.id }
@@ -3346,8 +3419,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = packAccent.copy(alpha = 0.18f),
-                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.6f)),
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.4f)),
                                             modifier = Modifier.size(width = 54.dp, height = 46.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -3359,14 +3432,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                                 text = pack.title,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 15.sp,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = pack.description,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFFCBD5E1),
+                                                color = PastelTokens.MidVioletText,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -3374,7 +3447,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     }
 
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
@@ -3384,20 +3457,22 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                             Icon(
                                                 Icons.Filled.Edit,
                                                 contentDescription = "Edit Fast Vocabulary Challenge",
-                                                tint = Color(0xFF38BDF8),
+                                                tint = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                        IconButton(
-                                            onClick = { fastVocabPackPendingDelete = pack },
-                                            modifier = Modifier.testTag("delete_fast_vocab_pack_${pack.id}")
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Delete,
-                                                contentDescription = "Delete Fast Vocabulary Challenge",
-                                                tint = CoralAccent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
+                                        Surface(shape = CircleShape, color = Color(0xFFFFE4EC)) {
+                                            IconButton(
+                                                onClick = { fastVocabPackPendingDelete = pack },
+                                                modifier = Modifier.testTag("delete_fast_vocab_pack_${pack.id}")
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Delete,
+                                                    contentDescription = "Delete Fast Vocabulary Challenge",
+                                                    tint = Color(0xFFBE123C),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -3413,40 +3488,40 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = packAccent.copy(alpha = 0.16f),
-                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.5f))
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.35f))
                                         ) {
                                             Text(
                                                 text = "🎯 $questionCount ${if (questionCount == 1) "Q" else "Qs"}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF0F1E42),
-                                            border = BorderStroke(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.45f))
+                                            color = PastelTokens.TintBlueBg,
+                                            border = BorderStroke(0.8.dp, PastelTokens.SkyBlue.copy(alpha = 0.4f))
                                         ) {
                                             Text(
                                                 text = "⏱️ ${pack.durationSeconds}s",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF7DD3FC),
+                                                color = PastelTokens.SkyBlueDeep,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF1F1638),
-                                            border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.45f))
+                                            color = PastelTokens.TintPeachBg,
+                                            border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                         ) {
                                             Text(
                                                 text = "⚡ +${pack.xpReward} XP",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
+                                                color = Color(0xFF92400E),
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                             )
                                         }
@@ -3455,14 +3530,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     Button(
                                         onClick = { selectedFastVocabPackId = pack.id },
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = packAccent),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier
-                                            .defaultMinSize(minHeight = 40.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("open_fast_vocab_pack_${pack.id}")
                                     ) {
                                         Text(
-                                            text = "Add / Edit Qs →",
+                                            text = "Add / Edit →",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
                                             color = Color.White
@@ -3475,12 +3550,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 } else {
                     if (filteredFastVocabs.isEmpty()) {
                         item {
-                            Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633)),
-                                border = BorderStroke(1.dp, Color(0xFF334155)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -3493,13 +3563,13 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         "No questions inside '${activeFastVocabPack.title}' yet",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
                                         "Tap '+ Add Questions' above to add many vocabulary questions inside this challenge.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = PastelTokens.MidVioletText,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -3546,10 +3616,9 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                             else -> "⚡"
                         }
 
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633).copy(alpha = 0.94f)),
-                            border = BorderStroke(1.3.dp, packAccent.copy(alpha = 0.6f)),
+                        PastelGlassCard(
+                            shape = RoundedCornerShape(22.dp),
+                            borderColor = packAccent.copy(alpha = 0.45f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedGrammarPackId = pack.id }
@@ -3571,8 +3640,8 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(14.dp),
-                                            color = packAccent.copy(alpha = 0.18f),
-                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.6f)),
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(1.dp, packAccent.copy(alpha = 0.4f)),
                                             modifier = Modifier.size(width = 54.dp, height = 46.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
@@ -3584,14 +3653,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                                 text = pack.title,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 15.sp,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = pack.description,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFFCBD5E1),
+                                                color = PastelTokens.MidVioletText,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -3599,7 +3668,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     }
 
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         IconButton(
@@ -3609,20 +3678,22 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                             Icon(
                                                 Icons.Filled.Edit,
                                                 contentDescription = "Edit Grammar Challenge",
-                                                tint = Color(0xFF38BDF8),
+                                                tint = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                        IconButton(
-                                            onClick = { grammarPackPendingDelete = pack },
-                                            modifier = Modifier.testTag("delete_grammar_pack_${pack.id}")
-                                        ) {
-                                            Icon(
-                                                Icons.Filled.Delete,
-                                                contentDescription = "Delete Grammar Challenge",
-                                                tint = CoralAccent,
-                                                modifier = Modifier.size(18.dp)
-                                            )
+                                        Surface(shape = CircleShape, color = Color(0xFFFFE4EC)) {
+                                            IconButton(
+                                                onClick = { grammarPackPendingDelete = pack },
+                                                modifier = Modifier.testTag("delete_grammar_pack_${pack.id}")
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Delete,
+                                                    contentDescription = "Delete Grammar Challenge",
+                                                    tint = Color(0xFFBE123C),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -3638,27 +3709,27 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = packAccent.copy(alpha = 0.16f),
-                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.5f))
+                                            color = packAccent.copy(alpha = 0.14f),
+                                            border = BorderStroke(0.8.dp, packAccent.copy(alpha = 0.35f))
                                         ) {
                                             Text(
-                                                text = "🎯 $questionCount ${if (questionCount == 1) "Question" else "Questions"}",
+                                                text = "🎯 $questionCount ${if (questionCount == 1) "Q" else "Qs"}",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF1F1638),
-                                            border = BorderStroke(0.8.dp, Color(0xFFFACC15).copy(alpha = 0.45f))
+                                            color = PastelTokens.TintPeachBg,
+                                            border = BorderStroke(0.8.dp, PastelTokens.SunnyGold)
                                         ) {
                                             Text(
                                                 text = "⚡ +${pack.xpReward} XP",
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFFFDE047),
+                                                color = Color(0xFF92400E),
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -3667,14 +3738,14 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                     Button(
                                         onClick = { selectedGrammarPackId = pack.id },
                                         shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = packAccent),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         modifier = Modifier
-                                            .defaultMinSize(minHeight = 40.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("open_grammar_pack_${pack.id}")
                                     ) {
                                         Text(
-                                            text = "Add / Edit Questions →",
+                                            text = "Add / Edit →",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp,
                                             color = Color.White
@@ -3687,12 +3758,7 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 } else {
                     if (filteredGrammarChallenges.isEmpty()) {
                         item {
-                            Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0A1633)),
-                                border = BorderStroke(1.dp, Color(0xFF334155)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -3705,13 +3771,13 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                         "No questions inside '${activeGrammarPack.title}' yet",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 14.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
                                         "Tap '+ Add Questions' above to add many quiz questions inside this challenge.",
                                         fontSize = 12.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = PastelTokens.MidVioletText,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -3818,14 +3884,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
         val sentenceCount = sentenceBuilders.count { it.packId == pack.id }
         AlertDialog(
             onDismissRequest = { packPendingDelete = null },
-            title = { Text("Delete Challenge?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            title = { Text("Delete Challenge?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Text(
                     if (sentenceCount > 0) {
                         "Are you sure you want to delete '${pack.title}' and its $sentenceCount ${if (sentenceCount == 1) "sentence" else "sentences"}?"
                     } else {
                         "Are you sure you want to delete '${pack.title}'?"
-                    }
+                    },
+                    color = PastelTokens.MidVioletText
                 )
             },
             confirmButton = {
@@ -3836,15 +3906,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         statusMsg = "Deleted challenge '${pack.title}'."
                         packPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
-                    modifier = Modifier.testTag("confirm_delete_sentence_pack_btn")
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_delete_sentence_pack_btn")
                 ) {
                     Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { packPendingDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { packPendingDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -4057,14 +4130,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
         val questionCount = grammarChallenges.count { it.packId == pack.id }
         AlertDialog(
             onDismissRequest = { grammarPackPendingDelete = null },
-            title = { Text("Delete Grammar Challenge?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            title = { Text("Delete Grammar Challenge?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Text(
                     if (questionCount > 0) {
                         "Are you sure you want to delete '${pack.title}' and its $questionCount ${if (questionCount == 1) "question" else "questions"}?"
                     } else {
                         "Are you sure you want to delete '${pack.title}'?"
-                    }
+                    },
+                    color = PastelTokens.MidVioletText
                 )
             },
             confirmButton = {
@@ -4075,15 +4152,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         statusMsg = "Deleted grammar challenge '${pack.title}'."
                         grammarPackPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
-                    modifier = Modifier.testTag("confirm_delete_grammar_pack_btn")
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_delete_grammar_pack_btn")
                 ) {
                     Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { grammarPackPendingDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { grammarPackPendingDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -4183,14 +4263,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
         val questionCount = fastVocabs.count { it.packId == pack.id }
         AlertDialog(
             onDismissRequest = { fastVocabPackPendingDelete = null },
-            title = { Text("Delete Vocabulary Challenge?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            title = { Text("Delete Vocabulary Challenge?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Text(
                     if (questionCount > 0) {
                         "Are you sure you want to delete '${pack.title}' and its $questionCount ${if (questionCount == 1) "question" else "questions"}?"
                     } else {
                         "Are you sure you want to delete '${pack.title}'?"
-                    }
+                    },
+                    color = PastelTokens.MidVioletText
                 )
             },
             confirmButton = {
@@ -4201,15 +4285,18 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                         statusMsg = "Deleted fast vocabulary challenge '${pack.title}'."
                         fastVocabPackPendingDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
-                    modifier = Modifier.testTag("confirm_delete_fast_vocab_pack_btn")
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("confirm_delete_fast_vocab_pack_btn")
                 ) {
                     Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { fastVocabPackPendingDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { fastVocabPackPendingDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -4278,50 +4365,50 @@ fun getGameCardTheme(title: String, tag: String, index: Int): GameCardTheme {
     return when {
         title.equals("Eloquence", ignoreCase = true) || (tag.equals("Communication", ignoreCase = true) && index % 3 == 0) -> {
             GameCardTheme(
-                borderColor = Color(0xFF00D2FF),
-                bgGrad = listOf(Color(0xFF0B1C48), Color(0xFF071133)),
-                iconGrad = listOf(Color(0xFF00D2FF), Color(0xFF1D4ED8)),
+                borderColor = PastelTokens.SkyBlue.copy(alpha = 0.45f),
+                bgGrad = listOf(PastelTokens.TintBlueBg, PastelTokens.TintBlueEnd.copy(alpha = 0.7f)),
+                iconGrad = listOf(Color(0xFF38BDF8), Color(0xFF0A6BE6)),
                 iconType = "megaphone",
-                pillBg = Color(0xFF0A224E),
-                pillBorder = Color(0xFF00D2FF).copy(alpha = 0.7f),
-                pillText = Color(0xFF38BDF8),
-                accentColor = Color(0xFF00D2FF)
+                pillBg = Color.White.copy(alpha = 0.85f),
+                pillBorder = PastelTokens.SkyBlue.copy(alpha = 0.45f),
+                pillText = PastelTokens.SkyBlueDeep,
+                accentColor = PastelTokens.SkyBlueDeep
             )
         }
         title.equals("Resilience", ignoreCase = true) || tag.equals("Mindset", ignoreCase = true) || (index % 3 == 1) -> {
             GameCardTheme(
-                borderColor = Color(0xFF00E676),
-                bgGrad = listOf(Color(0xFF082728), Color(0xFF05171B)),
-                iconGrad = listOf(Color(0xFF00E676), Color(0xFF059669)),
+                borderColor = PastelTokens.MintGreenDeep.copy(alpha = 0.40f),
+                bgGrad = listOf(PastelTokens.TintGreenBg, PastelTokens.TintGreenEnd.copy(alpha = 0.7f)),
+                iconGrad = listOf(Color(0xFF34E2A7), Color(0xFF059669)),
                 iconType = "mountain",
-                pillBg = Color(0xFF063327),
-                pillBorder = Color(0xFF00E676).copy(alpha = 0.7f),
-                pillText = Color(0xFF34D399),
-                accentColor = Color(0xFF34D399)
+                pillBg = Color.White.copy(alpha = 0.85f),
+                pillBorder = PastelTokens.MintGreenDeep.copy(alpha = 0.40f),
+                pillText = Color(0xFF065F46),
+                accentColor = Color(0xFF065F46)
             )
         }
         title.equals("Articulation", ignoreCase = true) || (index % 3 == 2) -> {
             GameCardTheme(
-                borderColor = Color(0xFFB026FF),
-                bgGrad = listOf(Color(0xFF1E0E3D), Color(0xFF120726)),
-                iconGrad = listOf(Color(0xFFC084FC), Color(0xFF7C3AED)),
+                borderColor = PastelTokens.SoftViolet.copy(alpha = 0.55f),
+                bgGrad = listOf(PastelTokens.TintLavenderBg, PastelTokens.TintLavenderEnd.copy(alpha = 0.72f)),
+                iconGrad = listOf(Color(0xFFA855F7), Color(0xFF6B21E8)),
                 iconType = "microphone",
-                pillBg = Color(0xFF28104D),
-                pillBorder = Color(0xFFC084FC).copy(alpha = 0.7f),
-                pillText = Color(0xFFC084FC),
-                accentColor = Color(0xFF38BDF8)
+                pillBg = Color.White.copy(alpha = 0.85f),
+                pillBorder = PastelTokens.SoftViolet.copy(alpha = 0.55f),
+                pillText = PastelTokens.RoyalPurple,
+                accentColor = PastelTokens.RoyalPurple
             )
         }
         else -> {
             GameCardTheme(
-                borderColor = Color(0xFF00D2FF),
-                bgGrad = listOf(Color(0xFF0B1C48), Color(0xFF071133)),
-                iconGrad = listOf(Color(0xFF00D2FF), Color(0xFF1D4ED8)),
+                borderColor = PastelTokens.SkyBlue.copy(alpha = 0.45f),
+                bgGrad = listOf(PastelTokens.TintBlueBg, PastelTokens.TintBlueEnd.copy(alpha = 0.7f)),
+                iconGrad = listOf(Color(0xFF38BDF8), Color(0xFF0A6BE6)),
                 iconType = "megaphone",
-                pillBg = Color(0xFF0A224E),
-                pillBorder = Color(0xFF00D2FF).copy(alpha = 0.7f),
-                pillText = Color(0xFF38BDF8),
-                accentColor = Color(0xFF00D2FF)
+                pillBg = Color.White.copy(alpha = 0.85f),
+                pillBorder = PastelTokens.SkyBlue.copy(alpha = 0.45f),
+                pillText = PastelTokens.SkyBlueDeep,
+                accentColor = PastelTokens.SkyBlueDeep
             )
         }
     }
@@ -4420,11 +4507,12 @@ fun GameItemCard(
 ) {
     val theme = getGameCardTheme(title = title, tag = tag, index = index)
 
-    Card(
+    PastelGlassCard(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.5.dp, theme.borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        backgroundBrush = Brush.verticalGradient(theme.bgGrad),
+        borderColor = theme.borderColor,
+        borderWidth = 1.4.dp,
+        elevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("game_item_card_$title")
@@ -4432,9 +4520,6 @@ fun GameItemCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(theme.bgGrad)
-                )
                 .padding(14.dp)
         ) {
             Row(
@@ -4442,18 +4527,16 @@ fun GameItemCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left 3D Icon Badge (Megaphone, Mountain with Yellow Flag, Microphone)
+                // Left 3D Icon Badge
                 Box(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.linearGradient(theme.iconGrad)
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp)),
+                        .background(Brush.linearGradient(theme.iconGrad))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    ChallengeBadgeIcon(iconType = theme.iconType, modifier = Modifier.size(34.dp))
+                    ChallengeBadgeIcon(iconType = theme.iconType, modifier = Modifier.size(32.dp))
                 }
 
                 // Middle Info Column
@@ -4469,7 +4552,7 @@ fun GameItemCard(
                     ) {
                         Text(
                             text = tag,
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = theme.pillText,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp),
@@ -4480,9 +4563,9 @@ fun GameItemCard(
 
                     Text(
                         text = title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.5.sp,
-                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.5.sp,
+                        color = PastelTokens.DeepIndigoText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -4490,7 +4573,7 @@ fun GameItemCard(
                     Text(
                         text = subtitle,
                         fontSize = 12.sp,
-                        color = Color(0xFFCBD5E1),
+                        color = PastelTokens.MidVioletText,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 16.sp
@@ -4504,85 +4587,54 @@ fun GameItemCard(
                     )
                 }
 
-                // Right Actions Column (3 square buttons at top + Edit pill at bottom)
+                // Right Actions Column
                 Column(
                     horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.height(104.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Top Row: Volume, Edit, Delete
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF0D2556),
-                            border = BorderStroke(1.dp, Color(0xFF2563EB).copy(alpha = 0.6f)),
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        IconButton(
+                            onClick = onPlayAudio,
                             modifier = Modifier
-                                .size(32.dp)
-                                .clickable { onPlayAudio() }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.85f))
+                                .border(1.dp, theme.borderColor, RoundedCornerShape(10.dp))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.VolumeUp,
-                                    contentDescription = "Play Audio",
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                            Icon(
+                                Icons.AutoMirrored.Rounded.VolumeUp,
+                                contentDescription = "Play Audio",
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
 
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF0D2556),
-                            border = BorderStroke(1.dp, Color(0xFF2563EB).copy(alpha = 0.6f)),
+                        IconButton(
+                            onClick = onDelete,
                             modifier = Modifier
-                                .size(32.dp)
-                                .clickable { onEdit() }
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color(0xFFFFE4EC))
+                                .border(1.dp, Color(0xFFFB7185).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Edit,
-                                    contentDescription = "Edit Question",
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF3B1525),
-                            border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.6f)),
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clickable { onDelete() }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = "Delete",
-                                    tint = Color(0xFFF43F5E),
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
+                            Icon(
+                                Icons.Filled.Delete,
+                                contentDescription = "Delete",
+                                tint = Color(0xFFBE123C),
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
 
                     // Bottom: Edit Pill Button
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
+                        shape = RoundedCornerShape(14.dp),
+                        color = PastelTokens.RoyalPurple,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF8B5CF6), Color(0xFF6366F1))
-                                )
-                            )
+                            .heightIn(min = 48.dp)
                             .clickable { onEdit() }
                             .testTag("edit_pill_btn_$title")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -4590,7 +4642,7 @@ fun GameItemCard(
                                 Icons.Filled.Edit,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = "Edit",
@@ -4619,84 +4671,104 @@ fun EditGameChallengeDialog(
     var f4 by remember { mutableStateOf(editing.field4) }
     var f5 by remember { mutableStateOf(editing.field5) }
 
+    val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+        focusedBorderColor = PastelTokens.RoyalPurple,
+        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+        focusedTextColor = PastelTokens.DeepIndigoText,
+        unfocusedTextColor = PastelTokens.DeepIndigoText,
+        focusedLabelColor = PastelTokens.RoyalPurple,
+        unfocusedLabelColor = PastelTokens.MidVioletText,
+        cursorColor = PastelTokens.RoyalPurple
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(editing.category.emoji, fontSize = 24.sp)
-                Text("Edit ${editing.category.title} Question", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Edit ${editing.category.title} Question", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 when (editing.category) {
                     GameCategoryFilter.WORD_MATCH -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Word") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Definition") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Category") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Definition", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Category", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.MISSING_LETTERS -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Full Word") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Clue / Hint") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Category (e.g. Animals, Vegetables, Fruits)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Full Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Clue / Hint", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Category (e.g. Animals, Vegetables, Fruits)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.SENTENCE_BUILDER -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Sentence") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Grammar Hint") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Grammar Hint", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.LISTEN_CHOOSE -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Audio Script Spoken (TTS)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Question Prompt") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Correct Option") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Distractor Option 2") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Audio Script Spoken (TTS)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Question Prompt", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Challenge Sentence") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Phoneme Focus") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Challenge Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Phoneme Focus", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.FAST_VOCABULARY -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Word") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Prompt / Meaning") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Correct Option") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Distractor Option 2") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Prompt / Meaning", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Question Sentence with blank ___") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Correct Option") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Distractor Option 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 2") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Grammar Rule Explanation") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Question Sentence with blank ___", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Grammar Rule Explanation", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PICTURE_VOCAB -> {
-                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Word (e.g. Telescope)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Emoji / Visual (e.g. 🔭)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Phonetic Guide (e.g. /ˈtel.ɪ.skəʊp/)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Clue / Definition") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Options (comma separated, must include target word)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Word (e.g. Telescope)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Emoji / Visual (e.g. 🔭)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Phonetic Guide (e.g. /ˈtel.ɪ.skəʊp/)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Clue / Definition", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Options (comma separated, must include target word)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.ENGLISH_ADVENTURE -> {
-                        Text("Manage English Adventure missions directly from the world cards.", color = Color.White)
+                        Text("Manage English Adventure missions directly from the world cards.", color = PastelTokens.MidVioletText)
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                editing.onSave(f1, f2, f3, f4, f5)
-                onSaved()
-            }) {
-                Text("Save Changes")
+            Button(
+                onClick = {
+                    editing.onSave(f1, f2, f3, f4, f5)
+                    onSaved()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Save Changes", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -4713,42 +4785,47 @@ fun TeacherSpeakingReview(viewModel: MainViewModel, modifier: Modifier = Modifie
         modifier = modifier
             .fillMaxSize()
     ) {
-        // Top Section Selector for Teacher
+        // Frosted white top section selector pill bar for Teacher
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
+            color = Color.White.copy(alpha = 0.94f),
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 6.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TeacherSpeakingSection.values().forEach { sec ->
                     val isSel = currentSection == sec
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                        border = if (isSel) null else BorderStroke(1.dp, PastelTokens.CardBorder),
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .clickable { viewModel.selectTeacherSpeakingSection(sec) }
                             .testTag("teacher_section_${sec.name.lowercase()}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(sec.emoji, fontSize = 13.sp)
+                            Text(sec.emoji, fontSize = 14.sp)
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = sec.title,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -4801,27 +4878,24 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp)
             .testTag("teacher_speaking_review_screen"),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
     ) {
         item {
-            Text(
-                text = "Student Voice Recordings to Grade",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            SectionHeader("Student Voice Recordings to Grade")
         }
 
         submitToast?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -4835,13 +4909,15 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                 items(submissions) { sub ->
                     val isSel = selectedSubmission?.id == sub.id
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surface,
-                        border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.clickable { selectedSubmission = sub }
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSel) PastelTokens.RoyalPurple else Color.White.copy(alpha = 0.94f),
+                        border = BorderStroke(1.2.dp, if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { selectedSubmission = sub }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -4850,12 +4926,12 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                                 text = sub.studentName,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 softWrap = false
                             )
                             if (sub.status == "PENDING") {
-                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(OrangeVibrant))
+                                Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(PastelTokens.SunnyOrange))
                             }
                         }
                     }
@@ -4865,13 +4941,7 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
 
         selectedSubmission?.let { sub ->
             item {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-                    border = BorderStroke(1.2.dp, Color(0xFF38BDF8).copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -4884,16 +4954,16 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = sub.studentName,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "Recorded: ${sub.submittedDate} • ${sub.audioDurationSeconds}s audio",
                                     fontSize = 11.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -4901,20 +4971,21 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                             Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = { viewModel.speakAudio(sub.studentTranscript) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("play_recording_btn")
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("play_recording_btn")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(18.dp))
                                     Text(
                                         text = "Play Recording",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
+                                        color = Color.White,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -4925,34 +4996,41 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                         // Speech Transcript
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF0F1E42),
-                            border = BorderStroke(1.dp, Color(0xFF283B70)),
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Student Audio Transcript:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF60A5FA))
-                                Text("\"${sub.studentTranscript}\"", fontSize = 13.sp, color = Color.White)
+                                Text("Student Audio Transcript:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.SkyBlueDeep)
+                                Text("\"${sub.studentTranscript}\"", fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
                             }
                         }
 
                         // Grading Sliders
-                        Text("Teacher Evaluation Criteria:", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Text("Teacher Evaluation Criteria:", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
 
                         GradingSlider("Fluency & Conversational Flow", fluencyScore) { fluencyScore = it }
                         GradingSlider("Pronunciation Accuracy & Accent", pronunciationScore) { pronunciationScore = it }
                         GradingSlider("Grammar & Lexical Resource", grammarScore) { grammarScore = it }
 
                         // Quick Feedback Chips
-                        Text("Suggested Feedback Templates:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFCBD5E1))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Suggested Feedback Templates:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.MidVioletText)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             listOf("Terrific rhythm!", "Work on voiced TH", "Natural intonation").forEach { chip ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF131F46),
-                                    border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f)),
-                                    modifier = Modifier.clickable { teacherFeedbackInput = "$teacherFeedbackInput $chip" }
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = PastelTokens.TintLavenderBg,
+                                    border = BorderStroke(1.dp, PastelTokens.SoftViolet.copy(alpha = 0.6f)),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable { teacherFeedbackInput = "$teacherFeedbackInput $chip" }
                                 ) {
-                                    Text(chip, fontSize = 10.sp, color = Color(0xFF93C5FD), modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                        Text(chip, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
+                                    }
                                 }
                             }
                         }
@@ -4961,9 +5039,19 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                         OutlinedTextField(
                             value = teacherFeedbackInput,
                             onValueChange = { teacherFeedbackInput = it },
-                            label = { Text("Personalized Improvement Feedback") },
+                            label = { Text("Personalized Improvement Feedback", color = PastelTokens.MidVioletText) },
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                                focusedBorderColor = PastelTokens.RoyalPurple,
+                                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                focusedTextColor = PastelTokens.DeepIndigoText,
+                                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                                cursorColor = PastelTokens.RoyalPurple
+                            ),
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(14.dp)
                         )
 
                         val overall = ((fluencyScore + pronunciationScore + grammarScore) / 3).toInt()
@@ -4973,11 +5061,11 @@ fun TeacherSubmissionsGradingView(viewModel: MainViewModel, modifier: Modifier =
                                 viewModel.repository.gradeSubmission(sub.id, overall, teacherFeedbackInput)
                                 submitToast = "Grade of $overall% and feedback sent to ${sub.studentName}!"
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.MintGreenDeep, contentColor = Color.White)
                         ) {
-                            Text("Publish Grade ($overall%) & Send to Student", fontWeight = FontWeight.Bold)
+                            Text("Publish Grade ($overall%) & Send to Student", fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -5028,54 +5116,59 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp)
     ) {
-        // --- Top Header ---
+        // --- Top Header Card ---
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Examination Management",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 17.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Create MCQ & written tests, grade answers & award certs",
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Button(
-                    onClick = { showCreateExamDialog = true },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.testTag("teacher_create_exam_btn")
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Create Exam",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
+                    ) {
+                        Text(
+                            text = "Examination Management",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = PastelTokens.DeepIndigoText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Create MCQ & written tests, grade answers & award certs",
+                            fontSize = 11.5.sp,
+                            color = PastelTokens.MidVioletText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Button(
+                        onClick = { showCreateExamDialog = true },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("teacher_create_exam_btn")
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "Create Exam",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }
@@ -5084,12 +5177,12 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
         toastMsg?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0F2E22),
-                    border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.45f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
                 }
             }
         }
@@ -5104,28 +5197,28 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                     label = "Active Exams",
                     value = "${exams.size}",
                     icon = Icons.Rounded.Quiz,
-                    color = Color(0xFF38BDF8),
+                    color = PastelTokens.SkyBlueDeep,
                     modifier = Modifier.weight(1f)
                 )
                 TeacherExamStatBox(
                     label = "Submissions",
                     value = "$totalSubmissions",
                     icon = Icons.Rounded.People,
-                    color = Color(0xFFA78BFA),
+                    color = PastelTokens.RoyalPurple,
                     modifier = Modifier.weight(1f)
                 )
                 TeacherExamStatBox(
                     label = "Certificates",
                     value = "$totalPassed",
                     icon = Icons.Rounded.WorkspacePremium,
-                    color = AmberGold,
+                    color = Color(0xFFD97706),
                     modifier = Modifier.weight(1f)
                 )
                 TeacherExamStatBox(
                     label = "Avg Score",
                     value = "$avgScore%",
                     icon = Icons.Rounded.Speed,
-                    color = EmeraldSuccess,
+                    color = PastelTokens.MintGreenDeep,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -5135,7 +5228,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
         item {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 4.dp)
+                contentPadding = PaddingValues(vertical = 2.dp)
             ) {
                 val targets = listOf("All Classes") + academicClasses
                 items(targets) { cls ->
@@ -5147,21 +5240,21 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             Text(
                                 text = cls,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Color(0xFFCBD5E1)
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color(0xFF0D173C),
-                            labelColor = Color(0xFFCBD5E1),
-                            selectedContainerColor = RoyalBlue,
+                            containerColor = Color.White.copy(alpha = 0.94f),
+                            labelColor = PastelTokens.DeepIndigoText,
+                            selectedContainerColor = PastelTokens.RoyalPurple,
                             selectedLabelColor = Color.White
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = isSel,
-                            borderColor = Color(0xFF263366),
-                            selectedBorderColor = RoyalBlue
+                            borderColor = PastelTokens.CardBorderStrong,
+                            selectedBorderColor = PastelTokens.RoyalPurple
                         )
                     )
                 }
@@ -5170,18 +5263,13 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
 
         if (filteredExams.isEmpty()) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF0D173C),
-                    border = BorderStroke(1.dp, Color(0xFF1E2B52)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("📋", fontSize = 28.sp)
-                            Text("No exams scheduled for $selectedClassFilter yet.", fontSize = 13.sp, color = Color(0xFF94A3B8))
+                            Text("📋", fontSize = 32.sp)
+                            Text("No exams scheduled for $selectedClassFilter yet.", fontSize = 13.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
                             TextButton(onClick = { showCreateExamDialog = true }) {
-                                Text("+ Click to Create First MCQ Exam", color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
+                                Text("+ Click to Create First MCQ Exam", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -5193,11 +5281,8 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
         items(filteredExams) { exam ->
             val submissionsForThisExam = examSubmissions.filter { it.examId == exam.id }
 
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberCardBg, contentColor = Color.White),
-                border = BorderStroke(1.2.dp, Color(0xFF818CF8).copy(alpha = 0.45f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            PastelGlassCard(
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -5207,7 +5292,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                     // Category & Class Row + Edit/Delete Actions
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         FlowRow(
@@ -5216,21 +5301,21 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF131F46),
-                                border = BorderStroke(1.dp, RoyalBlue.copy(alpha = 0.5f))
+                                shape = RoundedCornerShape(10.dp),
+                                color = PastelTokens.TintBlueBg,
+                                border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.4f))
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Rounded.School, contentDescription = null, tint = Color(0xFF60A5FA), modifier = Modifier.size(12.dp))
+                                    Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.SkyBlueDeep, modifier = Modifier.size(12.dp))
                                     Text(
                                         text = "Target: ${exam.targetClass}",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF60A5FA),
+                                        color = PastelTokens.SkyBlueDeep,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -5238,14 +5323,15 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF1E1B4B)
+                                shape = RoundedCornerShape(10.dp),
+                                color = PastelTokens.TintLavenderBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftViolet.copy(alpha = 0.4f))
                             ) {
                                 Text(
                                     text = exam.subjectCategory,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFA78BFA),
+                                    color = PastelTokens.RoyalPurple,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -5253,37 +5339,36 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             }
                         }
 
-                        // Horizontal Edit & Delete buttons (fixed intrinsic width, never squished)
+                        // Horizontal Edit & Delete buttons (min 48.dp touch target)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF0C2444),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = PastelTokens.TintLavenderBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftViolet),
                                 modifier = Modifier
-                                    .height(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .heightIn(min = 48.dp)
                                     .clickable { editingExam = exam }
                                     .testTag("teacher_edit_exam_btn_${exam.id}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(
                                         Icons.Rounded.Edit,
                                         contentDescription = "Edit Exam",
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(14.dp)
+                                        tint = PastelTokens.RoyalPurple,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Edit",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF7DD3FC),
+                                        color = PastelTokens.RoyalPurple,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -5291,12 +5376,11 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             }
 
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF3B0D16),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFFE4EC),
+                                border = BorderStroke(1.dp, Color(0xFFFB7185).copy(alpha = 0.55f)),
                                 modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .size(48.dp)
                                     .clickable {
                                         viewModel.deleteExam(exam.id)
                                         toastMsg = "Deleted exam: ${exam.title}"
@@ -5307,30 +5391,31 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                     Icon(
                                         Icons.Rounded.DeleteOutline,
                                         contentDescription = "Delete Exam",
-                                        tint = Color(0xFFF87171),
-                                        modifier = Modifier.size(18.dp)
+                                        tint = Color(0xFFBE123C),
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    Text(exam.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
-                    Text(exam.description, fontSize = 12.sp, color = Color(0xFFCBD5E1), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(exam.title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
+                    Text(exam.description, fontSize = 12.sp, color = PastelTokens.MidVioletText, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
                     // Specs Row (Duration, Questions, Total Marks, Pass %)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF090D26), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .background(PastelTokens.BgSoftLavender, RoundedCornerShape(12.dp))
+                            .border(1.dp, PastelTokens.CardBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("⏱️ ${exam.durationMinutes} Mins", fontSize = 11.sp, color = Color(0xFF38BDF8), fontWeight = FontWeight.Bold)
-                        Text("📝 ${exam.questionBreakdownLabel}", fontSize = 11.sp, color = Color(0xFFCBD5E1))
-                        Text("🎯 ${exam.totalMarks} Marks", fontSize = 11.sp, color = AmberGold, fontWeight = FontWeight.Bold)
-                        Text("🏆 Pass: ${exam.passingPercentage}%", fontSize = 11.sp, color = EmeraldSuccess)
+                        Text("⏱️ ${exam.durationMinutes}m", fontSize = 11.sp, color = PastelTokens.SkyBlueDeep, fontWeight = FontWeight.Bold)
+                        Text("📝 ${exam.questionBreakdownLabel}", fontSize = 11.sp, color = PastelTokens.DeepIndigoText, fontWeight = FontWeight.SemiBold)
+                        Text("🎯 ${exam.totalMarks}M", fontSize = 11.sp, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                        Text("🏆 ${exam.passingPercentage}%", fontSize = 11.sp, color = Color(0xFF065F46), fontWeight = FontWeight.Bold)
                     }
 
                     // Student Access Window Status Banner
@@ -5338,14 +5423,14 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                         val isExpired = exam.isExpiredAt(currentTimeMillis)
                         val isBeforeStart = exam.isBeforeStartAt(currentTimeMillis)
                         val statusBg = when {
-                            isExpired -> Color(0xFF3B0D16)
-                            isBeforeStart -> Color(0xFF17204A)
-                            else -> Color(0xFF063325)
+                            isExpired -> Color(0xFFFFE4EC)
+                            isBeforeStart -> PastelTokens.TintBlueBg
+                            else -> PastelTokens.TintGreenBg
                         }
                         val statusBorder = when {
-                            isExpired -> Color(0xFFF43F5E)
-                            isBeforeStart -> Color(0xFF38BDF8)
-                            else -> EmeraldSuccess
+                            isExpired -> Color(0xFFFB7185)
+                            isBeforeStart -> PastelTokens.SkyBlue
+                            else -> PastelTokens.MintGreenDeep
                         }
                         val statusText = when {
                             isExpired -> "🔒 Time Over • Hidden from Student Panel (Ended ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)})"
@@ -5354,14 +5439,14 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             else -> "🟢 Open Since ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
                         }
                         val statusColor = when {
-                            isExpired -> Color(0xFFFDA4AF)
-                            isBeforeStart -> Color(0xFF93C5FD)
-                            else -> Color(0xFF6EE7B7)
+                            isExpired -> Color(0xFFBE123C)
+                            isBeforeStart -> PastelTokens.SkyBlueDeep
+                            else -> Color(0xFF065F46)
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = statusBg,
-                            border = BorderStroke(1.dp, statusBorder.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, statusBorder.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -5369,7 +5454,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = statusColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -5378,57 +5463,51 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                     val isAutoMode = exam.autoDeclareResults
                     val isResultsVisible = exam.areResultsVisibleToStudents
                     val resultBg = when {
-                        isAutoMode -> Color(0xFF0A2438)
-                        isResultsVisible -> Color(0xFF063325)
-                        else -> Color(0xFF2B1C0B)
+                        isAutoMode -> PastelTokens.TintCyanBg
+                        isResultsVisible -> PastelTokens.TintGreenBg
+                        else -> PastelTokens.TintPeachBg
                     }
                     val resultBorder = when {
-                        isAutoMode -> Color(0xFF38BDF8)
-                        isResultsVisible -> EmeraldSuccess
-                        else -> AmberGold
+                        isAutoMode -> PastelTokens.SkyBlue
+                        isResultsVisible -> PastelTokens.MintGreenDeep
+                        else -> PastelTokens.SunnyOrange
                     }
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = resultBg,
-                        border = BorderStroke(1.dp, resultBorder.copy(alpha = 0.65f)),
+                        border = BorderStroke(1.dp, resultBorder.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("teacher_exam_result_mode_card_${exam.id}")
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = when {
-                                            isAutoMode -> "⚡ Instant Auto Results"
-                                            isResultsVisible -> "✅ Manual Mode • Results Declared"
-                                            else -> "🔒 Manual Mode • Results Held"
-                                        },
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            isAutoMode -> Color(0xFF7DD3FC)
-                                            isResultsVisible -> Color(0xFF6EE7B7)
-                                            else -> Color(0xFFFCD34D)
-                                        }
-                                    )
-                                    Text(
-                                        text = when {
-                                            isAutoMode -> "Students see results immediately after completing exam"
-                                            isResultsVisible -> "Students can now view their scores, answers & certificates"
-                                            else -> "Hidden from students until Admin or Teacher declares results"
-                                        },
-                                        fontSize = 10.5.sp,
-                                        color = Color(0xFFCBD5E1)
-                                    )
-                                }
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = when {
+                                        isAutoMode -> "⚡ Instant Auto Results"
+                                        isResultsVisible -> "✅ Manual Mode • Results Declared"
+                                        else -> "🔒 Manual Mode • Results Held"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        isAutoMode -> Color(0xFF0369A1)
+                                        isResultsVisible -> Color(0xFF065F46)
+                                        else -> Color(0xFF92400E)
+                                    }
+                                )
+                                Text(
+                                    text = when {
+                                        isAutoMode -> "Students see results immediately after completing exam"
+                                        isResultsVisible -> "Students can now view their scores, answers & certificates"
+                                        else -> "Hidden from students until Admin or Teacher declares results"
+                                    },
+                                    fontSize = 10.5.sp,
+                                    color = PastelTokens.MidVioletText
+                                )
                             }
 
                             Row(
@@ -5442,12 +5521,12 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             viewModel.setExamResultsDeclared(exam.id, true)
                                             toastMsg = "Results declared for '${exam.title}'!"
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.MintGreenDeep, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 38.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("teacher_declare_results_btn_${exam.id}")
                                     ) {
                                         Icon(Icons.Rounded.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
@@ -5460,18 +5539,18 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             viewModel.setExamResultsDeclared(exam.id, false)
                                             toastMsg = "Results hidden for '${exam.title}' until re-declared."
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.8f)),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCD34D)),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.2.dp, PastelTokens.SunnyOrange.copy(alpha = 0.7f)),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFFB45309)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 38.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("teacher_hide_results_btn_${exam.id}")
                                     ) {
-                                        Icon(Icons.Rounded.VisibilityOff, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(5.dp))
-                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                                     }
                                 }
 
@@ -5485,18 +5564,19 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             "Switched '${exam.title}' to Manual Result Declaration."
                                         }
                                     },
-                                    shape = RoundedCornerShape(10.dp),
-                                    border = BorderStroke(1.dp, Color(0xFF64748B)),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = PastelTokens.DeepIndigoText),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 38.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("teacher_toggle_result_mode_btn_${exam.id}")
                                 ) {
                                     Text(
                                         text = if (isAutoMode) "Switch to Manual" else "Switch to Auto",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText,
                                         maxLines = 1
                                     )
                                 }
@@ -5510,30 +5590,32 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Student Submissions: ${submissionsForThisExam.size}",
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF93C5FD)
+                                fontWeight = FontWeight.Bold,
+                                color = PastelTokens.DeepIndigoText
                             )
                             val passedForExam = submissionsForThisExam.count { it.isPassed }
                             Text(
                                 "$passedForExam / ${submissionsForThisExam.size} Earned Certificate",
                                 fontSize = 10.5.sp,
-                                color = if (passedForExam > 0) EmeraldSuccess else Color(0xFF94A3B8)
+                                fontWeight = FontWeight.Medium,
+                                color = if (passedForExam > 0) Color(0xFF065F46) else PastelTokens.MidVioletText
                             )
                         }
 
                         Button(
                             onClick = { selectedExamForSubmissions = exam },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Rounded.Assessment, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("View Results & Certs", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text("Results & Certs", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -5578,10 +5660,11 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
 
         AlertDialog(
             onDismissRequest = { selectedExamForSubmissions = null },
+            containerColor = Color.White,
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(exam.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Submissions & Earned Certificates (${submissionsForExam.size})", fontSize = 11.5.sp, color = Color(0xFF94A3B8))
+                    Text(exam.title, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
+                    Text("Submissions & Earned Certificates (${submissionsForExam.size})", fontSize = 11.5.sp, color = PastelTokens.MidVioletText)
                 }
             },
             text = {
@@ -5591,25 +5674,25 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                 ) {
                     // Result Visibility Banner inside Submissions Dialog
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = when {
-                            exam.autoDeclareResults -> Color(0xFF0A2438)
-                            exam.areResultsVisibleToStudents -> Color(0xFF063325)
-                            else -> Color(0xFF2B1C0B)
+                            exam.autoDeclareResults -> PastelTokens.TintCyanBg
+                            exam.areResultsVisibleToStudents -> PastelTokens.TintGreenBg
+                            else -> PastelTokens.TintPeachBg
                         },
                         border = BorderStroke(
                             1.dp,
                             when {
-                                exam.autoDeclareResults -> Color(0xFF38BDF8)
-                                exam.areResultsVisibleToStudents -> EmeraldSuccess
-                                else -> AmberGold
-                            }.copy(alpha = 0.7f)
+                                exam.autoDeclareResults -> PastelTokens.SkyBlue
+                                exam.areResultsVisibleToStudents -> PastelTokens.MintGreenDeep
+                                else -> PastelTokens.SunnyOrange
+                            }.copy(alpha = 0.5f)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
                                 text = when {
@@ -5619,7 +5702,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = PastelTokens.DeepIndigoText
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -5631,11 +5714,12 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             viewModel.setExamResultsDeclared(exam.id, true)
                                             toastMsg = "Results declared for '${exam.title}'!"
                                         },
-                                        shape = RoundedCornerShape(9.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.MintGreenDeep, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .testTag("dialog_declare_results_btn_${exam.id}")
                                     ) {
                                         Text("Declare Results Now", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -5646,14 +5730,16 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             viewModel.setExamResultsDeclared(exam.id, false)
                                             toastMsg = "Results hidden for '${exam.title}'."
                                         },
-                                        shape = RoundedCornerShape(9.dp),
-                                        border = BorderStroke(1.dp, AmberGold),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, PastelTokens.SunnyOrange),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFFB45309)),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .testTag("dialog_hide_results_btn_${exam.id}")
                                     ) {
-                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFCD34D))
+                                        Text("Hide Results", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                                     }
                                 }
                                 OutlinedButton(
@@ -5666,14 +5752,17 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                             "Switched '${exam.title}' to Manual Result Declaration."
                                         }
                                     },
-                                    shape = RoundedCornerShape(9.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                    modifier = Modifier.testTag("dialog_toggle_result_mode_btn_${exam.id}")
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = PastelTokens.RoyalPurple),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("dialog_toggle_result_mode_btn_${exam.id}")
                                 ) {
                                     Text(
                                         text = if (exam.autoDeclareResults) "Use Manual" else "Use Instant Auto",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.RoyalPurple
                                     )
                                 }
                             }
@@ -5682,7 +5771,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
 
                     if (submissionsForExam.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
-                            Text("No students have submitted this exam yet.", fontSize = 13.sp, color = Color(0xFF94A3B8))
+                            Text("No students have submitted this exam yet.", fontSize = 13.sp, color = PastelTokens.MidVioletText)
                         }
                     } else {
                         LazyColumn(
@@ -5693,20 +5782,20 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                             val isPending = sub.gradingStatus == "PENDING_REVIEW"
                             val hasWrittenToReview = exam.hasLongQuestions || sub.writtenAnswers.isNotEmpty()
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF0F172A),
+                                shape = RoundedCornerShape(14.dp),
+                                color = PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
                                 border = BorderStroke(
                                     1.dp,
                                     when {
-                                        isPending -> Color(0xFF38BDF8).copy(alpha = 0.65f)
-                                        sub.isPassed -> EmeraldSuccess.copy(alpha = 0.5f)
-                                        else -> Color(0xFF334155)
+                                        isPending -> PastelTokens.SkyBlue
+                                        sub.isPassed -> PastelTokens.MintGreenDeep.copy(alpha = 0.6f)
+                                        else -> PastelTokens.CardBorderStrong
                                     }
                                 ),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Row(
@@ -5721,7 +5810,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                         ) {
                                             Text(sub.studentAvatar, fontSize = 20.sp)
                                             Column {
-                                                Text(sub.studentName, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.White)
+                                                Text(sub.studentName, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
                                                 Text(
                                                     if (isPending) {
                                                         "Class ${sub.studentClass} • ⏳ Needs Written Grading"
@@ -5729,7 +5818,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                                         "Class ${sub.studentClass} • Score: ${sub.scoreObtained}/${sub.totalMarks} (${sub.percentage}%) • Grade ${sub.displayGrade}"
                                                     },
                                                     fontSize = 10.5.sp,
-                                                    color = if (isPending) Color(0xFF7DD3FC) else Color(0xFF94A3B8)
+                                                    color = if (isPending) PastelTokens.SkyBlueDeep else PastelTokens.MidVioletText
                                                 )
                                             }
                                         }
@@ -5743,20 +5832,26 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                         if (hasWrittenToReview) {
                                             Button(
                                                 onClick = { submissionToGrade = exam to sub },
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(10.dp),
                                                 colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isPending) Color(0xFF2563EB) else Color(0xFF1E293B)
+                                                    containerColor = if (isPending) PastelTokens.RoyalPurple else PastelTokens.TintLavenderBg,
+                                                    contentColor = if (isPending) Color.White else PastelTokens.RoyalPurple
                                                 ),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier.testTag("teacher_grade_submission_btn_${sub.id}")
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier.heightIn(min = 48.dp).testTag("teacher_grade_submission_btn_${sub.id}")
                                             ) {
-                                                Icon(Icons.Rounded.RateReview, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                Icon(
+                                                    Icons.Rounded.RateReview,
+                                                    contentDescription = null,
+                                                    tint = if (isPending) Color.White else PastelTokens.RoyalPurple,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
                                                 Spacer(Modifier.width(4.dp))
                                                 Text(
                                                     if (isPending) "Grade Written" else "Edit Grade",
-                                                    fontSize = 10.5.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = Color.White
+                                                    color = if (isPending) Color.White else PastelTokens.RoyalPurple
                                                 )
                                             }
                                         }
@@ -5764,13 +5859,14 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                                         if (sub.isPassed && !isPending) {
                                             Button(
                                                 onClick = { selectedSubmissionForCert = sub },
-                                                shape = RoundedCornerShape(8.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                shape = RoundedCornerShape(10.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.SunnyGold),
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
-                                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF78350F), modifier = Modifier.size(13.dp))
+                                                Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF78350F), modifier = Modifier.size(14.dp))
                                                 Spacer(Modifier.width(3.dp))
-                                                Text("Certificate", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
+                                                Text("Certificate", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
                                             }
                                         }
                                     }
@@ -5783,7 +5879,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
             },
             confirmButton = {
                 TextButton(onClick = { selectedExamForSubmissions = null }) {
-                    Text("Close")
+                    Text("Close", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -5901,6 +5997,9 @@ private fun TeacherCreateOrEditExamDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (isEditing) "✏️" else "📝", fontSize = 20.sp)
@@ -5908,17 +6007,37 @@ private fun TeacherCreateOrEditExamDialog(
                     Text(
                         text = if (isEditing) "Edit Examination" else "Create Examination",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 16.sp,
+                        color = PastelTokens.DeepIndigoText
                     )
                     Text(
                         text = "Add MCQ or Long Written Questions & set schedule",
                         fontSize = 11.5.sp,
-                        color = Color(0xFF94A3B8)
+                        color = PastelTokens.MutedLavenderText
                     )
                 }
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                unfocusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = PastelTokens.BgSoftLavender,
+                labelColor = PastelTokens.DeepIndigoText,
+                selectedContainerColor = PastelTokens.RoyalPurple,
+                selectedLabelColor = Color.White
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -5931,6 +6050,9 @@ private fun TeacherCreateOrEditExamDialog(
                     onValueChange = { title = it },
                     label = { Text("Exam Title") },
                     placeholder = { Text("e.g. Class 10 Mid-Term Grammar & Phonetics") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -5943,13 +6065,16 @@ private fun TeacherCreateOrEditExamDialog(
                     onValueChange = { description = it },
                     label = { Text("Instructions / Description") },
                     placeholder = { Text("e.g. Answer all multiple choice questions before time runs out.") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2
                 )
 
                 // Target Class Selector
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Target Student Class:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Target Student Class:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -5958,7 +6083,8 @@ private fun TeacherCreateOrEditExamDialog(
                             FilterChip(
                                 selected = selectedClass == cls,
                                 onClick = { selectedClass = cls },
-                                label = { Text(cls, fontSize = 11.sp) }
+                                label = { Text(cls, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = chipColors
                             )
                         }
                     }
@@ -5966,7 +6092,7 @@ private fun TeacherCreateOrEditExamDialog(
 
                 // Subject Category
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Subject / Category:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Subject / Category:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -5980,7 +6106,8 @@ private fun TeacherCreateOrEditExamDialog(
                             FilterChip(
                                 selected = selectedCategory == cat,
                                 onClick = { selectedCategory = cat },
-                                label = { Text(cat, fontSize = 11.sp) }
+                                label = { Text(cat, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = chipColors
                             )
                         }
                     }
@@ -5993,12 +6120,12 @@ private fun TeacherCreateOrEditExamDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Selected Exam Time (Timer):", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("Selected Exam Time (Timer):", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                         Text(
                             "$selectedDurationMinutes Minutes",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.5.sp,
-                            color = Color(0xFF38BDF8)
+                            color = PastelTokens.RoyalPurple
                         )
                     }
 
@@ -6010,7 +6137,8 @@ private fun TeacherCreateOrEditExamDialog(
                             FilterChip(
                                 selected = selectedDurationMinutes == mins,
                                 onClick = { selectedDurationMinutes = mins },
-                                label = { Text("$mins Mins", fontSize = 11.sp) }
+                                label = { Text("$mins Mins", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = chipColors
                             )
                         }
                     }
@@ -6018,11 +6146,11 @@ private fun TeacherCreateOrEditExamDialog(
 
                 // --- Student Access Window (Schedule & Auto-Hide After Time Over) ---
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF090D26),
+                    shape = RoundedCornerShape(16.dp),
+                    color = PastelTokens.TintBlueBg.copy(alpha = 0.65f),
                     border = BorderStroke(
                         1.dp,
-                        if (useTimeWindow) Color(0xFF38BDF8).copy(alpha = 0.6f) else Color(0xFF1E293B)
+                        if (useTimeWindow) PastelTokens.SkyBlueDeep.copy(alpha = 0.6f) else PastelTokens.CardBorderStrong
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -6040,12 +6168,12 @@ private fun TeacherCreateOrEditExamDialog(
                                     "Student Access Time Window",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
-                                    color = Color(0xFF38BDF8)
+                                    color = PastelTokens.SkyBlueDeep
                                 )
                                 Text(
                                     "Auto-hides from Student Panel after end time",
                                     fontSize = 10.5.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = PastelTokens.MidVioletText
                                 )
                             }
                             Switch(
@@ -6058,6 +6186,10 @@ private fun TeacherCreateOrEditExamDialog(
                                         windowEndMillis = now + 30 * 60_000L
                                     }
                                 },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = PastelTokens.RoyalPurple
+                                ),
                                 modifier = Modifier.testTag("exam_time_window_switch")
                             )
                         }
@@ -6066,7 +6198,7 @@ private fun TeacherCreateOrEditExamDialog(
                             Text(
                                 "Currently set to Always Open — students can take this exam anytime.",
                                 fontSize = 11.sp,
-                                color = Color(0xFFCBD5E1)
+                                color = PastelTokens.MidVioletText
                             )
                         } else {
                             // Quick Window Presets starting from Now
@@ -6075,7 +6207,7 @@ private fun TeacherCreateOrEditExamDialog(
                                     "Quick Window (Starts Now):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFCBD5E1)
+                                    color = PastelTokens.DeepIndigoText
                                 )
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -6098,7 +6230,8 @@ private fun TeacherCreateOrEditExamDialog(
                                                 windowStartMillis = now
                                                 windowEndMillis = now + mins * 60_000L
                                             },
-                                            label = { Text(label, fontSize = 10.5.sp) }
+                                            label = { Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                                            colors = chipColors
                                         )
                                     }
                                 }
@@ -6106,9 +6239,9 @@ private fun TeacherCreateOrEditExamDialog(
 
                             // Custom Start Time Selector
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF0F172A),
-                                border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -6119,15 +6252,15 @@ private fun TeacherCreateOrEditExamDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("Start Time", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                                        Text("Start Time", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
                                         Text(
                                             ExamTimeFormatter.formatShortDateTime(windowStartMillis),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = PastelTokens.DeepIndigoText
                                         )
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         TextButton(
                                             onClick = {
                                                 val now = System.currentTimeMillis()
@@ -6135,16 +6268,19 @@ private fun TeacherCreateOrEditExamDialog(
                                                 windowStartMillis = now
                                                 windowEndMillis = now + prevDuration
                                             },
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
-                                            Text("Now", fontSize = 11.sp, color = EmeraldSuccess, fontWeight = FontWeight.Bold)
+                                            Text("Now", fontSize = 11.sp, color = PastelTokens.MintGreenDeep, fontWeight = FontWeight.Bold)
                                         }
                                         OutlinedButton(
                                             onClick = { activePickerTarget = "START" },
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                         ) {
-                                            Text("Pick", fontSize = 11.sp)
+                                            Text("Pick", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -6152,9 +6288,9 @@ private fun TeacherCreateOrEditExamDialog(
 
                             // Custom End Time Selector
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF0F172A),
-                                border = BorderStroke(1.dp, if (isWindowInvalid) Color(0xFFEF4444) else Color(0xFF1E293B)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, if (isWindowInvalid) Color(0xFFDC2626) else PastelTokens.CardBorderStrong),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -6165,20 +6301,22 @@ private fun TeacherCreateOrEditExamDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("End Time (Auto-Hide)", fontSize = 10.5.sp, color = Color(0xFF94A3B8))
+                                        Text("End Time (Auto-Hide)", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
                                         Text(
                                             ExamTimeFormatter.formatShortDateTime(windowEndMillis),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFBBF24)
+                                            color = Color(0xFFB45309)
                                         )
                                     }
                                     OutlinedButton(
                                         onClick = { activePickerTarget = "END" },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                                     ) {
-                                        Text("Pick", fontSize = 11.sp)
+                                        Text("Pick", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -6187,7 +6325,7 @@ private fun TeacherCreateOrEditExamDialog(
                                 Text(
                                     "⚠️ End time must be after Start time.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFF87171),
+                                    color = Color(0xFFBE123C),
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -6197,11 +6335,11 @@ private fun TeacherCreateOrEditExamDialog(
 
                 // --- Result Declaration Mode (Instant Auto vs Manual Declaration) ---
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFF090D26),
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (autoDeclareResults) PastelTokens.TintBlueBg.copy(alpha = 0.5f) else PastelTokens.TintPeachBg.copy(alpha = 0.7f),
                     border = BorderStroke(
                         1.dp,
-                        if (autoDeclareResults) Color(0xFF38BDF8).copy(alpha = 0.6f) else AmberGold.copy(alpha = 0.7f)
+                        if (autoDeclareResults) PastelTokens.SkyBlueDeep.copy(alpha = 0.5f) else PastelTokens.SunnyGold
                     ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -6213,26 +6351,26 @@ private fun TeacherCreateOrEditExamDialog(
                             text = "Result Declaration After Exam",
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
-                            color = if (autoDeclareResults) Color(0xFF38BDF8) else Color(0xFFFCD34D)
+                            color = if (autoDeclareResults) PastelTokens.SkyBlueDeep else Color(0xFF92400E)
                         )
                         Text(
                             text = "Choose whether students see results right after completing the exam or wait for manual declaration.",
                             fontSize = 10.5.sp,
-                            color = Color(0xFF94A3B8)
+                            color = PastelTokens.MidVioletText
                         )
 
                         // Option 1: Instant Auto Results
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (autoDeclareResults) Color(0xFF0C2A45) else Color(0xFF0F172A),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (autoDeclareResults) Color.White else Color.White.copy(alpha = 0.75f),
                             border = BorderStroke(
                                 width = if (autoDeclareResults) 1.5.dp else 1.dp,
-                                color = if (autoDeclareResults) Color(0xFF38BDF8) else Color(0xFF1E293B)
+                                color = if (autoDeclareResults) PastelTokens.SkyBlueDeep else PastelTokens.CardBorder
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { autoDeclareResults = true }
                                 .testTag("exam_result_mode_auto")
                         ) {
@@ -6243,19 +6381,23 @@ private fun TeacherCreateOrEditExamDialog(
                             ) {
                                 RadioButton(
                                     selected = autoDeclareResults,
-                                    onClick = { autoDeclareResults = true }
+                                    onClick = { autoDeclareResults = true },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = PastelTokens.SkyBlueDeep,
+                                        unselectedColor = PastelTokens.MutedLavenderText
+                                    )
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "⚡ Instant Auto Results",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = PastelTokens.DeepIndigoText
                                     )
                                     Text(
                                         text = "Automatically declare score & certificate immediately after exam completion.",
                                         fontSize = 10.5.sp,
-                                        color = Color(0xFFCBD5E1)
+                                        color = PastelTokens.MidVioletText
                                     )
                                 }
                             }
@@ -6263,16 +6405,16 @@ private fun TeacherCreateOrEditExamDialog(
 
                         // Option 2: Manual Result Declaration
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (!autoDeclareResults) Color(0xFF2B1C0B) else Color(0xFF0F172A),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (!autoDeclareResults) Color.White else Color.White.copy(alpha = 0.75f),
                             border = BorderStroke(
                                 width = if (!autoDeclareResults) 1.5.dp else 1.dp,
-                                color = if (!autoDeclareResults) AmberGold else Color(0xFF1E293B)
+                                color = if (!autoDeclareResults) Color(0xFFD97706) else PastelTokens.CardBorder
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { autoDeclareResults = false }
                                 .testTag("exam_result_mode_manual")
                         ) {
@@ -6283,19 +6425,23 @@ private fun TeacherCreateOrEditExamDialog(
                             ) {
                                 RadioButton(
                                     selected = !autoDeclareResults,
-                                    onClick = { autoDeclareResults = false }
+                                    onClick = { autoDeclareResults = false },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = Color(0xFFD97706),
+                                        unselectedColor = PastelTokens.MutedLavenderText
+                                    )
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "🔒 Manual Result Declaration",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White
+                                        color = PastelTokens.DeepIndigoText
                                     )
                                     Text(
                                         text = "Hide marks & certificates after submission until Admin or Teacher clicks Declare Results.",
                                         fontSize = 10.5.sp,
-                                        color = Color(0xFFCBD5E1)
+                                        color = PastelTokens.MidVioletText
                                     )
                                 }
                             }
@@ -6309,8 +6455,8 @@ private fun TeacherCreateOrEditExamDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Passing Score to Earn Certificate:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        Text("$passingPercentage%", fontWeight = FontWeight.ExtraBold, color = EmeraldSuccess, fontSize = 12.sp)
+                        Text("Passing Score to Earn Certificate:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
+                        Text("$passingPercentage%", fontWeight = FontWeight.ExtraBold, color = PastelTokens.MintGreenDeep, fontSize = 12.sp)
                     }
                     Slider(
                         value = passingPercentage.toFloat(),
@@ -6318,13 +6464,14 @@ private fun TeacherCreateOrEditExamDialog(
                         valueRange = 40f..90f,
                         steps = 4,
                         colors = SliderDefaults.colors(
-                            thumbColor = EmeraldSuccess,
-                            activeTrackColor = EmeraldSuccess
+                            thumbColor = PastelTokens.MintGreenDeep,
+                            activeTrackColor = PastelTokens.MintGreenDeep,
+                            inactiveTrackColor = PastelTokens.TintGreenBg
                         )
                     )
                 }
 
-                HorizontalDivider(color = Color(0xFF1E293B))
+                HorizontalDivider(color = PastelTokens.CardBorder)
 
                 // --- MCQ Questions Builder Section ---
                 Row(
@@ -6336,12 +6483,13 @@ private fun TeacherCreateOrEditExamDialog(
                         Text(
                             "Questions (${questionsList.size} Added)",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            fontSize = 14.sp,
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             "Total Marks: $totalCalculatedMarks",
                             fontSize = 11.sp,
-                            color = AmberGold,
+                            color = Color(0xFFB45309),
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -6376,10 +6524,12 @@ private fun TeacherCreateOrEditExamDialog(
                             questionsList.addAll(sampleQuestions)
                             editingQuestionIndex = null
                         },
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Text("⚡ Load Sample MCQs", fontSize = 11.sp, color = RoyalBlue, fontWeight = FontWeight.Bold)
+                        Text("⚡ Load Sample MCQs", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -6388,13 +6538,13 @@ private fun TeacherCreateOrEditExamDialog(
                     val isBeingEdited = editingQuestionIndex == qIndex
                     val isLongQ = q.questionType == ExamQuestionType.LONG_ANSWER
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isBeingEdited) Color(0xFF172554) else Color(0xFF0F172A),
-                        border = BorderStroke(1.dp, if (isBeingEdited) Color(0xFF38BDF8) else Color(0xFF1E293B)),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isBeingEdited) PastelTokens.TintLavenderBg else PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, if (isBeingEdited) PastelTokens.RoyalPurple else PastelTokens.CardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -6405,13 +6555,13 @@ private fun TeacherCreateOrEditExamDialog(
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (isLongQ) Color(0xFF312E81) else Color(0xFF0F2537)
+                                        color = if (isLongQ) PastelTokens.TintLavenderBg else PastelTokens.TintBlueBg
                                     ) {
                                         Text(
                                             text = if (isLongQ) "WRITTEN" else "MCQ",
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isLongQ) Color(0xFFE9D5FF) else Color(0xFF7DD3FC),
+                                            color = if (isLongQ) PastelTokens.RoyalPurple else PastelTokens.SkyBlueDeep,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -6419,7 +6569,7 @@ private fun TeacherCreateOrEditExamDialog(
                                         "Q${qIndex + 1}: ${q.question}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
-                                        color = Color.White,
+                                        color = PastelTokens.DeepIndigoText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -6431,10 +6581,11 @@ private fun TeacherCreateOrEditExamDialog(
                                         "Correct: Option ${listOf("A", "B", "C", "D").getOrElse(q.correctOptionIndex) { "" }} • ${q.marks} Marks"
                                     },
                                     fontSize = 10.5.sp,
-                                    color = if (isLongQ) Color(0xFFC4B5FD) else EmeraldSuccess
+                                    color = if (isLongQ) PastelTokens.RoyalPurple else PastelTokens.MintGreenDeep,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = {
                                         editingQuestionIndex = qIndex
@@ -6448,19 +6599,17 @@ private fun TeacherCreateOrEditExamDialog(
                                         expectedLongAnswer = q.expectedAnswer
                                         marksForQuestion = q.marks
                                         questionExplanation = q.explanation
-                                    },
-                                    modifier = Modifier.size(26.dp)
+                                    }
                                 ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit Question", tint = Color(0xFF38BDF8), modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Rounded.Edit, contentDescription = "Edit Question", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(
                                     onClick = {
                                         if (editingQuestionIndex == qIndex) editingQuestionIndex = null
                                         questionsList.removeAt(qIndex)
-                                    },
-                                    modifier = Modifier.size(26.dp)
+                                    }
                                 ) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = Color(0xFFBE123C), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -6469,9 +6618,9 @@ private fun TeacherCreateOrEditExamDialog(
 
                 // Add / Edit Question Sub-Form
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF090D26),
-                    border = BorderStroke(1.dp, Color(0xFF2563EB).copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -6487,7 +6636,7 @@ private fun TeacherCreateOrEditExamDialog(
                                 text = if (editingQuestionIndex != null) "Editing Question Q${editingQuestionIndex!! + 1}" else "Add a Question",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,
-                                color = Color(0xFF38BDF8)
+                                color = PastelTokens.RoyalPurple
                             )
                             if (editingQuestionIndex != null) {
                                 TextButton(
@@ -6501,16 +6650,17 @@ private fun TeacherCreateOrEditExamDialog(
                                         expectedLongAnswer = ""
                                         questionExplanation = ""
                                     },
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                                 ) {
-                                    Text("Cancel Edit", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                    Text("Cancel Edit", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                                 }
                             }
                         }
 
                         // Question Type Toggle (MCQ vs Long Written Answer)
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Question Format:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("Question Format:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PastelTokens.DeepIndigoText)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -6529,7 +6679,9 @@ private fun TeacherCreateOrEditExamDialog(
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFF0284C7),
+                                        containerColor = Color.White,
+                                        labelColor = PastelTokens.DeepIndigoText,
+                                        selectedContainerColor = PastelTokens.SkyBlueDeep,
                                         selectedLabelColor = Color.White
                                     ),
                                     modifier = Modifier
@@ -6550,7 +6702,9 @@ private fun TeacherCreateOrEditExamDialog(
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Color(0xFF7C3AED),
+                                        containerColor = Color.White,
+                                        labelColor = PastelTokens.DeepIndigoText,
+                                        selectedContainerColor = PastelTokens.RoyalPurple,
                                         selectedLabelColor = Color.White
                                     ),
                                     modifier = Modifier
@@ -6573,6 +6727,9 @@ private fun TeacherCreateOrEditExamDialog(
                                     fontSize = 12.sp
                                 )
                             },
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("exam_question_prompt_input"),
@@ -6580,11 +6737,13 @@ private fun TeacherCreateOrEditExamDialog(
                         )
 
                         if (currentQuestionType == ExamQuestionType.MCQ) {
-                            // 4 Option Inputs
                             OutlinedTextField(
                                 value = optA,
                                 onValueChange = { optA = it },
                                 label = { Text("Option A") },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
@@ -6592,6 +6751,9 @@ private fun TeacherCreateOrEditExamDialog(
                                 value = optB,
                                 onValueChange = { optB = it },
                                 label = { Text("Option B") },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
@@ -6599,6 +6761,9 @@ private fun TeacherCreateOrEditExamDialog(
                                 value = optC,
                                 onValueChange = { optC = it },
                                 label = { Text("Option C") },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
@@ -6606,13 +6771,16 @@ private fun TeacherCreateOrEditExamDialog(
                                 value = optD,
                                 onValueChange = { optD = it },
                                 label = { Text("Option D") },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true
                             )
 
                             // Correct Option Selector
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Which option is correct?", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                Text("Which option is correct?", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PastelTokens.DeepIndigoText)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -6623,7 +6791,9 @@ private fun TeacherCreateOrEditExamDialog(
                                             onClick = { correctOptIndex = idx },
                                             label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                                             colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = EmeraldSuccess,
+                                                containerColor = Color.White,
+                                                labelColor = PastelTokens.DeepIndigoText,
+                                                selectedContainerColor = PastelTokens.MintGreenDeep,
                                                 selectedLabelColor = Color.White
                                             ),
                                             modifier = Modifier.weight(1f)
@@ -6632,17 +6802,17 @@ private fun TeacherCreateOrEditExamDialog(
                                 }
                             }
                         } else {
-                            // Long Answer Question Config
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF1E1B4B).copy(alpha = 0.6f),
-                                border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.45f)),
+                                color = PastelTokens.TintLavenderBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftViolet.copy(alpha = 0.6f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "✍️ Students will see a multi-line Answer Box to type their full written response.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFE9D5FF),
+                                    color = PastelTokens.RoyalPurple,
+                                    fontWeight = FontWeight.Medium,
                                     modifier = Modifier.padding(10.dp)
                                 )
                             }
@@ -6657,6 +6827,9 @@ private fun TeacherCreateOrEditExamDialog(
                                         fontSize = 11.sp
                                     )
                                 },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 minLines = 3,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -6670,7 +6843,7 @@ private fun TeacherCreateOrEditExamDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Marks:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                            Text("Marks:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PastelTokens.DeepIndigoText)
                             val markOptions = if (currentQuestionType == ExamQuestionType.LONG_ANSWER) {
                                 listOf(5, 10, 15, 20)
                             } else {
@@ -6681,7 +6854,8 @@ private fun TeacherCreateOrEditExamDialog(
                                     FilterChip(
                                         selected = marksForQuestion == m,
                                         onClick = { marksForQuestion = m },
-                                        label = { Text("$m pts", fontSize = 10.sp) }
+                                        label = { Text("$m pts", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        colors = chipColors
                                     )
                                 }
                             }
@@ -6700,6 +6874,9 @@ private fun TeacherCreateOrEditExamDialog(
                                 )
                             },
                             placeholder = { Text("Rationale displayed in review", fontSize = 11.sp) },
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -6746,7 +6923,6 @@ private fun TeacherCreateOrEditExamDialog(
                                     } else {
                                         questionsList.add(newQuestion)
                                     }
-                                    // Reset question form
                                     currentQuestionText = ""
                                     optA = ""
                                     optB = ""
@@ -6757,13 +6933,19 @@ private fun TeacherCreateOrEditExamDialog(
                                 }
                             },
                             enabled = canAddQuestion,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White,
+                                disabledContainerColor = PastelTokens.BgSoftLavender,
+                                disabledContentColor = PastelTokens.MutedLavenderText
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("add_exam_question_btn")
                         ) {
-                            Icon(if (editingQuestionIndex != null) Icons.Rounded.Check else Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(if (editingQuestionIndex != null) Icons.Rounded.Check else Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = when {
@@ -6831,18 +7013,27 @@ private fun TeacherCreateOrEditExamDialog(
                     }
                     onExamSaved(saved)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                modifier = Modifier.testTag("exam_dialog_save_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("exam_dialog_save_btn")
             ) {
                 Text(
                     text = if (isEditing) "Save Changes ✓" else "Publish Exam 🚀",
-                    color = Color.White,
                     fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 
@@ -6901,17 +7092,33 @@ private fun TeacherGradeWrittenExamDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Column {
-                Text("Grade Written Answers", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Grade Written Answers", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
                 Text(
                     "${submission.studentName} • ${exam.title}",
                     fontSize = 11.5.sp,
-                    color = Color(0xFF94A3B8)
+                    color = PastelTokens.MutedLavenderText
                 )
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                unfocusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -6920,9 +7127,9 @@ private fun TeacherGradeWrittenExamDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintBlueBg.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -6931,12 +7138,12 @@ private fun TeacherGradeWrittenExamDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Projected Final Score", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                            Text("Projected Final Score", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                             Text(
                                 "$previewTotal / $maxTotal ($previewPct%)",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
-                                color = if (previewPct >= exam.passingPercentage) EmeraldSuccess else AmberGold
+                                color = if (previewPct >= exam.passingPercentage) Color(0xFF065F46) else Color(0xFF92400E)
                             )
                         }
                         if (exam.mcqCount > 0) {
@@ -6944,7 +7151,7 @@ private fun TeacherGradeWrittenExamDialog(
                                 "MCQ: $mcqEarned pts",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7DD3FC)
+                                color = PastelTokens.SkyBlueDeep
                             )
                         }
                     }
@@ -6954,16 +7161,16 @@ private fun TeacherGradeWrittenExamDialog(
                     Text(
                         "No long-answer questions found in this exam.",
                         fontSize = 12.5.sp,
-                        color = Color(0xFF94A3B8)
+                        color = PastelTokens.MutedLavenderText
                     )
                 } else {
                     longQuestions.forEachIndexed { idx, q ->
                         val studentText = submission.writtenAnswers[q.id].orEmpty()
                         val currentAwarded = scoresMap[q.id] ?: 0
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF090D26),
-                            border = BorderStroke(1.dp, Color(0xFF334155)),
+                            shape = RoundedCornerShape(14.dp),
+                            color = PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -6979,21 +7186,21 @@ private fun TeacherGradeWrittenExamDialog(
                                         "Written Q${idx + 1}",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp,
-                                        color = Color(0xFFC4B5FD)
+                                        color = PastelTokens.RoyalPurple
                                     )
                                     Text(
                                         "Max ${q.marks} Marks",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
-                                        color = AmberGold
+                                        color = Color(0xFFB45309)
                                     )
                                 }
-                                Text(q.question, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text(q.question, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText)
 
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF0F172A),
-                                    border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -7004,12 +7211,12 @@ private fun TeacherGradeWrittenExamDialog(
                                             "Student's Written Answer:",
                                             fontSize = 10.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF38BDF8)
+                                            color = PastelTokens.SkyBlueDeep
                                         )
                                         Text(
                                             text = studentText.ifBlank { "(No written answer submitted)" },
                                             fontSize = 12.sp,
-                                            color = if (studentText.isBlank()) Color(0xFF64748B) else Color.White
+                                            color = if (studentText.isBlank()) PastelTokens.MutedLavenderText else PastelTokens.DeepIndigoText
                                         )
                                     }
                                 }
@@ -7018,7 +7225,8 @@ private fun TeacherGradeWrittenExamDialog(
                                     Text(
                                         text = "Reference Answer: ${q.expectedAnswer}",
                                         fontSize = 11.sp,
-                                        color = Color(0xFFA7F3D0)
+                                        color = Color(0xFF065F46),
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
 
@@ -7027,36 +7235,41 @@ private fun TeacherGradeWrittenExamDialog(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Award Marks:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                                    Text("Award Marks:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         OutlinedButton(
                                             onClick = { scoresMap[q.id] = (currentAwarded - 1).coerceAtLeast(0) },
                                             shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                            border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
                                         ) {
-                                            Text("-", fontWeight = FontWeight.Bold)
+                                            Text("-", fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                                         }
                                         Text(
                                             "$currentAwarded / ${q.marks}",
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 13.sp,
-                                            color = EmeraldSuccess
+                                            color = PastelTokens.MintGreenDeep
                                         )
                                         OutlinedButton(
                                             onClick = { scoresMap[q.id] = (currentAwarded + 1).coerceAtMost(q.marks) },
                                             shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                            border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)
                                         ) {
-                                            Text("+", fontWeight = FontWeight.Bold)
+                                            Text("+", fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                                         }
                                         TextButton(
                                             onClick = { scoresMap[q.id] = q.marks },
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
-                                            Text("Full", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AmberGold)
+                                            Text("Full", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
                                         }
                                     }
                                 }
@@ -7070,6 +7283,9 @@ private fun TeacherGradeWrittenExamDialog(
                     onValueChange = { teacherFeedback = it },
                     label = { Text("Teacher Feedback (Optional)") },
                     placeholder = { Text("Great explanation and clear sentence structure!") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -7078,14 +7294,19 @@ private fun TeacherGradeWrittenExamDialog(
         confirmButton = {
             Button(
                 onClick = { onSaveGrade(scoresMap.toMap(), teacherFeedback) },
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                modifier = Modifier.testTag("save_teacher_exam_grade_btn")
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.MintGreenDeep, contentColor = Color.White),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_teacher_exam_grade_btn")
             ) {
                 Text("Save Grade", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -7129,9 +7350,10 @@ private fun ExamScheduleDateTimePickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = Color(0xFF0F172A),
-            border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            border = BorderStroke(1.4.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -7140,7 +7362,7 @@ private fun ExamScheduleDateTimePickerDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = Color.White)
+                Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
 
                 // Quick Day Selection + Custom Date Picker trigger
                 Row(
@@ -7148,29 +7370,55 @@ private fun ExamScheduleDateTimePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val chipColors = FilterChipDefaults.filterChipColors(
+                        containerColor = PastelTokens.BgSoftLavender,
+                        labelColor = PastelTokens.DeepIndigoText,
+                        selectedContainerColor = PastelTokens.RoyalPurple,
+                        selectedLabelColor = Color.White
+                    )
                     FilterChip(
                         selected = customDateMillis == null && dayOffset == 0,
                         onClick = { customDateMillis = null; dayOffset = 0 },
-                        label = { Text("Today", fontSize = 11.sp) }
+                        label = { Text("Today", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = chipColors
                     )
                     FilterChip(
                         selected = customDateMillis == null && dayOffset == 1,
                         onClick = { customDateMillis = null; dayOffset = 1 },
-                        label = { Text("Tomorrow", fontSize = 11.sp) }
+                        label = { Text("Tomorrow", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        colors = chipColors
                     )
                     OutlinedButton(
                         onClick = { showDatePicker = true },
                         shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
-                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Pick Date", fontSize = 11.sp)
+                        Text("Pick Date", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TimePicker(state = timeState)
+                    TimePicker(
+                        state = timeState,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = PastelTokens.BgSoftLavender,
+                            selectorColor = PastelTokens.RoyalPurple,
+                            clockDialSelectedContentColor = Color.White,
+                            clockDialUnselectedContentColor = PastelTokens.DeepIndigoText,
+                            periodSelectorSelectedContainerColor = PastelTokens.RoyalPurple,
+                            periodSelectorSelectedContentColor = Color.White,
+                            periodSelectorUnselectedContainerColor = PastelTokens.BgSoftLavender,
+                            periodSelectorUnselectedContentColor = PastelTokens.DeepIndigoText,
+                            timeSelectorSelectedContainerColor = PastelTokens.TintLavenderBg,
+                            timeSelectorSelectedContentColor = PastelTokens.RoyalPurple,
+                            timeSelectorUnselectedContainerColor = PastelTokens.BgSoftLavender,
+                            timeSelectorUnselectedContentColor = PastelTokens.DeepIndigoText
+                        )
+                    )
                 }
 
                 Row(
@@ -7178,8 +7426,11 @@ private fun ExamScheduleDateTimePickerDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
@@ -7202,7 +7453,8 @@ private fun ExamScheduleDateTimePickerDialog(
                             resultCal.set(Calendar.MILLISECOND, 0)
                             onConfirm(resultCal.timeInMillis)
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue)
+                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Apply Time", fontWeight = FontWeight.Bold, color = Color.White)
                     }
@@ -7215,19 +7467,24 @@ private fun ExamScheduleDateTimePickerDialog(
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initCal.timeInMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = Color.White),
             confirmButton = {
                 TextButton(
                     onClick = {
                         customDateMillis = datePickerState.selectedDateMillis
                         showDatePicker = false
-                    }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("OK")
+                    Text("OK", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { showDatePicker = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.MidVioletText)
                 }
             }
         ) {
@@ -7244,20 +7501,34 @@ private fun TeacherExamStatBox(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF0D173C),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-        modifier = modifier
+    PastelGlassCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        backgroundBrush = Brush.verticalGradient(
+            listOf(Color.White, color.copy(alpha = 0.12f))
+        ),
+        borderColor = color.copy(alpha = 0.42f),
+        borderWidth = 1.2.dp,
+        elevation = 4.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color.White)
-            Text(label, fontSize = 9.sp, color = Color(0xFF94A3B8), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(color.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            }
+            Text(value, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
+            Text(label, fontSize = 9.5.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -7284,16 +7555,30 @@ fun StudentDetailDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(student.avatarEmoji, fontSize = 28.sp)
                 Column {
-                    Text("Student Profile & Management", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("ID: ${student.id} • Joined: ${student.joinedDate}", fontSize = 11.sp, color = MutedGray)
+                    Text("Student Profile & Management", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
+                    Text("ID: ${student.id} • Joined: ${student.joinedDate}", fontSize = 11.sp, color = PastelTokens.MutedLavenderText)
                 }
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -7302,7 +7587,8 @@ fun StudentDetailDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    Text("Proficiency Scores Radar", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("Proficiency Scores Radar", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
+                    Spacer(Modifier.height(4.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         ScorePill("Speaking", "${student.speakingScore}%", Modifier.weight(1f))
                         ScorePill("Pronunciation", "${student.pronunciationScore}%", Modifier.weight(1f))
@@ -7317,14 +7603,20 @@ fun StudentDetailDialog(
                 }
 
                 item {
-                    Text("CEFR Learning Level:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("CEFR Learning Level:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(LearningLevel.values()) { lvl ->
                             val isSel = selectedLevel == lvl
                             FilterChip(
                                 selected = isSel,
                                 onClick = { selectedLevel = lvl },
-                                label = { Text("${lvl.cefr} ${lvl.displayName}", fontSize = 11.sp) }
+                                label = { Text("${lvl.cefr} ${lvl.displayName}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = PastelTokens.BgSoftLavender,
+                                    labelColor = PastelTokens.DeepIndigoText,
+                                    selectedContainerColor = PastelTokens.RoyalPurple,
+                                    selectedLabelColor = Color.White
+                                )
                             )
                         }
                     }
@@ -7335,6 +7627,9 @@ fun StudentDetailDialog(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("Full Name") },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -7344,13 +7639,16 @@ fun StudentDetailDialog(
                         value = email,
                         onValueChange = { email = it },
                         label = { Text("Email Address") },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Assigned Class", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Assigned Class", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
 
                         val classList = if (classes.isNotEmpty()) classes else AcademicClasses.DEFAULT_CLASSES
                         ExposedDropdownMenuBox(
@@ -7363,16 +7661,18 @@ fun StudentDetailDialog(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Class") },
-                                leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue) },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                                leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classDropdownExpanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth().testTag("edit_student_class_field"),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                                colors = fieldColors
                             )
 
                             ExposedDropdownMenu(
                                 expanded = classDropdownExpanded,
-                                onDismissRequest = { classDropdownExpanded = false }
+                                onDismissRequest = { classDropdownExpanded = false },
+                                modifier = Modifier.background(Color.White)
                             ) {
                                 classList.forEach { cls ->
                                     val isSelected = batch == cls
@@ -7381,12 +7681,12 @@ fun StudentDetailDialog(
                                             Text(
                                                 cls,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) RoyalBlue else MaterialTheme.colorScheme.onSurface
+                                                color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText
                                             )
                                         },
                                         leadingIcon = {
                                             if (isSelected) {
-                                                Icon(Icons.Filled.Check, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Filled.Check, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
                                             }
                                         },
                                         onClick = {
@@ -7402,8 +7702,8 @@ fun StudentDetailDialog(
                         if (!batch.trim().equals(student.batch.trim(), ignoreCase = true)) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFFFFBEB),
-                                border = BorderStroke(1.dp, Color(0xFFF59E0B)),
+                                color = PastelTokens.TintPeachBg,
+                                border = BorderStroke(1.dp, PastelTokens.SunnyGold),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("class_change_reset_warning")
@@ -7437,6 +7737,9 @@ fun StudentDetailDialog(
                         value = notes,
                         onValueChange = { notes = it },
                         label = { Text("Teacher Evaluation Notes") },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2
                     )
@@ -7448,30 +7751,46 @@ fun StudentDetailDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Active Enrollment Status", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Switch(checked = isActive, onCheckedChange = { isActive = it })
+                        Text("Active Enrollment Status", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
+                        Switch(
+                            checked = isActive,
+                            onCheckedChange = { isActive = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple
+                            )
+                        )
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = {
-                onSave(
-                    student.copy(
-                        name = name,
-                        email = email,
-                        batch = batch,
-                        level = selectedLevel,
-                        teacherNotes = notes,
-                        isActive = isActive
+            Button(
+                onClick = {
+                    onSave(
+                        student.copy(
+                            name = name,
+                            email = email,
+                            batch = batch,
+                            level = selectedLevel,
+                            teacherNotes = notes,
+                            isActive = isActive
+                        )
                     )
-                )
-            }) {
-                Text("Save Changes")
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Save Changes", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -7479,13 +7798,14 @@ fun StudentDetailDialog(
 @Composable
 fun ScorePill(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = Color(0xFFEFF6FF),
+        shape = RoundedCornerShape(12.dp),
+        color = PastelTokens.TintLavenderBg,
+        border = BorderStroke(1.dp, PastelTokens.CardBorder),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, fontSize = 9.sp, color = MutedGray)
-            Text(value, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RoyalBlue)
+        Column(modifier = Modifier.padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 9.5.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
+            Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.RoyalPurple)
         }
     }
 }
@@ -7506,16 +7826,30 @@ fun ManageMissingLettersCategoriesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("🏷️", fontSize = 22.sp)
-                Text("Manage Categories", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Manage Categories", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                unfocusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -7525,13 +7859,14 @@ fun ManageMissingLettersCategoriesDialog(
                 Text(
                     "Organize your Missing Letters challenges by category or topic. Deleting a category automatically moves its challenges to 'General'.",
                     fontSize = 12.sp,
-                    color = MutedGray
+                    color = PastelTokens.MidVioletText
                 )
 
                 // Add Category Input Box
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-                    shape = RoundedCornerShape(12.dp)
+                Surface(
+                    color = PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, PastelTokens.CardBorder),
+                    shape = RoundedCornerShape(14.dp)
                 ) {
                     Column(
                         modifier = Modifier
@@ -7543,7 +7878,7 @@ fun ManageMissingLettersCategoriesDialog(
                             "Add New Category",
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = PastelTokens.DeepIndigoText
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -7554,11 +7889,13 @@ fun ManageMissingLettersCategoriesDialog(
                                 value = newCategoryInput,
                                 onValueChange = { newCategoryInput = it },
                                 placeholder = { Text("e.g. Science, Space, Food", fontSize = 12.sp) },
+                                textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                                colors = fieldColors,
                                 singleLine = true,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("new_category_input"),
-                                shape = RoundedCornerShape(10.dp)
+                                shape = RoundedCornerShape(12.dp)
                             )
                             Button(
                                 onClick = {
@@ -7575,9 +7912,15 @@ fun ManageMissingLettersCategoriesDialog(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PastelTokens.RoyalPurple,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = PastelTokens.CardBorder,
+                                    disabledContentColor = PastelTokens.MutedLavenderText
+                                ),
                                 enabled = newCategoryInput.isNotBlank(),
-                                modifier = Modifier.testTag("add_category_confirm_button")
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("add_category_confirm_button")
                             ) {
                                 Text("+ Add", fontWeight = FontWeight.Bold)
                             }
@@ -7587,34 +7930,35 @@ fun ManageMissingLettersCategoriesDialog(
 
                 actionMessage?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isError) Color(0xFFFEE2E2) else Color(0xFFDCFCE7),
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isError) Color(0xFFFFE4EC) else PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, if (isError) PastelTokens.SoftCoral else PastelTokens.MintGreen),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = msg,
-                            color = if (isError) Color(0xFFDC2626) else EmeraldSuccess,
+                            color = if (isError) Color(0xFFBE123C) else Color(0xFF065F46),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(10.dp)
                         )
                     }
                 }
 
                 // Current Categories List
-                Text("Existing Categories (${categories.size}):", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Existing Categories (${categories.size}):", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
 
                 categories.forEach { cat ->
                     val count = challenges.count { it.category.equals(cat, ignoreCase = true) }
                     val isGeneral = cat.equals("General", ignoreCase = true)
 
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("category_card_${cat.lowercase()}"),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(10.dp)
+                        color = Color.White,
+                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -7630,8 +7974,8 @@ fun ManageMissingLettersCategoriesDialog(
                             ) {
                                 Text("🏷️", fontSize = 14.sp)
                                 Column {
-                                    Text(cat, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text("$count challenge${if (count != 1) "s" else ""}", fontSize = 11.sp, color = MutedGray)
+                                    Text(cat, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = PastelTokens.DeepIndigoText)
+                                    Text("$count challenge${if (count != 1) "s" else ""}", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                                 }
                             }
 
@@ -7649,20 +7993,21 @@ fun ManageMissingLettersCategoriesDialog(
                                     Icon(
                                         Icons.Filled.Delete,
                                         contentDescription = "Delete $cat",
-                                        tint = CoralAccent,
+                                        tint = Color(0xFFBE123C),
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             } else {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = PastelTokens.BgSoftLavender
                                 ) {
                                     Text(
                                         "Default",
                                         fontSize = 10.sp,
-                                        color = MutedGray,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PastelTokens.RoyalPurple,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -7672,8 +8017,12 @@ fun ManageMissingLettersCategoriesDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss, modifier = Modifier.testTag("close_categories_dialog")) {
-                Text("Done")
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("close_categories_dialog")
+            ) {
+                Text("Done", fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -7745,6 +8094,9 @@ fun BulkImportMissingLettersDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("bulk_import_missing_letters_dialog"),
@@ -7756,13 +8108,14 @@ fun BulkImportMissingLettersDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(EmeraldSuccess),
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(PastelTokens.MintGreenDeep),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("📊", fontSize = 18.sp)
@@ -7771,18 +8124,19 @@ fun BulkImportMissingLettersDialog(
                         Text(
                             text = "Bulk Excel Sheet Import",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 16.sp,
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             text = "Missing Letters Challenges",
                             fontSize = 11.sp,
-                            color = EmeraldSuccess,
+                            color = PastelTokens.MintGreenDeep,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = MutedGray)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = PastelTokens.MidVioletText)
                 }
             }
         },
@@ -7796,24 +8150,38 @@ fun BulkImportMissingLettersDialog(
                 // Tab Selector: Upload File vs Paste Sheet Data
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = RoyalBlue
+                    containerColor = PastelTokens.BgSoftLavender,
+                    contentColor = PastelTokens.RoyalPurple
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("📁 Upload .xlsx / .csv", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📁 Upload .xlsx / .csv",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("📋 Paste / Template", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📋 Paste / Template",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 1) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                 }
 
                 // Default Category Selector
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Target Category (if unspecified in sheet):", fontSize = 11.sp, color = MutedGray)
+                    Text("Target Category (if unspecified in sheet):", fontSize = 11.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -7821,24 +8189,28 @@ fun BulkImportMissingLettersDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         availableCategories.forEach { cat ->
+                            val isSel = selectedDefaultCategory.equals(cat, true)
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (selectedDefaultCategory.equals(cat, true)) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.clickable {
-                                    selectedDefaultCategory = cat
-                                    if (parsedRows.isNotEmpty()) {
-                                        parsedRows = parsedRows.map { row ->
-                                            if (row.category.isBlank() || row.category == "General") row.copy(category = cat) else row
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        selectedDefaultCategory = cat
+                                        if (parsedRows.isNotEmpty()) {
+                                            parsedRows = parsedRows.map { row ->
+                                                if (row.category.isBlank() || row.category == "General") row.copy(category = cat) else row
+                                            }
                                         }
                                     }
-                                }
                             ) {
                                 Text(
                                     text = cat,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (selectedDefaultCategory.equals(cat, true)) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -7846,13 +8218,13 @@ fun BulkImportMissingLettersDialog(
                 }
 
                 if (selectedTab == 0) {
-                    // File Upload Area
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        border = BorderStroke(1.5.dp, if (selectedFileName != null) EmeraldSuccess else RoyalBlue.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                        border = BorderStroke(1.5.dp, if (selectedFileName != null) PastelTokens.MintGreenDeep else PastelTokens.SoftViolet),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { filePickerLauncher.launch("*/*") }
                             .testTag("choose_excel_file_card")
                     ) {
@@ -7868,42 +8240,42 @@ fun BulkImportMissingLettersDialog(
                                 text = selectedFileName ?: "Tap to Select Excel (.xlsx) or CSV File",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
+                                color = PastelTokens.DeepIndigoText,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "Columns: Word, Meaning/Clue Hint, Category",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 textAlign = TextAlign.Center
                             )
                             Button(
                                 onClick = { filePickerLauncher.launch("*/*") },
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.padding(top = 4.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)
                             ) {
-                                Text("Browse Device Files", fontSize = 12.sp)
+                                Text("Browse Device Files", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 } else {
-                    // Paste Raw Text or Load Sample Template
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Paste CSV / Excel rows:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Paste CSV / Excel rows:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText)
                             TextButton(
                                 onClick = {
                                     val sample = ExcelWordSheetParser.getSampleMissingLettersCsv()
                                     rawInputText = sample
                                     parsedRows = ExcelWordSheetParser.parseMissingLettersFromText(sample, selectedDefaultCategory)
                                 },
-                                modifier = Modifier.testTag("load_sample_template_button")
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("load_sample_template_button")
                             ) {
-                                Text("💡 Load Sample Template", fontSize = 11.sp, color = RoyalBlue)
+                                Text("💡 Load Sample Template", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -7919,14 +8291,24 @@ fun BulkImportMissingLettersDialog(
                                 Text(
                                     "Word,Meaning / Clue Hint,Category\nELEPHANT,The largest land animal,Animals\nBROCCOLI,Green cabbage vegetable,Vegetables",
                                     fontSize = 11.sp,
-                                    color = MutedGray
+                                    color = PastelTokens.MutedLavenderText
                                 )
                             },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = PastelTokens.DeepIndigoText,
+                                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                                focusedBorderColor = PastelTokens.RoyalPurple,
+                                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                cursorColor = PastelTokens.RoyalPurple
+                            ),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(140.dp)
                                 .testTag("paste_excel_text_field"),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
+                            textStyle = TextStyle(fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                         )
                     }
                 }
@@ -7937,21 +8319,22 @@ fun BulkImportMissingLettersDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = PastelTokens.RoyalPurple)
                         Spacer(Modifier.width(8.dp))
-                        Text("Parsing spreadsheet rows...", fontSize = 12.sp, color = MutedGray)
+                        Text("Parsing spreadsheet rows...", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     }
                 }
 
                 errorMessage?.let { err ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "⚠️ $err",
-                            color = Color(0xFFDC2626),
+                            color = Color(0xFFBE123C),
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -7960,13 +8343,14 @@ fun BulkImportMissingLettersDialog(
 
                 successMessage?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFDCFCE7),
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, PastelTokens.MintGreen),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "✅ $msg",
-                            color = EmeraldSuccess,
+                            color = Color(0xFF065F46),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(10.dp)
@@ -7974,7 +8358,6 @@ fun BulkImportMissingLettersDialog(
                     }
                 }
 
-                // Parsed preview
                 if (parsedRows.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -7986,26 +8369,26 @@ fun BulkImportMissingLettersDialog(
                                 "Previewing ${parsedRows.size} Challenges:",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = EmeraldSuccess
+                                color = Color(0xFF065F46)
                             )
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.15f)
+                                shape = RoundedCornerShape(8.dp),
+                                color = PastelTokens.TintGreenBg
                             ) {
                                 Text(
                                     "${parsedRows.size} ready",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = Color(0xFF065F46),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, PastelTokens.CardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 200.dp)
@@ -8018,14 +8401,15 @@ fun BulkImportMissingLettersDialog(
                             ) {
                                 itemsIndexed(parsedRows) { idx, row ->
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                .padding(horizontal = 10.dp, vertical = 7.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
@@ -8037,25 +8421,26 @@ fun BulkImportMissingLettersDialog(
                                                     Text(
                                                         "${idx + 1}. ${row.word}",
                                                         fontWeight = FontWeight.Bold,
-                                                        fontSize = 13.sp
+                                                        fontSize = 13.sp,
+                                                        color = PastelTokens.DeepIndigoText
                                                     )
                                                     Surface(
-                                                        shape = RoundedCornerShape(4.dp),
-                                                        color = RoyalBlue.copy(alpha = 0.12f)
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = PastelTokens.TintLavenderBg
                                                     ) {
                                                         Text(
                                                             row.category,
                                                             fontSize = 10.sp,
                                                             fontWeight = FontWeight.SemiBold,
-                                                            color = RoyalBlue,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                            color = PastelTokens.RoyalPurple,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                                         )
                                                     }
                                                 }
                                                 Text(
                                                     row.hint,
                                                     fontSize = 11.sp,
-                                                    color = MutedGray,
+                                                    color = PastelTokens.MidVioletText,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -8081,8 +8466,13 @@ fun BulkImportMissingLettersDialog(
                     }
                 },
                 enabled = parsedRows.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                modifier = Modifier.testTag("execute_bulk_import_button")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("execute_bulk_import_button")
             ) {
                 Text(
                     text = if (parsedRows.isNotEmpty()) "Import All (${parsedRows.size}) 🚀" else "Import Challenges",
@@ -8091,8 +8481,8 @@ fun BulkImportMissingLettersDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -8177,6 +8567,9 @@ fun BulkImportSentenceBuilderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         modifier = Modifier
             .fillMaxWidth()
             .testTag("bulk_import_sentence_builder_dialog"),
@@ -8188,13 +8581,14 @@ fun BulkImportSentenceBuilderDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(EmeraldSuccess),
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(PastelTokens.MintGreenDeep),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("📊", fontSize = 18.sp)
@@ -8203,18 +8597,19 @@ fun BulkImportSentenceBuilderDialog(
                         Text(
                             text = "Bulk Sentence Excel Import",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = 16.sp,
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             text = "Into: $selectedPackTitle",
                             fontSize = 11.sp,
-                            color = EmeraldSuccess,
+                            color = PastelTokens.MintGreenDeep,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = MutedGray)
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = PastelTokens.MidVioletText)
                 }
             }
         },
@@ -8227,24 +8622,38 @@ fun BulkImportSentenceBuilderDialog(
             ) {
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = RoyalBlue
+                    containerColor = PastelTokens.BgSoftLavender,
+                    contentColor = PastelTokens.RoyalPurple
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("📁 Upload .xlsx / .csv", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📁 Upload .xlsx / .csv",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("📋 Paste / Template", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📋 Paste / Template",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 1) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                 }
 
                 if (allPacks.size > 1) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Import into Sentence Challenge Pack:", fontSize = 11.sp, color = MutedGray)
+                        Text("Import into Sentence Challenge Pack:", fontSize = 11.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -8254,16 +8663,19 @@ fun BulkImportSentenceBuilderDialog(
                             allPacks.forEach { pack ->
                                 val isSel = selectedPackId == pack.id
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.clickable { selectedPackId = pack.id }
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable { selectedPackId = pack.id }
                                 ) {
                                     Text(
                                         text = pack.title,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -8271,9 +8683,8 @@ fun BulkImportSentenceBuilderDialog(
                     }
                 }
 
-                // Default Hint selector for rows missing a Hint column
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Default Hint (if unspecified in sheet):", fontSize = 11.sp, color = MutedGray)
+                    Text("Default Hint (if unspecified in sheet):", fontSize = 11.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -8281,22 +8692,26 @@ fun BulkImportSentenceBuilderDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         hintPresets.forEach { preset ->
+                            val isSel = defaultHint.equals(preset, true)
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (defaultHint.equals(preset, true)) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.clickable {
-                                    defaultHint = preset
-                                    if (parsedRows.isNotEmpty() && selectedTab == 1 && rawInputText.isNotBlank()) {
-                                        parsedRows = ExcelWordSheetParser.parseSentenceBuildersFromText(rawInputText, preset)
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        defaultHint = preset
+                                        if (parsedRows.isNotEmpty() && selectedTab == 1 && rawInputText.isNotBlank()) {
+                                            parsedRows = ExcelWordSheetParser.parseSentenceBuildersFromText(rawInputText, preset)
+                                        }
                                     }
-                                }
                             ) {
                                 Text(
                                     text = preset,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (defaultHint.equals(preset, true)) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
                         }
@@ -8305,11 +8720,12 @@ fun BulkImportSentenceBuilderDialog(
 
                 if (selectedTab == 0) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                        border = BorderStroke(1.5.dp, if (selectedFileName != null) EmeraldSuccess else RoyalBlue.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                        border = BorderStroke(1.5.dp, if (selectedFileName != null) PastelTokens.MintGreenDeep else PastelTokens.SoftViolet),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { filePickerLauncher.launch("*/*") }
                             .testTag("choose_sentence_excel_file_card")
                     ) {
@@ -8325,21 +8741,22 @@ fun BulkImportSentenceBuilderDialog(
                                 text = selectedFileName ?: "Tap to Select Excel (.xlsx) or CSV File",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
+                                color = PastelTokens.DeepIndigoText,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "Columns: Target Sentence, Grammar Hint, Assamese Translation",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 textAlign = TextAlign.Center
                             )
                             Button(
                                 onClick = { filePickerLauncher.launch("*/*") },
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.padding(top = 4.dp)
+                                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp)
                             ) {
-                                Text("Browse Device Files", fontSize = 12.sp)
+                                Text("Browse Device Files", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -8350,7 +8767,7 @@ fun BulkImportSentenceBuilderDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Paste CSV / Excel rows:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Paste CSV / Excel rows:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText)
                             TextButton(
                                 onClick = {
                                     val sample = ExcelWordSheetParser.getSampleSentenceBuilderCsv()
@@ -8358,9 +8775,9 @@ fun BulkImportSentenceBuilderDialog(
                                     parsedRows = ExcelWordSheetParser.parseSentenceBuildersFromText(sample, defaultHint)
                                     errorMessage = null
                                 },
-                                modifier = Modifier.testTag("load_sentence_sample_template_button")
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("load_sentence_sample_template_button")
                             ) {
-                                Text("💡 Load Sample Template", fontSize = 11.sp, color = RoyalBlue)
+                                Text("💡 Load Sample Template", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -8379,14 +8796,24 @@ fun BulkImportSentenceBuilderDialog(
                                 Text(
                                     "Target Sentence,Grammar Hint,Assamese Translation\nShe speaks English fluently.,Present Simple,তাই সাৱলীলভাৱে ইংৰাজী কয়।\nCould you repeat that slowly?,Polite Request,",
                                     fontSize = 11.sp,
-                                    color = MutedGray
+                                    color = PastelTokens.MutedLavenderText
                                 )
                             },
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = PastelTokens.DeepIndigoText,
+                                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                                focusedBorderColor = PastelTokens.RoyalPurple,
+                                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                                cursorColor = PastelTokens.RoyalPurple
+                            ),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(140.dp)
                                 .testTag("paste_sentence_excel_text_field"),
-                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
+                            textStyle = TextStyle(fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                         )
                     }
                 }
@@ -8397,21 +8824,22 @@ fun BulkImportSentenceBuilderDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = PastelTokens.RoyalPurple)
                         Spacer(Modifier.width(8.dp))
-                        Text("Parsing spreadsheet sentences...", fontSize = 12.sp, color = MutedGray)
+                        Text("Parsing spreadsheet sentences...", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     }
                 }
 
                 errorMessage?.let { err ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "⚠️ $err",
-                            color = Color(0xFFDC2626),
+                            color = Color(0xFFBE123C),
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -8420,13 +8848,14 @@ fun BulkImportSentenceBuilderDialog(
 
                 successMessage?.let { msg ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFDCFCE7),
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, PastelTokens.MintGreen),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = "✅ $msg",
-                            color = EmeraldSuccess,
+                            color = Color(0xFF065F46),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(10.dp)
@@ -8445,26 +8874,26 @@ fun BulkImportSentenceBuilderDialog(
                                 "Previewing ${parsedRows.size} Sentences:",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = EmeraldSuccess
+                                color = Color(0xFF065F46)
                             )
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.15f)
+                                shape = RoundedCornerShape(8.dp),
+                                color = PastelTokens.TintGreenBg
                             ) {
                                 Text(
                                     "${parsedRows.size} ready",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = Color(0xFF065F46),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(12.dp),
+                            color = PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, PastelTokens.CardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 200.dp)
@@ -8477,8 +8906,9 @@ fun BulkImportSentenceBuilderDialog(
                             ) {
                                 itemsIndexed(parsedRows) { idx, row ->
                                     Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surface,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -8490,12 +8920,13 @@ fun BulkImportSentenceBuilderDialog(
                                             Text(
                                                 "${idx + 1}. ${row.targetSentence}",
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 12.5.sp
+                                                fontSize = 12.5.sp,
+                                                color = PastelTokens.DeepIndigoText
                                             )
                                             Text(
                                                 text = "Hint: ${row.hint}" + if (row.assameseTranslation.isNotBlank()) " • ${row.assameseTranslation}" else "",
                                                 fontSize = 11.sp,
-                                                color = MutedGray,
+                                                color = PastelTokens.MidVioletText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -8522,8 +8953,13 @@ fun BulkImportSentenceBuilderDialog(
                     }
                 },
                 enabled = parsedRows.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                modifier = Modifier.testTag("execute_sentence_bulk_import_button")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("execute_sentence_bulk_import_button")
             ) {
                 Text(
                     text = if (parsedRows.isNotEmpty()) "Import All (${parsedRows.size}) 🚀" else "Import Sentences",
@@ -8532,8 +8968,8 @@ fun BulkImportSentenceBuilderDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -8556,17 +8992,38 @@ fun SentencePackEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("🏗️", fontSize = 22.sp)
                 Text(
                     if (initialPack == null) "Create Sentence Challenge" else "Edit Sentence Challenge",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = PastelTokens.BgSoftLavender,
+                labelColor = PastelTokens.DeepIndigoText,
+                selectedContainerColor = PastelTokens.RoyalPurple,
+                selectedLabelColor = Color.White
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -8577,6 +9034,9 @@ fun SentencePackEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Challenge Name (e.g. Easy Challenge, Daily Verbs)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -8586,13 +9046,16 @@ fun SentencePackEditorDialog(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Description (e.g. Build simple and short sentences.)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("sentence_pack_desc_input")
                 )
 
-                Text("Difficulty Level:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Difficulty Level:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -8615,6 +9078,7 @@ fun SentencePackEditorDialog(
                                 }
                                 Text("$stars $level", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             },
+                            colors = chipColors,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -8624,6 +9088,9 @@ fun SentencePackEditorDialog(
                     value = xpText,
                     onValueChange = { input -> xpText = input.filter { it.isDigit() } },
                     label = { Text("XP Reward per Sentence (e.g. 40, 60, 100)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8641,13 +9108,21 @@ fun SentencePackEditorDialog(
                     )
                 },
                 enabled = title.trim().isNotEmpty(),
-                modifier = Modifier.testTag("save_sentence_pack_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_sentence_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes")
+                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -8674,17 +9149,38 @@ fun GrammarPackEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("⚡", fontSize = 22.sp)
                 Text(
                     if (initialPack == null) "Create Grammar Challenge" else "Edit Grammar Challenge",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = PastelTokens.BgSoftLavender,
+                labelColor = PastelTokens.DeepIndigoText,
+                selectedContainerColor = PastelTokens.RoyalPurple,
+                selectedLabelColor = Color.White
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -8695,6 +9191,9 @@ fun GrammarPackEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Challenge Title (e.g. Voice Challenge)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -8704,13 +9203,16 @@ fun GrammarPackEditorDialog(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Description (e.g. Practice Active and Passive Voice.)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("grammar_pack_desc_input")
                 )
 
-                Text("Card Theme Style:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Card Theme Style:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -8724,7 +9226,8 @@ fun GrammarPackEditorDialog(
                             onClick = { themeStyle = styleName },
                             label = {
                                 Text("$iconEmoji $styleName", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                            },
+                            colors = chipColors
                         )
                     }
                 }
@@ -8733,6 +9236,9 @@ fun GrammarPackEditorDialog(
                     value = xpText,
                     onValueChange = { input -> xpText = input.filter { it.isDigit() } },
                     label = { Text("Challenge XP Reward (e.g. 40, 60)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8750,13 +9256,21 @@ fun GrammarPackEditorDialog(
                     )
                 },
                 enabled = title.trim().isNotEmpty(),
-                modifier = Modifier.testTag("save_grammar_pack_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_grammar_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes")
+                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -8800,24 +9314,39 @@ fun GrammarQuestionEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (isEditing) "Edit Grammar Question" else "Add Question to ${pack?.title ?: "Challenge"}",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
                 if (!isEditing && addedCount > 0) {
                     Text(
                         text = "✓ $addedCount ${if (addedCount == 1) "question" else "questions"} added so far",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = EmeraldSuccess
+                        color = PastelTokens.MintGreenDeep
                     )
                 }
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -8836,6 +9365,9 @@ fun GrammarQuestionEditorDialog(
                     value = questionText,
                     onValueChange = { questionText = it },
                     label = { Text("Question Prompt (with ___ blank)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 3,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -8845,6 +9377,9 @@ fun GrammarQuestionEditorDialog(
                     value = opt1,
                     onValueChange = { opt1 = it },
                     label = { Text("Option A") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8852,6 +9387,9 @@ fun GrammarQuestionEditorDialog(
                     value = opt2,
                     onValueChange = { opt2 = it },
                     label = { Text("Option B") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8859,6 +9397,9 @@ fun GrammarQuestionEditorDialog(
                     value = opt3,
                     onValueChange = { opt3 = it },
                     label = { Text("Option C (optional)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8866,11 +9407,14 @@ fun GrammarQuestionEditorDialog(
                     value = opt4,
                     onValueChange = { opt4 = it },
                     label = { Text("Option D (optional)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Select Correct Answer:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Select Correct Answer:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -8883,6 +9427,12 @@ fun GrammarQuestionEditorDialog(
                             label = {
                                 Text(letter, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = PastelTokens.BgSoftLavender,
+                                labelColor = PastelTokens.DeepIndigoText,
+                                selectedContainerColor = PastelTokens.MintGreenDeep,
+                                selectedLabelColor = Color.White
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -8892,6 +9442,9 @@ fun GrammarQuestionEditorDialog(
                     value = explanation,
                     onValueChange = { explanation = it },
                     label = { Text("Grammar Explanation / Rule") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -8911,19 +9464,26 @@ fun GrammarQuestionEditorDialog(
                     }
                 },
                 enabled = payload != null || (!isEditing && addedCount > 0 && questionText.isBlank()),
-                modifier = Modifier.testTag("save_grammar_question_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_grammar_question_btn")
             ) {
                 Text(
                     when {
                         isEditing -> "Save Changes"
                         addedCount > 0 && questionText.isBlank() -> "Done ✓"
                         else -> "Publish Question 🚀"
-                    }
+                    },
+                    fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!isEditing) {
                     val payload = buildValidPayload()
                     OutlinedButton(
@@ -8941,13 +9501,14 @@ fun GrammarQuestionEditorDialog(
                             }
                         },
                         enabled = payload != null,
-                        modifier = Modifier.testTag("save_and_add_another_grammar_btn")
+                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("save_and_add_another_grammar_btn")
                     ) {
-                        Text("+ Add Another")
+                        Text("+ Add Another", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                TextButton(onClick = onDismiss) {
-                    Text(if (addedCount > 0) "Close" else "Cancel")
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (addedCount > 0) "Close" else "Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -8977,17 +9538,38 @@ fun FastVocabPackEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("⚡", fontSize = 22.sp)
                 Text(
                     if (initialPack == null) "Create Vocabulary Challenge" else "Edit Vocabulary Challenge",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
+            val chipColors = FilterChipDefaults.filterChipColors(
+                containerColor = PastelTokens.BgSoftLavender,
+                labelColor = PastelTokens.DeepIndigoText,
+                selectedContainerColor = PastelTokens.RoyalPurple,
+                selectedLabelColor = Color.White
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -8998,6 +9580,9 @@ fun FastVocabPackEditorDialog(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Challenge Title (e.g. Easy, Idioms Blitz)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -9007,13 +9592,16 @@ fun FastVocabPackEditorDialog(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("Description (e.g. Everyday core vocabulary)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("fast_vocab_pack_desc_input")
                 )
 
-                Text("Card Color & Artwork Style:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Card Color & Artwork Style:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -9027,7 +9615,8 @@ fun FastVocabPackEditorDialog(
                             onClick = { themeStyle = styleName },
                             label = {
                                 Text("$iconEmoji $styleName", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                            },
+                            colors = chipColors
                         )
                     }
                 }
@@ -9037,6 +9626,9 @@ fun FastVocabPackEditorDialog(
                         value = durationText,
                         onValueChange = { input -> durationText = input.filter { it.isDigit() } },
                         label = { Text("Time (sec)") },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -9044,6 +9636,9 @@ fun FastVocabPackEditorDialog(
                         value = xpText,
                         onValueChange = { input -> xpText = input.filter { it.isDigit() } },
                         label = { Text("XP Reward") },
+                        textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -9064,13 +9659,21 @@ fun FastVocabPackEditorDialog(
                     )
                 },
                 enabled = title.trim().isNotEmpty(),
-                modifier = Modifier.testTag("save_fast_vocab_pack_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_fast_vocab_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes")
+                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -9112,24 +9715,39 @@ fun FastVocabQuestionEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = if (isEditing) "Edit Vocabulary Question" else "Add Question to ${pack?.title ?: "Challenge"}",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
                 if (!isEditing && addedCount > 0) {
                     Text(
                         text = "✓ $addedCount ${if (addedCount == 1) "question" else "questions"} added so far",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = EmeraldSuccess
+                        color = PastelTokens.MintGreenDeep
                     )
                 }
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -9148,6 +9766,9 @@ fun FastVocabQuestionEditorDialog(
                     value = wordText,
                     onValueChange = { wordText = it },
                     label = { Text("Target Word (e.g. Radiant)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -9157,6 +9778,9 @@ fun FastVocabQuestionEditorDialog(
                     value = promptText,
                     onValueChange = { promptText = it },
                     label = { Text("Question Prompt (optional)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -9166,6 +9790,9 @@ fun FastVocabQuestionEditorDialog(
                     value = opt1,
                     onValueChange = { opt1 = it },
                     label = { Text("Option A") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -9173,6 +9800,9 @@ fun FastVocabQuestionEditorDialog(
                     value = opt2,
                     onValueChange = { opt2 = it },
                     label = { Text("Option B") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -9180,6 +9810,9 @@ fun FastVocabQuestionEditorDialog(
                     value = opt3,
                     onValueChange = { opt3 = it },
                     label = { Text("Option C (optional)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -9187,11 +9820,14 @@ fun FastVocabQuestionEditorDialog(
                     value = opt4,
                     onValueChange = { opt4 = it },
                     label = { Text("Option D (optional)") },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Select Correct Answer:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Select Correct Answer:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -9204,6 +9840,12 @@ fun FastVocabQuestionEditorDialog(
                             label = {
                                 Text(letter, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = PastelTokens.BgSoftLavender,
+                                labelColor = PastelTokens.DeepIndigoText,
+                                selectedContainerColor = PastelTokens.MintGreenDeep,
+                                selectedLabelColor = Color.White
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -9224,19 +9866,26 @@ fun FastVocabQuestionEditorDialog(
                     }
                 },
                 enabled = payload != null || (!isEditing && addedCount > 0 && wordText.isBlank()),
-                modifier = Modifier.testTag("save_fast_vocab_question_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("save_fast_vocab_question_btn")
             ) {
                 Text(
                     when {
                         isEditing -> "Save Changes"
                         addedCount > 0 && wordText.isBlank() -> "Done ✓"
                         else -> "Publish Question 🚀"
-                    }
+                    },
+                    fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!isEditing) {
                     val payload = buildValidPayload()
                     OutlinedButton(
@@ -9254,13 +9903,14 @@ fun FastVocabQuestionEditorDialog(
                             }
                         },
                         enabled = payload != null,
-                        modifier = Modifier.testTag("save_and_add_another_fast_vocab_btn")
+                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("save_and_add_another_fast_vocab_btn")
                     ) {
-                        Text("+ Add Another")
+                        Text("+ Add Another", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                TextButton(onClick = onDismiss) {
-                    Text(if (addedCount > 0) "Close" else "Cancel")
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (addedCount > 0) "Close" else "Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -9290,6 +9940,9 @@ fun CreateGameChallengeDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(category.emoji, fontSize = 24.sp)
@@ -9300,11 +9953,26 @@ fun CreateGameChallengeDialog(
                         "Add ${category.title} Challenge"
                     },
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    fontSize = 16.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         },
         text = {
+            val fieldColors = OutlinedTextFieldDefaults.colors(
+                focusedTextColor = PastelTokens.DeepIndigoText,
+                unfocusedTextColor = PastelTokens.DeepIndigoText,
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                focusedBorderColor = PastelTokens.RoyalPurple,
+                unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                focusedLabelColor = PastelTokens.RoyalPurple,
+                unfocusedLabelColor = PastelTokens.MidVioletText,
+                focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                unfocusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                cursorColor = PastelTokens.RoyalPurple
+            )
+            val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -9324,9 +9992,9 @@ fun CreateGameChallengeDialog(
                 }
                 when (category) {
                     GameCategoryFilter.WORD_MATCH -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Word (e.g. Eloquence)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Definition (e.g. Fluent speech)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Category (e.g. Communication)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Word (e.g. Eloquence)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Definition (e.g. Fluent speech)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Category (e.g. Communication)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.MISSING_LETTERS -> {
                         val missingLettersCategories by viewModel.missingLettersCategories.collectAsState()
@@ -9337,38 +10005,45 @@ fun CreateGameChallengeDialog(
                             value = field1,
                             onValueChange = { field1 = it },
                             label = { Text("Full Word (e.g. ELEPHANT, BROCCOLI)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().testTag("missing_letters_word_input")
                         )
                         OutlinedTextField(
                             value = field2,
                             onValueChange = { field2 = it },
                             label = { Text("Meaning / Clue Hint") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().testTag("missing_letters_hint_input")
                         )
                         OutlinedTextField(
                             value = field3,
                             onValueChange = { field3 = it },
                             label = { Text("Category (e.g. Animals, Vegetables, Fruits)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().testTag("missing_letters_category_input")
                         )
 
-                        // Categories management header with Add Category button
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Categories:", fontSize = 11.sp, color = MutedGray, fontWeight = FontWeight.SemiBold)
+                            Text("Categories:", fontSize = 11.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
                             TextButton(
                                 onClick = { isAddingCategory = !isAddingCategory },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                modifier = Modifier.testTag("toggle_add_category_btn")
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("toggle_add_category_btn")
                             ) {
-                                Text(if (isAddingCategory) "✕ Close" else "+ Add Category", fontSize = 11.sp, color = RoyalBlue)
+                                Text(if (isAddingCategory) "✕ Close" else "+ Add Category", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
                             }
                         }
 
-                        // Inline add category input
                         if (isAddingCategory) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -9379,9 +10054,11 @@ fun CreateGameChallengeDialog(
                                     value = newCatName,
                                     onValueChange = { newCatName = it },
                                     placeholder = { Text("Category name...", fontSize = 11.sp) },
+                                    textStyle = fieldStyle,
+                                    colors = fieldColors,
                                     singleLine = true,
                                     modifier = Modifier.weight(1f).testTag("inline_category_input"),
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(10.dp)
                                 )
                                 Button(
                                     onClick = {
@@ -9393,16 +10070,16 @@ fun CreateGameChallengeDialog(
                                             isAddingCategory = false
                                         }
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                                     enabled = newCatName.isNotBlank(),
-                                    modifier = Modifier.testTag("inline_save_category_btn")
+                                    modifier = Modifier.heightIn(min = 48.dp).testTag("inline_save_category_btn")
                                 ) {
-                                    Text("Add", fontSize = 11.sp)
+                                    Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
-                        // Categories horizontal chips with active selection and delete icon
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -9415,30 +10092,32 @@ fun CreateGameChallengeDialog(
                                 val isGeneral = cat.equals("General", ignoreCase = true)
 
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
                                         .clickable { field3 = cat }
                                         .testTag("suggested_category_${cat.lowercase()}")
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(start = 8.dp, end = if (!isGeneral) 4.dp else 8.dp, top = 4.dp, bottom = 4.dp),
+                                        modifier = Modifier.padding(start = 10.dp, end = if (!isGeneral) 6.dp else 10.dp, top = 6.dp, bottom = 6.dp),
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
                                             text = cat,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
+                                            color = if (isSelected) Color.White else PastelTokens.DeepIndigoText
                                         )
                                         if (!isGeneral) {
                                             Icon(
                                                 Icons.Filled.Close,
                                                 contentDescription = "Delete category $cat",
-                                                tint = if (isSelected) Color.White.copy(alpha = 0.8f) else CoralAccent,
+                                                tint = if (isSelected) Color.White.copy(alpha = 0.85f) else Color(0xFFBE123C),
                                                 modifier = Modifier
-                                                    .size(14.dp)
+                                                    .size(16.dp)
                                                     .clickable {
                                                         viewModel.deleteMissingLettersCategory(cat)
                                                         if (field3.equals(cat, ignoreCase = true)) {
@@ -9453,21 +10132,22 @@ fun CreateGameChallengeDialog(
                             }
                         }
 
-                        // Direct Bulk Excel Sheet Import callout
                         if (onOpenBulkImport != null) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF059669).copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.4f)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = PastelTokens.TintGreenBg,
+                                border = BorderStroke(1.dp, PastelTokens.MintGreen),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { onOpenBulkImport() }
                                     .testTag("dialog_open_bulk_import_btn")
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -9481,12 +10161,12 @@ fun CreateGameChallengeDialog(
                                                 "Bulk Excel Sheet Import",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFF059669)
+                                                color = Color(0xFF065F46)
                                             )
                                             Text(
                                                 "Upload .xlsx / .csv or paste rows",
                                                 fontSize = 10.sp,
-                                                color = MutedGray
+                                                color = PastelTokens.MidVioletText
                                             )
                                         }
                                     }
@@ -9494,7 +10174,7 @@ fun CreateGameChallengeDialog(
                                         "Open Import →",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF059669)
+                                        color = Color(0xFF065F46)
                                     )
                                 }
                             }
@@ -9504,15 +10184,15 @@ fun CreateGameChallengeDialog(
                         if (targetSentencePack != null) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF3B1578).copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.45f)),
+                                color = PastelTokens.TintLavenderBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftViolet),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "🎯 Challenge: ${targetSentencePack.title} (${targetSentencePack.difficulty})",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF7C3AED),
+                                    color = PastelTokens.RoyalPurple,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
@@ -9521,38 +10201,40 @@ fun CreateGameChallengeDialog(
                         if (addedSentencesCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.45f)),
+                                color = PastelTokens.TintGreenBg,
+                                border = BorderStroke(1.dp, PastelTokens.MintGreen),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
                                     text = "✓ Added $addedSentencesCount ${if (addedSentencesCount == 1) "sentence" else "sentences"}! Enter another below or tap Done.",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess,
+                                    color = Color(0xFF065F46),
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                 )
                             }
                         }
 
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Sentence (e.g. She speaks English)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Grammar Hint / Category") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Sentence (e.g. She speaks English)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Grammar Hint / Category") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
 
                         if (onOpenBulkImport != null) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF059669).copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, Color(0xFF059669).copy(alpha = 0.4f)),
+                                shape = RoundedCornerShape(12.dp),
+                                color = PastelTokens.TintGreenBg,
+                                border = BorderStroke(1.dp, PastelTokens.MintGreen),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { onOpenBulkImport() }
                                     .testTag("dialog_open_sentence_bulk_import_btn")
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -9566,12 +10248,12 @@ fun CreateGameChallengeDialog(
                                                 "Bulk Sentence Excel Import",
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.sp,
-                                                color = Color(0xFF059669)
+                                                color = Color(0xFF065F46)
                                             )
                                             Text(
                                                 "Upload .xlsx / .csv or paste rows",
                                                 fontSize = 10.sp,
-                                                color = MutedGray
+                                                color = PastelTokens.MidVioletText
                                             )
                                         }
                                     }
@@ -9579,43 +10261,46 @@ fun CreateGameChallengeDialog(
                                         "Open Import →",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF059669)
+                                        color = Color(0xFF065F46)
                                     )
                                 }
                             }
                         }
                     }
                     GameCategoryFilter.LISTEN_CHOOSE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Audio Script Spoken (TTS)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Question Prompt") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Option 1 (Correct by default)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Option 2 (Distractor)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Option 3 (Distractor)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Audio Script Spoken (TTS)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Question Prompt") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Option 1 (Correct by default)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Option 2 (Distractor)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Option 3 (Distractor)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Challenge Sentence") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Phoneme Focus (e.g. Voiced TH sound)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Challenge Sentence") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Phoneme Focus (e.g. Voiced TH sound)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.FAST_VOCABULARY -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Word") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Prompt (e.g. Select synonym for)") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Correct Option") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Distractor Option 2") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Word") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Prompt (e.g. Select synonym for)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Correct Option") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 1") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Distractor Option 2") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Question Sentence with blank ___") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Correct Option") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Distractor Option 1") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 2") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Grammar Rule Explanation") }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Question Sentence with blank ___") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Correct Option") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Distractor Option 1") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 2") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Grammar Rule Explanation") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PICTURE_VOCAB -> {
                         OutlinedTextField(
                             value = field1,
                             onValueChange = { field1 = it },
                             label = { Text("Target Word (e.g. Microscope, Satellite)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -9623,12 +10308,18 @@ fun CreateGameChallengeDialog(
                                 value = field2,
                                 onValueChange = { field2 = it },
                                 label = { Text("Visual Emoji (e.g. 🔬, 🛰️)") },
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = field3,
                                 onValueChange = { field3 = it },
                                 label = { Text("Phonetic (e.g. /ˈmaɪ.krə.skəʊp/)") },
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1.5f)
                             )
                         }
@@ -9636,12 +10327,18 @@ fun CreateGameChallengeDialog(
                             value = field4,
                             onValueChange = { field4 = it },
                             label = { Text("Clue / Hint (Definition for student)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = field5,
                             onValueChange = { field5 = it },
                             label = { Text("Quiz Options (comma-separated, e.g. Microscope, Telescope, Lens, Camera)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -9650,18 +10347,27 @@ fun CreateGameChallengeDialog(
                             value = field1,
                             onValueChange = { field1 = it },
                             label = { Text("Game / Level Title (e.g. Sunken Temple Explorer)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = field2,
                             onValueChange = { field2 = it },
                             label = { Text("Adventure Description (e.g. Master marine adjectives)") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = field3,
                             onValueChange = { field3 = it },
                             label = { Text("Target Speaking Sentence / Phrase") },
+                            textStyle = fieldStyle,
+                            colors = fieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -9669,12 +10375,18 @@ fun CreateGameChallengeDialog(
                                 value = field4,
                                 onValueChange = { field4 = it },
                                 label = { Text("Icon Emoji (e.g. 🏛️, ⚓, 🗼)") },
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = field5,
                                 onValueChange = { field5 = it },
                                 label = { Text("XP Reward (e.g. 80)") },
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -9683,130 +10395,135 @@ fun CreateGameChallengeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                when (category) {
-                    GameCategoryFilter.WORD_MATCH -> {
-                        if (field1.isNotBlank() && field2.isNotBlank()) {
-                            viewModel.addWordMatchChallenge(field1, field2, field3.ifBlank { "General" }, authorName)
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.MISSING_LETTERS -> {
-                        if (field1.isNotBlank()) {
-                            viewModel.addMissingLettersChallenge(
-                                fullWord = field1,
-                                hint = field2.ifBlank { "English Vocabulary Word" },
-                                category = field3.ifBlank { "General" },
-                                createdBy = authorName
-                            )
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.SENTENCE_BUILDER -> {
-                        val destPackId = targetSentencePack?.id ?: "sb_pack_easy"
-                        if (field1.isNotBlank()) {
-                            viewModel.addSentenceBuilderChallenge(
-                                targetSentence = field1,
-                                hint = field2.ifBlank { "Assemble syntax" },
-                                assameseTranslation = field3.trim(),
-                                createdBy = authorName,
-                                packId = destPackId
-                            )
-                            onCreated()
-                        } else if (addedSentencesCount > 0) {
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.LISTEN_CHOOSE -> {
-                        if (field1.isNotBlank() && field2.isNotBlank()) {
-                            val opts = listOf(field3.ifBlank { "Option A" }, field4.ifBlank { "Option B" }, field5.ifBlank { "Option C" })
-                            viewModel.addListenChooseChallenge(field1, field2, opts, 0, authorName)
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                        if (field1.isNotBlank()) {
-                            viewModel.addPronunciationBattleChallenge(field1, field2.ifBlank { "Clear pronunciation" }, field3.ifBlank { "Medium" }, 80, authorName)
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.FAST_VOCABULARY -> {
-                        if (field1.isNotBlank()) {
-                            val opts = listOf(field3.ifBlank { "Correct meaning" }, field4.ifBlank { "Wrong meaning 1" }, field5.ifBlank { "Wrong meaning 2" })
-                            viewModel.addFastVocabularyChallenge(field1, field2.ifBlank { "Choose the meaning" }, opts, 0, authorName)
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                        if (field1.isNotBlank()) {
-                            val opts = listOf(field2.ifBlank { "Correct form" }, field3.ifBlank { "Incorrect 1" }, field4.ifBlank { "Incorrect 2" })
-                            viewModel.addGrammarChallenge(field1, opts, 0, field5.ifBlank { "Standard grammatical syntax rule." }, "Grammar", authorName)
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.PICTURE_VOCAB -> {
-                        if (field1.isNotBlank()) {
-                            val opts = field5.split(",")
-                                .map { it.trim() }
-                                .filter { it.isNotEmpty() }
-                                .let { list ->
-                                    if (!list.contains(field1.trim())) (list + field1.trim()) else list
-                                }
-                                .ifEmpty { listOf(field1.trim(), "Option B", "Option C", "Option D") }
-                            viewModel.addPictureVocabChallenge(
-                                word = field1.trim(),
-                                emoji = field2.ifBlank { "🖼️" }.trim(),
-                                phonetic = field3.ifBlank { "/${field1.trim().lowercase()}/" }.trim(),
-                                clue = field4.ifBlank { "Visual object recognition challenge" }.trim(),
-                                options = opts,
-                                createdBy = authorName
-                            )
-                            onCreated()
-                        }
-                    }
-                    GameCategoryFilter.ENGLISH_ADVENTURE -> {
-                        if (field1.isNotBlank()) {
-                            val targetWorldId = "world_vocab"
-                            val xp = field5.toIntOrNull() ?: 80
-                            val newLvl = viewModel.addAdventureLevel(
-                                worldId = targetWorldId,
-                                title = field1.trim(),
-                                description = field2.ifBlank { "Explore and conquer this spoken English quest." },
-                                emoji = field4.ifBlank { "⭐" },
-                                xp = xp,
-                                coins = (xp / 2).coerceAtLeast(20)
-                            )
-                            if (newLvl != null && field3.isNotBlank()) {
-                                viewModel.addAdventureMission(
-                                    worldId = targetWorldId,
-                                    levelId = newLvl.id,
-                                    title = "${field1.trim()} Speaking Challenge",
-                                    description = "Speak this sentence with clear pronunciation.",
-                                    type = AdventureMissionType.SPEAKING_CHALLENGE,
-                                    targetSentence = field3.trim(),
-                                    options = emptyList(),
-                                    correctAnswer = field3.trim(),
-                                    clue = "Listen closely and enunciate clearly.",
-                                    xp = xp / 2,
-                                    coins = 20
-                                )
+            Button(
+                onClick = {
+                    when (category) {
+                        GameCategoryFilter.WORD_MATCH -> {
+                            if (field1.isNotBlank() && field2.isNotBlank()) {
+                                viewModel.addWordMatchChallenge(field1, field2, field3.ifBlank { "General" }, authorName)
+                                onCreated()
                             }
-                            onCreated()
+                        }
+                        GameCategoryFilter.MISSING_LETTERS -> {
+                            if (field1.isNotBlank()) {
+                                viewModel.addMissingLettersChallenge(
+                                    fullWord = field1,
+                                    hint = field2.ifBlank { "English Vocabulary Word" },
+                                    category = field3.ifBlank { "General" },
+                                    createdBy = authorName
+                                )
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.SENTENCE_BUILDER -> {
+                            val destPackId = targetSentencePack?.id ?: "sb_pack_easy"
+                            if (field1.isNotBlank()) {
+                                viewModel.addSentenceBuilderChallenge(
+                                    targetSentence = field1,
+                                    hint = field2.ifBlank { "Assemble syntax" },
+                                    assameseTranslation = field3.trim(),
+                                    createdBy = authorName,
+                                    packId = destPackId
+                                )
+                                onCreated()
+                            } else if (addedSentencesCount > 0) {
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.LISTEN_CHOOSE -> {
+                            if (field1.isNotBlank() && field2.isNotBlank()) {
+                                val opts = listOf(field3.ifBlank { "Option A" }, field4.ifBlank { "Option B" }, field5.ifBlank { "Option C" })
+                                viewModel.addListenChooseChallenge(field1, field2, opts, 0, authorName)
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.PRONUNCIATION_BATTLE -> {
+                            if (field1.isNotBlank()) {
+                                viewModel.addPronunciationBattleChallenge(field1, field2.ifBlank { "Clear pronunciation" }, field3.ifBlank { "Medium" }, 80, authorName)
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.FAST_VOCABULARY -> {
+                            if (field1.isNotBlank()) {
+                                val opts = listOf(field3.ifBlank { "Correct meaning" }, field4.ifBlank { "Wrong meaning 1" }, field5.ifBlank { "Wrong meaning 2" })
+                                viewModel.addFastVocabularyChallenge(field1, field2.ifBlank { "Choose the meaning" }, opts, 0, authorName)
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.GRAMMAR_CHALLENGE -> {
+                            if (field1.isNotBlank()) {
+                                val opts = listOf(field2.ifBlank { "Correct form" }, field3.ifBlank { "Incorrect 1" }, field4.ifBlank { "Incorrect 2" })
+                                viewModel.addGrammarChallenge(field1, opts, 0, field5.ifBlank { "Standard grammatical syntax rule." }, "Grammar", authorName)
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.PICTURE_VOCAB -> {
+                            if (field1.isNotBlank()) {
+                                val opts = field5.split(",")
+                                    .map { it.trim() }
+                                    .filter { it.isNotEmpty() }
+                                    .let { list ->
+                                        if (!list.contains(field1.trim())) (list + field1.trim()) else list
+                                    }
+                                    .ifEmpty { listOf(field1.trim(), "Option B", "Option C", "Option D") }
+                                viewModel.addPictureVocabChallenge(
+                                    word = field1.trim(),
+                                    emoji = field2.ifBlank { "🖼️" }.trim(),
+                                    phonetic = field3.ifBlank { "/${field1.trim().lowercase()}/" }.trim(),
+                                    clue = field4.ifBlank { "Visual object recognition challenge" }.trim(),
+                                    options = opts,
+                                    createdBy = authorName
+                                )
+                                onCreated()
+                            }
+                        }
+                        GameCategoryFilter.ENGLISH_ADVENTURE -> {
+                            if (field1.isNotBlank()) {
+                                val targetWorldId = "world_vocab"
+                                val xp = field5.toIntOrNull() ?: 80
+                                val newLvl = viewModel.addAdventureLevel(
+                                    worldId = targetWorldId,
+                                    title = field1.trim(),
+                                    description = field2.ifBlank { "Explore and conquer this spoken English quest." },
+                                    emoji = field4.ifBlank { "⭐" },
+                                    xp = xp,
+                                    coins = (xp / 2).coerceAtLeast(20)
+                                )
+                                if (newLvl != null && field3.isNotBlank()) {
+                                    viewModel.addAdventureMission(
+                                        worldId = targetWorldId,
+                                        levelId = newLvl.id,
+                                        title = "${field1.trim()} Speaking Challenge",
+                                        description = "Speak this sentence with clear pronunciation.",
+                                        type = AdventureMissionType.SPEAKING_CHALLENGE,
+                                        targetSentence = field3.trim(),
+                                        options = emptyList(),
+                                        correctAnswer = field3.trim(),
+                                        clue = "Listen closely and enunciate clearly.",
+                                        xp = xp / 2,
+                                        coins = 20
+                                    )
+                                }
+                                onCreated()
+                            }
                         }
                     }
-                }
-            }) {
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(
                     if (category == GameCategoryFilter.SENTENCE_BUILDER && field1.isBlank() && addedSentencesCount > 0) {
                         "Done ✓"
                     } else {
                         "Publish to Students 🚀"
-                    }
+                    },
+                    fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (category == GameCategoryFilter.SENTENCE_BUILDER) {
                     OutlinedButton(
                         onClick = {
@@ -9826,13 +10543,14 @@ fun CreateGameChallengeDialog(
                             }
                         },
                         enabled = field1.isNotBlank(),
-                        modifier = Modifier.testTag("save_and_add_another_sentence_btn")
+                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("save_and_add_another_sentence_btn")
                     ) {
-                        Text("+ Add Another")
+                        Text("+ Add Another", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                TextButton(onClick = onDismiss) {
-                    Text(if (addedSentencesCount > 0) "Close" else "Cancel")
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (addedSentencesCount > 0) "Close" else "Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -10155,50 +10873,50 @@ fun TeacherMetricCard(
     statusColor: Color = Color(0xFF4ADE80),
     onClick: (() -> Unit)? = null
 ) {
-    val cardBg = when (color) {
-        Color(0xFF38BDF8) -> listOf(Color(0xFF071A3C), Color(0xFF030D20))
-        Color(0xFFF59E0B) -> listOf(Color(0xFF2E1303), Color(0xFF180A02))
-        Color(0xFF10B981) -> listOf(Color(0xFF032619), Color(0xFF02160E))
-        Color(0xFFA855F7) -> listOf(Color(0xFF1E0A3C), Color(0xFF100524))
-        else -> listOf(Color(0xFF0F1535), Color(0xFF070B1F))
+    val (bgStart, bgEnd, accentDeep) = when (color) {
+        Color(0xFF38BDF8) -> Triple(PastelTokens.TintBlueBg, PastelTokens.TintBlueEnd, Color(0xFF0369A1))
+        Color(0xFFF59E0B) -> Triple(PastelTokens.TintPeachBg, PastelTokens.TintPeachEnd, Color(0xFFB45309))
+        Color(0xFF10B981) -> Triple(PastelTokens.TintGreenBg, PastelTokens.TintGreenEnd, Color(0xFF047857))
+        Color(0xFFA855F7) -> Triple(PastelTokens.TintLavenderBg, PastelTokens.TintLavenderEnd, PastelTokens.RoyalPurple)
+        else -> Triple(PastelTokens.TintLavenderBg, PastelTokens.TintLavenderEnd, PastelTokens.RoyalPurple)
     }
 
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.5.dp, color.copy(alpha = 0.85f)),
-        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = BorderStroke(1.4.dp, Color.White.copy(alpha = 0.85f)),
+        modifier = if (onClick != null) modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick) else modifier
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(cardBg))
+                .background(Brush.verticalGradient(listOf(bgStart, bgEnd.copy(alpha = 0.78f))))
         ) {
             KpiCardFluidWave(
-                color = color,
+                color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(55.dp)
+                    .height(52.dp)
                     .align(Alignment.BottomCenter)
             )
 
             Icon(
                 imageVector = watermarkIcon ?: icon,
                 contentDescription = null,
-                tint = color.copy(alpha = 0.28f),
+                tint = accentDeep.copy(alpha = 0.14f),
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .align(Alignment.BottomEnd)
-                    .offset(x = (-10).dp, y = (-10).dp)
+                    .offset(x = (-10).dp, y = (-8).dp)
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Top Row: Circular Icon on Left, Pill on Right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -10208,11 +10926,8 @@ fun TeacherMetricCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(color, color.copy(alpha = 0.7f))
-                                )
-                            ),
+                            .background(Brush.linearGradient(listOf(color, accentDeep)))
+                            .border(1.2.dp, Color.White.copy(alpha = 0.85f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -10225,43 +10940,42 @@ fun TeacherMetricCard(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF070B1F).copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, color.copy(alpha = 0.75f))
+                        color = Color.White.copy(alpha = 0.86f),
+                        border = BorderStroke(1.dp, accentDeep.copy(alpha = 0.25f))
                     ) {
                         Text(
                             text = tag,
                             fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = accentDeep,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
                             maxLines = 1
                         )
                     }
                 }
 
-                // Middle Content: Big Number on top, Label below it
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = value,
+                        fontFamily = DisplayFontFamily,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Black,
-                        color = Color.White,
+                        color = PastelTokens.DeepIndigoText,
                         maxLines = 1
                     )
                     Text(
                         text = title,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFCBD5E1),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PastelTokens.MidVioletText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                // Bottom row: live breakdown indicator
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -10269,14 +10983,14 @@ fun TeacherMetricCard(
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = null,
-                        tint = statusColor,
+                        tint = accentDeep,
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = growth,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = statusColor,
+                        fontWeight = FontWeight.Bold,
+                        color = accentDeep,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -10297,11 +11011,12 @@ fun TeacherQuickOperationCard(
     onClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.5.dp, color.copy(alpha = 0.85f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.85f)),
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable { onClick() }
     ) {
         Box(
@@ -10323,11 +11038,8 @@ fun TeacherQuickOperationCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(13.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(color, color.copy(alpha = 0.7f))
-                                )
-                            ),
+                            .background(Color.White.copy(alpha = 0.24f))
+                            .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -10342,14 +11054,13 @@ fun TeacherQuickOperationCard(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(color.copy(alpha = 0.25f))
-                            .border(1.dp, color.copy(alpha = 0.6f), CircleShape),
+                            .background(Color.White),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = gradient.last(),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -10358,7 +11069,7 @@ fun TeacherQuickOperationCard(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = title,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.sp,
                         color = Color.White,
                         maxLines = 1,
@@ -10367,7 +11078,8 @@ fun TeacherQuickOperationCard(
                     Text(
                         text = subtitle,
                         fontSize = 11.5.sp,
-                        color = color.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -10386,30 +11098,17 @@ fun TeacherQuickActionCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val cardBorder = when (color) {
-        RoyalBlue -> NeonBlueBorder
-        PurpleAccent -> NeonPurpleBorder
-        EmeraldSuccess -> NeonGreenBorder
-        AmberGold -> NeonAmberBorder
-        else -> color
-    }
-    val iconGrad = when (color) {
-        RoyalBlue -> NeonBlueGrad
-        PurpleAccent -> NeonPurpleGrad
-        EmeraldSuccess -> NeonGreenGrad
-        AmberGold -> NeonAmberGrad
-        else -> Brush.linearGradient(listOf(color, color))
-    }
+    val isGreen = color == EmeraldSuccess || color == PastelTokens.MintGreenDeep
+    val bgTint = if (isGreen) PastelTokens.TintGreenBg else PastelTokens.TintPeachBg
+    val accent = if (isGreen) PastelTokens.MintGreenDeep else PastelTokens.SunnyOrange
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-        border = BorderStroke(1.2.dp, cardBorder.copy(alpha = 0.45f)),
+    PastelGlassCard(
+        borderColor = accent.copy(alpha = 0.4f),
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -10418,8 +11117,8 @@ fun TeacherQuickActionCard(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(iconGrad),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgTint),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(icon, fontSize = 22.sp)
@@ -10427,24 +11126,23 @@ fun TeacherQuickActionCard(
 
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFF070B1F),
-                    border = BorderStroke(1.dp, cardBorder.copy(alpha = 0.4f)),
-                    modifier = Modifier.size(28.dp)
+                    color = bgTint,
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = null,
-                            tint = cardBorder,
-                            modifier = Modifier.size(14.dp)
+                            tint = accent,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                Text(subtitle, fontSize = 11.sp, color = Color(0xFF94A3B8), maxLines = 1)
+                Text(title, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
+                Text(subtitle, fontSize = 11.sp, color = PastelTokens.MidVioletText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -10453,27 +11151,38 @@ fun TeacherQuickActionCard(
 @Composable
 fun WeakAreaRow(area: String, count: String, isWarning: Boolean = true) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (isWarning) Color(0xFFFFF1F2) else PastelTokens.TintGreenBg.copy(alpha = 0.6f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = area,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+            color = PastelTokens.DeepIndigoText,
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 8.dp)
         )
-        Text(
-            text = count,
-            fontSize = 11.sp,
-            color = if (isWarning) CoralAccent else EmeraldSuccess,
-            fontWeight = FontWeight.Bold
-        )
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = Color.White.copy(alpha = 0.9f)
+        ) {
+            Text(
+                text = count,
+                fontSize = 10.5.sp,
+                color = if (isWarning) Color(0xFFBE123C) else Color(0xFF047857),
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+            )
+        }
     }
 }
+
 @Composable
 fun GradingSlider(label: String, value: Float, onValueChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -10481,14 +11190,19 @@ fun GradingSlider(label: String, value: Float, onValueChange: (Float) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, fontSize = 12.sp, color = Color.White)
-            Text("${value.toInt()}%", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RoyalBlue)
+            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText)
+            Text("${value.toInt()}%", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.RoyalPurple)
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = 50f..100f,
-            steps = 9
+            steps = 9,
+            colors = SliderDefaults.colors(
+                thumbColor = PastelTokens.RoyalPurple,
+                activeTrackColor = PastelTokens.RoyalPurple,
+                inactiveTrackColor = PastelTokens.TintLavenderBg
+            )
         )
     }
 }
@@ -10501,40 +11215,11 @@ fun TeacherAiConnectionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val borderBrush = if (isConfigured) {
-        Brush.linearGradient(
-            listOf(Color(0xFF38BDF8), Color(0xFF818CF8), Color(0xFF34D399))
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(Color(0xFFFBBF24), Color(0xFFF97316), Color(0xFFEC4899))
-        )
-    }
-
-    val bgBrush = if (isConfigured) {
-        Brush.linearGradient(
-            listOf(Color(0xFF0B1C40), Color(0xFF121847), Color(0xFF08122E))
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(Color(0xFF2E1608), Color(0xFF211026), Color(0xFF120A1E))
-        )
-    }
-
-    val medallionBrush = if (isConfigured) {
-        Brush.linearGradient(listOf(Color(0xFF0EA5E9), Color(0xFF6366F1)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEA580C)))
-    }
-
-    val actionBrush = if (isConfigured) {
-        Brush.horizontalGradient(listOf(Color(0xFF0284C7), Color(0xFF4F46E5)))
-    } else {
-        Brush.horizontalGradient(listOf(Color(0xFFD97706), Color(0xFFEA580C)))
-    }
-
-    val glowPrimary = if (isConfigured) Color(0xFF38BDF8) else Color(0xFFF59E0B)
-    val glowSecondary = if (isConfigured) Color(0xFF34D399) else Color(0xFFEC4899)
+    val bgStart = if (isConfigured) PastelTokens.TintBlueBg else PastelTokens.TintPeachBg
+    val bgEnd = if (isConfigured) PastelTokens.TintLavenderBg else Color(0xFFFFF7ED)
+    val accent = if (isConfigured) PastelTokens.RoyalPurple else PastelTokens.SunnyOrange
+    val statusBg = if (isConfigured) PastelTokens.TintGreenBg else Color(0xFFFEF3C7)
+    val statusText = if (isConfigured) Color(0xFF047857) else Color(0xFFB45309)
 
     val compactSource = when {
         apiKeySource.contains("Secrets", ignoreCase = true) -> "Secrets Key"
@@ -10543,160 +11228,120 @@ fun TeacherAiConnectionCard(
         else -> apiKeySource
     }
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.3.dp, borderBrush),
+    PastelGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        backgroundBrush = Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.96f), bgStart.copy(alpha = 0.92f), bgEnd.copy(alpha = 0.92f))),
+        borderColor = accent.copy(alpha = 0.45f),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable { onClick() }
             .testTag("teacher_gemini_api_card")
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(bgBrush)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowPrimary.copy(alpha = 0.24f), Color.Transparent),
-                        center = Offset(w * 0.12f, h * 0.5f),
-                        radius = h * 1.35f
-                    ),
-                    center = Offset(w * 0.12f, h * 0.5f),
-                    radius = h * 1.35f
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                        if (isConfigured) PastelTokens.PrimaryPurpleVerticalGrad
+                        else Brush.linearGradient(listOf(PastelTokens.SunnyGold, PastelTokens.SunnyOrange))
+                    )
+                    .border(1.2.dp, Color.White, RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isConfigured) Icons.Rounded.Bolt else Icons.Rounded.VpnKey,
+                    contentDescription = if (isConfigured) "AI Speech Connected" else "Connect AI Key",
+                    tint = Color.White,
+                    modifier = Modifier.size(21.dp)
                 )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(glowSecondary.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(w * 0.92f, h * 0.15f),
-                        radius = h * 1.2f
-                    ),
-                    center = Offset(w * 0.92f, h * 0.15f),
-                    radius = h * 1.2f
-                )
-                val sheen = Path().apply {
-                    moveTo(w * 0.36f, 0f)
-                    lineTo(w * 0.54f, 0f)
-                    lineTo(w * 0.42f, h)
-                    lineTo(w * 0.24f, h)
-                    close()
-                }
-                drawPath(sheen, Color.White.copy(alpha = 0.03f))
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(medallionBrush)
-                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isConfigured) Icons.Rounded.Bolt else Icons.Rounded.VpnKey,
-                        contentDescription = if (isConfigured) "AI Speech Connected" else "Connect AI Key",
-                        tint = Color.White,
-                        modifier = Modifier.size(21.dp)
+                    Text(
+                        text = "Gemini Speech API",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.5.sp,
+                        color = PastelTokens.DeepIndigoText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = statusBg,
+                        border = BorderStroke(0.8.dp, statusText.copy(alpha = 0.4f))
                     ) {
-                        Text(
-                            text = "Gemini Speech API",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.5.sp,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isConfigured) Color(0xFF064E3B).copy(alpha = 0.85f) else Color(0xFF78350F).copy(alpha = 0.85f),
-                            border = BorderStroke(
-                                0.8.dp,
-                                if (isConfigured) Color(0xFF34D399) else Color(0xFFFBBF24)
-                            )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(5.5.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isConfigured) Color(0xFF34D399) else Color(0xFFFBBF24))
-                                )
-                                Text(
-                                    text = if (isConfigured) "LIVE" else "SETUP",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.5.sp,
-                                    color = if (isConfigured) Color(0xFFA7F3D0) else Color(0xFFFEF3C7),
-                                    maxLines = 1
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(5.5.dp)
+                                    .clip(CircleShape)
+                                    .background(statusText)
+                            )
+                            Text(
+                                text = if (isConfigured) "LIVE" else "SETUP",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 0.5.sp,
+                                color = statusText,
+                                maxLines = 1
+                            )
                         }
                     }
-
-                    Text(
-                        text = if (isConfigured) "$activeModel • $compactSource" else "Link API key for Nova AI voice",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isConfigured) Color(0xFF93C5FD) else Color(0xFFFDE68A),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                Text(
+                    text = if (isConfigured) "$activeModel • $compactSource" else "Link API key for Nova AI voice",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = PastelTokens.MidVioletText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = accent,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .background(actionBrush)
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isConfigured) Icons.Rounded.Tune else Icons.Rounded.Key,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = if (isConfigured) "Manage" else "Connect",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1
-                        )
-                    }
+                    Icon(
+                        imageVector = if (isConfigured) Icons.Rounded.Tune else Icons.Rounded.Key,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = if (isConfigured) "Manage" else "Connect",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
                 }
             }
         }

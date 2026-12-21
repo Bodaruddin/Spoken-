@@ -88,14 +88,13 @@ fun StudentHomeScreen(
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // 1. Brand Header (Speakly + Owl + XP Pill + Notification Bell)
+        // 1. Brand Header (Profile Avatar + Speakly + XP Pill)
         item {
             StudentBrandHeader(
                 xpPoints = profile.xpPoints,
-                notificationCount = pendingExams.size,
+                avatarRes = resolveStudentAvatarDrawable(selectedAvatarId),
                 lightTextOnDarkHeader = true,
-                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
-                onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) }
             )
         }
 
@@ -182,7 +181,78 @@ fun StudentHomeScreen(
             }
         }
 
-        // 3. Vibrant 2x2 Illustrated Feature Cards Grid (Matches Screenshot 1)
+        // 3. Pending Exam Notice (placed prominently above the feature grid when exams are pending)
+        if (pendingExams.isNotEmpty()) {
+            item {
+                val nextExam = pendingExams.first()
+                PastelGlassCard(
+                    shape = RoundedCornerShape(22.dp),
+                    backgroundBrush = Brush.horizontalGradient(
+                        listOf(PastelTokens.TintBlueBg, PastelTokens.TintLavenderBg)
+                    ),
+                    borderColor = Color(0xFF93C5FD),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                        .testTag("home_exams_portal_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.PrimaryPurpleGrad),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.AssignmentTurnedIn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${pendingExams.size} Pending Exam${if (pendingExams.size == 1) "" else "s"}",
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.5.sp,
+                                color = PastelTokens.DeepIndigoText
+                            )
+                            Text(
+                                text = nextExam.title,
+                                fontFamily = BodyFontFamily,
+                                fontSize = 11.5.sp,
+                                color = PastelTokens.MidVioletText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = PastelTokens.RoyalPurple
+                        ) {
+                            Text(
+                                text = "View →",
+                                fontFamily = BodyFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Vibrant 2x2 Illustrated Feature Cards Grid (Matches Screenshot 1)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -459,77 +529,6 @@ fun StudentHomeScreen(
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Pending Exam Notice (only shown if student has pending exams)
-        if (pendingExams.isNotEmpty()) {
-            item {
-                val nextExam = pendingExams.first()
-                PastelGlassCard(
-                    shape = RoundedCornerShape(22.dp),
-                    backgroundBrush = Brush.horizontalGradient(
-                        listOf(PastelTokens.TintBlueBg, PastelTokens.TintLavenderBg)
-                    ),
-                    borderColor = Color(0xFF93C5FD),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { viewModel.selectStudentTab(StudentTab.EXAMS) }
-                        .testTag("home_exams_portal_card")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(PastelTokens.PrimaryPurpleGrad),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.AssignmentTurnedIn,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${pendingExams.size} Pending Exam${if (pendingExams.size == 1) "" else "s"}",
-                                fontFamily = DisplayFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.5.sp,
-                                color = PastelTokens.DeepIndigoText
-                            )
-                            Text(
-                                text = nextExam.title,
-                                fontFamily = BodyFontFamily,
-                                fontSize = 11.5.sp,
-                                color = PastelTokens.MidVioletText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = PastelTokens.RoyalPurple
-                        ) {
-                            Text(
-                                text = "View →",
-                                fontFamily = BodyFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }

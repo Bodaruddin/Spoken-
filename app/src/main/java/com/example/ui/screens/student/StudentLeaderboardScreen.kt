@@ -108,10 +108,9 @@ fun StudentLeaderboardScreen(
         item {
             StudentBrandHeader(
                 xpPoints = profile.xpPoints,
-                notificationCount = 0,
+                avatarRes = resolveStudentAvatarDrawable(selectedStudentAvatarId),
                 lightTextOnDarkHeader = false,
-                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) },
-                onBellClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
+                onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) }
             )
         }
 
@@ -373,6 +372,12 @@ fun StudentLeaderboardScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontFamily = BodyFontFamily,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = PastelTokens.DeepIndigoText
+                ),
                 placeholder = {
                     Text(
                         "Search classmates by name or class...",

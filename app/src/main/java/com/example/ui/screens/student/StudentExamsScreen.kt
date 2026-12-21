@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -152,6 +153,7 @@ fun StudentExamsScreen(
     }
 
     val studentProfile by viewModel.studentProfile.collectAsState()
+    val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
     var showClassMenu by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -165,10 +167,9 @@ fun StudentExamsScreen(
         item {
             StudentBrandHeader(
                 xpPoints = studentProfile.xpPoints,
-                notificationCount = pendingCount,
+                avatarRes = resolveStudentAvatarDrawable(selectedAvatarId),
                 lightTextOnDarkHeader = false,
-                onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) },
-                onBellClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.EXAMS) }
+                onAvatarClick = { viewModel.selectStudentTab(com.example.ui.StudentTab.PROFILE) }
             )
         }
 
@@ -259,17 +260,18 @@ fun StudentExamsScreen(
                                 }
                                 DropdownMenu(
                                     expanded = showClassMenu,
-                                    onDismissRequest = { showClassMenu = false }
+                                    onDismissRequest = { showClassMenu = false },
+                                    modifier = Modifier.background(Color.White)
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("All Classes") },
+                                        text = { Text("All Classes", color = PastelTokens.DeepIndigoText, fontWeight = FontWeight.Medium) },
                                         onClick = {
                                             selectedClassFilter = "All Classes"
                                             showClassMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(studentClass) },
+                                        text = { Text(studentClass, color = PastelTokens.DeepIndigoText, fontWeight = FontWeight.Medium) },
                                         onClick = {
                                             selectedClassFilter = studentClass
                                             showClassMenu = false
@@ -340,6 +342,12 @@ fun StudentExamsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
+                        textStyle = androidx.compose.ui.text.TextStyle(
+                            fontFamily = BodyFontFamily,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = PastelTokens.DeepIndigoText
+                        ),
                         placeholder = {
                             Text(
                                 "Search by exam title, grammar topic...",
@@ -785,11 +793,14 @@ private fun ExamCard(
                 }
 
                 if (!isCompleted) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
-                        shadowElevation = 6.dp,
+                    Box(
                         modifier = Modifier
+                            .shadow(
+                                elevation = 6.dp,
+                                shape = RoundedCornerShape(16.dp),
+                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                            )
                             .clip(RoundedCornerShape(16.dp))
                             .background(
                                 if (isOpenNow) PastelTokens.PrimaryPurpleVerticalGrad
@@ -799,9 +810,9 @@ private fun ExamCard(
                             .testTag("student_start_exam_btn_${exam.id}")
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Icon(
                                 imageVector = if (isBeforeStart) Icons.Rounded.LockClock else Icons.Rounded.PlayArrow,
@@ -959,14 +970,30 @@ private fun ExamCard(
                         OutlinedButton(
                             onClick = onReviewQuestions,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 8.dp)
+                            border = BorderStroke(1.3.dp, PastelTokens.CardBorderStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp)
                         ) {
-                            Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Review", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Icon(
+                                Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = PastelTokens.RoyalPurple,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Review",
+                                fontFamily = BodyFontFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = PastelTokens.RoyalPurple
+                            )
                         }
 
                         if (submission.isPassed) {
@@ -974,12 +1001,14 @@ private fun ExamCard(
                                 onClick = onViewCertificate,
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.SunnyGold),
-                                modifier = Modifier.weight(1.3f),
-                                contentPadding = PaddingValues(vertical = 8.dp)
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(vertical = 8.dp, horizontal = 8.dp)
                             ) {
                                 Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = Color(0xFF78350F), modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Certificate", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Certificate", fontFamily = BodyFontFamily, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF78350F))
                             }
 
                             IconButton(

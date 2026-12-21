@@ -187,21 +187,13 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             .testTag("admin_dashboard_screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Card: Dean Arthur Pendelton (Exact match to screenshot)
+        // Hero Card: Dean Arthur Pendelton (Vibrant royal purple pastel hero matching Student Home)
         item {
             Card(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(
-                    1.5.dp,
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFFEC4899),
-                            Color(0xFF818CF8),
-                            Color(0xFF06B6D4)
-                        )
-                    )
-                ),
+                border = BorderStroke(1.6.dp, Color.White.copy(alpha = 0.72f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(
@@ -210,34 +202,34 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF13113F),
-                                    Color(0xFF0B1438),
-                                    Color(0xFF081232)
+                                    Color(0xFF7C3AED),
+                                    Color(0xFF9333EA),
+                                    Color(0xFFEC4899).copy(alpha = 0.90f)
                                 )
                             )
                         )
                 ) {
-                    // Fluid bottom wave in hero card
+                    // Fluid translucent wave in hero card
                     KpiCardFluidWave(
-                        color = Color(0xFF818CF8),
+                        color = Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(65.dp)
+                            .height(64.dp)
                             .align(Alignment.BottomCenter)
                     )
 
                     Row(
                         modifier = Modifier
-                            .padding(14.dp)
+                            .padding(16.dp)
                             .fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // Golden double-ringed shield emblem with open book
                         GoldenAcademicShieldEmblem(
-                            modifier = Modifier.size(54.dp)
+                            modifier = Modifier.size(56.dp)
                         )
 
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
 
                         // Admin Info
                         Column(
@@ -246,17 +238,19 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         ) {
                             Text(
                                 text = currentUser.name.ifBlank { "Dean Arthur Pendelton" },
+                                fontFamily = DisplayFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 16.sp,
+                                fontSize = 17.sp,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Global Academic Administrator",
+                                fontFamily = BodyFontFamily,
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = Color(0xFFA5B4FC),
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFF3E8FF),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -267,13 +261,14 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                 Icon(
                                     imageVector = Icons.Rounded.School,
                                     contentDescription = null,
-                                    tint = Color(0xFFA5B4FC),
+                                    tint = Color(0xFFFDE68A),
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
                                     text = "Speakly University",
+                                    fontFamily = BodyFontFamily,
                                     fontSize = 11.5.sp,
-                                    color = Color(0xFFA5B4FC),
+                                    color = Color.White.copy(alpha = 0.95f),
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -281,12 +276,12 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             }
                             Spacer(Modifier.height(3.dp))
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF04261B).copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, Color(0xFF10B981))
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color.White.copy(alpha = 0.24f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f))
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
@@ -294,7 +289,7 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                         modifier = Modifier
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF10B981))
+                                            .background(Color(0xFF4ADE80))
                                     )
                                     Text(
                                         text = "Institution Online",
@@ -334,48 +329,52 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         Icon(
                             imageVector = Icons.Rounded.BarChart,
                             contentDescription = null,
-                            tint = Color(0xFF818CF8),
+                            tint = PastelTokens.RoyalPurple,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
                             text = "Institution KPI Overview",
+                            fontFamily = DisplayFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp,
-                            color = Color.White
+                            fontSize = 17.sp,
+                            color = PastelTokens.DeepIndigoText
                         )
                     }
 
-                    // Dropdown Scope Selector (Filters live KPI metrics)
+                    // Dropdown Scope Selector (Frosted white pill matching Student Panel)
                     Box {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF1E1742),
-                            border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+                            color = Color.White.copy(alpha = 0.94f),
+                            shadowElevation = 4.dp,
+                            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(16.dp))
                                 .clickable { showScopeDropdown = true }
                                 .testTag("admin_kpi_scope_selector")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.FilterList,
                                     contentDescription = null,
-                                    tint = Color(0xFFC084FC),
+                                    tint = PastelTokens.RoyalPurple,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = selectedScope,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
+                                    fontWeight = FontWeight.Bold,
+                                    color = PastelTokens.DeepIndigoText
                                 )
                                 Icon(
                                     imageVector = Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = Color(0xFFC084FC),
+                                    tint = PastelTokens.RoyalPurple,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -383,7 +382,8 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
                         DropdownMenu(
                             expanded = showScopeDropdown,
-                            onDismissRequest = { showScopeDropdown = false }
+                            onDismissRequest = { showScopeDropdown = false },
+                            modifier = Modifier.background(Color.White)
                         ) {
                             scopeOptions.forEach { scope ->
                                 DropdownMenuItem(
@@ -391,7 +391,8 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                         Text(
                                             text = scope,
                                             fontSize = 12.sp,
-                                            fontWeight = if (scope == selectedScope) FontWeight.Bold else FontWeight.Normal
+                                            color = if (scope == selectedScope) PastelTokens.RoyalPurple else PastelTokens.DeepIndigoText,
+                                            fontWeight = if (scope == selectedScope) FontWeight.ExtraBold else FontWeight.Medium
                                         )
                                     },
                                     onClick = {
@@ -553,9 +554,10 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     Text("🚀", fontSize = 18.sp)
                     Text(
                         "Executive Rapid Operations",
+                        fontFamily = DisplayFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = Color.White
+                        fontSize = 17.sp,
+                        color = PastelTokens.DeepIndigoText
                     )
                 }
 
@@ -563,54 +565,49 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Card 1: Add Student (Purple-violet gradient)
+                    // Card 1: Add Student (Purple-violet glossy gradient)
                     RapidOperationCard(
                         title = "Add\nStudent",
                         icon = Icons.Rounded.GroupAdd,
-                        gradient = listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9)),
-                        borderColor = Color(0xFFC084FC),
+                        gradient = listOf(Color(0xFFA855F7), Color(0xFF6B21E8)),
+                        borderColor = Color.White,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.selectAdminTab(AdminTab.STUDENTS) }
                     )
 
-                    // Card 2: Manage Faculty (Ocean-blue gradient)
+                    // Card 2: Manage Faculty (Sky-blue glossy gradient)
                     RapidOperationCard(
                         title = "Manage\nFaculty",
                         icon = Icons.Rounded.CoPresent,
-                        gradient = listOf(Color(0xFF0284C7), Color(0xFF0369A1)),
-                        borderColor = Color(0xFF38BDF8),
+                        gradient = listOf(Color(0xFF29A9FF), Color(0xFF0A6BE6)),
+                        borderColor = Color.White,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.selectAdminTab(AdminTab.TEACHERS) }
                     )
 
-                    // Card 3: Create Challenge (Emerald-green gradient)
+                    // Card 3: Create Challenge (Mint-emerald glossy gradient)
                     RapidOperationCard(
                         title = "Create\nChallenge",
                         icon = Icons.Rounded.GridView,
-                        gradient = listOf(Color(0xFF10B981), Color(0xFF047857)),
-                        borderColor = Color(0xFF34D399),
+                        gradient = listOf(Color(0xFF34E2A7), Color(0xFF059669)),
+                        borderColor = Color.White,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.selectAdminTab(AdminTab.GAMES) }
                     )
 
-                    // Card 4: View Reports (Warm amber-gold gradient)
+                    // Card 4: View Reports (Sunny orange-gold glossy gradient)
                     RapidOperationCard(
                         title = "View\nReports",
                         icon = Icons.Rounded.TrendingUp,
-                        gradient = listOf(Color(0xFFF59E0B), Color(0xFFD97706)),
-                        borderColor = Color(0xFFFBBF24),
+                        gradient = listOf(Color(0xFFFFC83D), Color(0xFFFF7A18)),
+                        borderColor = Color.White,
                         modifier = Modifier.weight(1f),
                         onClick = { viewModel.selectAdminTab(AdminTab.CURRICULUM) }
                     )
                 }
 
-                // Secondary Rapid Actions (Preserving existing actions)
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CyberCardBg),
-                    border = BorderStroke(1.dp, CyberCardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // Secondary Rapid Actions
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             Button(
@@ -618,22 +615,28 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                     viewModel.selectAdminSpeakingSection(AdminSpeakingSection.SPEAKING_PROMPTS)
                                     viewModel.selectAdminTab(AdminTab.CURRICULUM)
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess)
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PastelTokens.MintGreenDeep,
+                                    contentColor = Color.White
+                                )
                             ) {
-                                Text("🎙️ AI Speaking", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("🎙️ AI Speaking", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                             Button(
                                 onClick = {
                                     viewModel.selectAdminSpeakingSection(AdminSpeakingSection.PHONETICS_DRILLS)
                                     viewModel.selectAdminTab(AdminTab.CURRICULUM)
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 46.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PastelTokens.SunnyOrange,
+                                    contentColor = Color.White
+                                )
                             ) {
-                                Text("🎯 Phonetics", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("🎯 Phonetics", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
 
@@ -643,14 +646,19 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             onClick = { viewModel.openAiKeyDialog() },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 46.dp)
                                 .testTag("admin_gemini_api_key_btn"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
+                            )
                         ) {
                             Text(
                                 text = if (isGeminiConfigured) "⚡ Gemini AI Active • Manage API Key" else "🔑 Configure Gemini AI Speech Evaluation Key",
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
                             )
                         }
 
@@ -659,17 +667,22 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             onClick = { viewModel.switchRole(Role.TEACHER) },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 46.dp)
                                 .testTag("admin_switch_to_teacher_panel_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PurpleAccent),
-                            border = BorderStroke(1.5.dp, PurpleAccent)
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg.copy(alpha = 0.7f),
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            border = BorderStroke(1.4.dp, PastelTokens.SoftViolet)
                         ) {
-                            Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp), tint = PurpleAccent)
+                            Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 "👩‍🏫 Switch to Teacher Panel (Direct Access • No PIN)",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
+                                color = PastelTokens.RoyalPurple,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -680,17 +693,22 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             onClick = { viewModel.switchRole(Role.STUDENT) },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .defaultMinSize(minHeight = 46.dp)
                                 .testTag("admin_switch_to_student_panel_button"),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                            border = BorderStroke(1.5.dp, Color(0xFF38BDF8))
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = PastelTokens.TintBlueBg.copy(alpha = 0.8f),
+                                contentColor = PastelTokens.SkyBlueDeep
+                            ),
+                            border = BorderStroke(1.4.dp, PastelTokens.SkyBlue)
                         ) {
-                            Icon(Icons.Rounded.School, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF38BDF8))
+                            Icon(Icons.Rounded.School, contentDescription = null, modifier = Modifier.size(16.dp), tint = PastelTokens.SkyBlueDeep)
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 "🎓 Switch to Student Panel (Direct Access • Preview as Student)",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
+                                color = PastelTokens.SkyBlueDeep,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -705,23 +723,33 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             val allowStudentReg by viewModel.allowStudentRegistration.collectAsState()
             val allowTeacherReg by viewModel.allowTeacherRegistration.collectAsState()
 
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.Security, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(20.dp))
-                        Text("Account Registration & Access Permissions", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PastelTokens.TintLavenderBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Security, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            "Account Registration & Access Permissions",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
                     }
                     Text(
                         "Manage student onboarding permissions. Faculty instructors are added directly by the Administrator in the Faculty tab.",
                         fontSize = 12.sp,
-                        color = MutedGray
+                        color = PastelTokens.MidVioletText
                     )
 
                     // Student Registration Toggle
@@ -730,23 +758,39 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Allow Students to Create New Account", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("When enabled, learners can self-register and set their PIN on the sign-in screen", fontSize = 11.sp, color = MutedGray)
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                "Allow Students to Create New Account",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = PastelTokens.DeepIndigoText
+                            )
+                            Text(
+                                "When enabled, learners can self-register and set their PIN on the sign-in screen",
+                                fontSize = 11.sp,
+                                color = PastelTokens.MidVioletText
+                            )
                         }
                         Switch(
                             checked = allowStudentReg,
-                            onCheckedChange = { viewModel.setAllowStudentRegistration(it) }
+                            onCheckedChange = { viewModel.setAllowStudentRegistration(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple,
+                                uncheckedThumbColor = PastelTokens.RoyalPurple,
+                                uncheckedTrackColor = PastelTokens.TintLavenderBg
+                            )
                         )
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFEFF6FF),
+                        shape = RoundedCornerShape(14.dp),
+                        color = PastelTokens.TintBlueBg.copy(alpha = 0.8f),
+                        border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(10.dp),
+                            modifier = Modifier.padding(11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -754,7 +798,8 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                             Text(
                                 "Faculty members cannot self-register; they are added by Admin in the Faculty tab with their assigned security PIN.",
                                 fontSize = 11.sp,
-                                color = RoyalBlueDark,
+                                fontWeight = FontWeight.Medium,
+                                color = PastelTokens.DeepIndigoText,
                                 lineHeight = 15.sp
                             )
                         }
@@ -763,20 +808,28 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
 
-        // Live Campus Activity Feed (Computed from real student, voice, exam & challenge data)
+        // Live Campus Activity Feed
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Campus Live Activity Stream", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
+                        Text(
+                            "Campus Live Activity Stream",
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                    }
                     if (metrics.recentActivities.isEmpty()) {
                         Text(
                             "No student activity recorded yet for ${metrics.scopeLabel}.",
                             fontSize = 12.sp,
-                            color = MutedGray
+                            color = PastelTokens.MidVioletText
                         )
                     } else {
                         metrics.recentActivities.forEach { activity ->
@@ -833,12 +886,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -855,36 +903,34 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(RoyalBlue, PurpleAccent)
-                                    )
-                                ),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.PrimaryPurpleVerticalGrad),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🎓", fontSize = 20.sp)
+                            Text("🎓", fontSize = 21.sp)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Student Roster",
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                             Text(
                                 "${students.size} enrolled learners",
-                                fontSize = 11.sp,
-                                color = MutedGray,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1
                             )
                         }
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
@@ -895,13 +941,13 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = RoyalBlue
+                                    color = PastelTokens.RoyalPurple
                                 )
                             } else {
                                 Icon(
                                     Icons.Filled.Refresh,
                                     contentDescription = "Refresh students from cloud",
-                                    tint = RoyalBlue
+                                    tint = PastelTokens.RoyalPurple
                                 )
                             }
                         }
@@ -911,22 +957,30 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                                 viewModel.repository.bulkImportStudents(3)
                                 statusMsg = "Successfully imported 3 student records via CSV spreadsheet!"
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.FileUpload, contentDescription = null, modifier = Modifier.size(13.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(3.dp))
-                            Text("CSV", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("CSV", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.RoyalPurple, maxLines = 1)
                         }
 
                         Button(
                             onClick = { showAddDialog = true },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
                             Spacer(Modifier.width(3.dp))
-                            Text("Add", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Add", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                         }
                     }
                 }
@@ -943,13 +997,13 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     "Cloud sync issue: ${lastCloudSyncError.orEmpty()}"
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFFEF3C7),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFFF7D6),
+                    border = BorderStroke(1.2.dp, PastelTokens.SunnyGold),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -962,6 +1016,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         Text(
                             text = bannerText,
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = Color(0xFF78350F),
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis,
@@ -977,17 +1032,27 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter by student name, email, or class...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue) },
+                textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                placeholder = { Text("Filter by student name, email, or class...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                            Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = PastelTokens.MidVioletText)
                         }
                     }
                 },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PastelTokens.RoyalPurple,
+                    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                    focusedTextColor = PastelTokens.DeepIndigoText,
+                    unfocusedTextColor = PastelTokens.DeepIndigoText,
+                    cursorColor = PastelTokens.RoyalPurple,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.92f)
+                ),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true
             )
         }
@@ -1001,7 +1066,26 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     FilterChip(
                         selected = isSel,
                         onClick = { selectedBatchFilter = f },
-                        label = { Text(f, fontSize = 12.sp) }
+                        label = {
+                            Text(
+                                f,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = PastelTokens.RoyalPurple,
+                            containerColor = Color.White.copy(alpha = 0.9f),
+                            selectedLabelColor = Color.White,
+                            labelColor = PastelTokens.DeepIndigoText
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = isSel,
+                            borderColor = PastelTokens.CardBorderStrong,
+                            selectedBorderColor = PastelTokens.RoyalPurple
+                        )
                     )
                 }
             }
@@ -1010,65 +1094,95 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
         statusMsg?.let { msg ->
             item {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFDCFCE7),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                    Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(11.dp))
                 }
             }
         }
 
         items(filteredStudents) { s ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(s.avatarEmoji, fontSize = 30.sp)
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(PastelTokens.TintLavenderBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(s.avatarEmoji, fontSize = 26.sp)
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(s.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Surface(shape = RoundedCornerShape(6.dp), color = RoyalBlue) {
-                                    Text(s.level.cefr, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                                Text(s.name, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
+                                Surface(shape = RoundedCornerShape(8.dp), color = PastelTokens.RoyalPurple) {
+                                    Text(s.level.cefr, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                                 }
                             }
-                            Text("${s.email} • Class: ${s.studentClass}", fontSize = 11.sp, color = MutedGray)
-                            Text("ID: ${s.id} • Joined: ${s.joinedDate}", fontSize = 10.sp, color = RoyalBlue)
+                            Text("${s.email} • Class: ${s.studentClass}", fontSize = 11.sp, color = PastelTokens.MidVioletText)
+                            Text("ID: ${s.id} • Joined: ${s.joinedDate}", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
                         }
 
                         Switch(
                             checked = s.isActive,
-                            onCheckedChange = { viewModel.toggleStudentActive(s.id) }
+                            onCheckedChange = { viewModel.toggleStudentActive(s.id) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple,
+                                uncheckedThumbColor = PastelTokens.RoyalPurple,
+                                uncheckedTrackColor = PastelTokens.TintLavenderBg
+                            )
                         )
                     }
 
                     // Score summary bar
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Speaking Proficiency: ${s.speakingScore}%", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Pronunciation: ${s.pronunciationScore}% • Fluency: ${s.fluencyScore}%", fontSize = 11.sp, color = MutedGray)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Speaking: ${s.speakingScore}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
+                            Text("Pron: ${s.pronunciationScore}% • Flu: ${s.fluencyScore}%", fontSize = 11.sp, color = PastelTokens.MidVioletText)
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         OutlinedButton(
                             onClick = { selectedStudentForEdit = s },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
                         ) {
-                            Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(14.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
-                            Text("Profile & Levels", fontSize = 11.sp)
+                            Text("Profile & Levels", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                         }
 
-                        IconButton(onClick = { viewModel.deleteStudent(s.id) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = CoralAccent, modifier = Modifier.size(18.dp))
+                        IconButton(
+                            onClick = { viewModel.deleteStudent(s.id) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFFFFE4EC))
+                        ) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = Color(0xFFBE123C), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -1085,68 +1199,101 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Create New Student Account") },
+            containerColor = Color.White,
+            title = { Text("Create New Student Account", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = newStudentName,
                         onValueChange = { newStudentName = it },
-                        label = { Text("Student Full Name") },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Student Full Name", color = PastelTokens.MidVioletText) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = newStudentEmail,
                         onValueChange = { newStudentEmail = it },
-                        label = { Text("Email Address") },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Email Address", color = PastelTokens.MidVioletText) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     // Select Class
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(16.dp))
-                            Text("Select Class:", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text("($newStudentClass)", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = RoyalBlue)
+                            Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
+                            Text("Select Class:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
+                            Text("($newStudentClass)", fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = PastelTokens.RoyalPurple)
                         }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             academicClasses.forEach { cls ->
+                                val isSel = newStudentClass == cls
                                 FilterChip(
-                                    selected = newStudentClass == cls,
+                                    selected = isSel,
                                     onClick = { newStudentClass = cls },
-                                    label = { Text(cls, fontSize = 11.sp) }
+                                    label = { Text(cls, fontSize = 11.sp, color = if (isSel) Color.White else PastelTokens.DeepIndigoText) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = PastelTokens.RoyalPurple,
+                                        containerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.6f)
+                                    )
                                 )
                             }
                         }
                     }
 
-                    Text("Starting CEFR Level:", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Starting CEFR Level:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(LearningLevel.values()) { lvl ->
+                            val isSel = newStudentLevel == lvl
                             FilterChip(
-                                selected = newStudentLevel == lvl,
+                                selected = isSel,
                                 onClick = { newStudentLevel = lvl },
-                                label = { Text(lvl.cefr, fontSize = 11.sp) }
+                                label = { Text(lvl.cefr, fontSize = 11.sp, color = if (isSel) Color.White else PastelTokens.DeepIndigoText) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = PastelTokens.RoyalPurple,
+                                    containerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.6f)
+                                )
                             )
                         }
                     }
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (newStudentName.isNotBlank() && newStudentEmail.isNotBlank()) {
-                        viewModel.addStudent(newStudentName, newStudentEmail, newStudentClass, newStudentLevel)
-                        statusMsg = "Created student account for $newStudentName in $newStudentClass!"
-                        showAddDialog = false
-                    }
-                }) {
-                    Text("Create Account")
+                Button(
+                    onClick = {
+                        if (newStudentName.isNotBlank() && newStudentEmail.isNotBlank()) {
+                            viewModel.addStudent(newStudentName, newStudentEmail, newStudentClass, newStudentLevel)
+                            statusMsg = "Created student account for $newStudentName in $newStudentClass!"
+                            showAddDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Create Account", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel", color = PastelTokens.MidVioletText) }
             }
         )
     }
@@ -1219,12 +1366,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1241,29 +1383,27 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(RoyalBlue, PurpleAccent)
-                                    )
-                                ),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.PrimaryPurpleVerticalGrad),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("🎮", fontSize = 20.sp)
+                            Text("🎮", fontSize = 21.sp)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Curriculum Games Hub Manager",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.5.sp,
+                                color = PastelTokens.DeepIndigoText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 "Institutional repository of arcade games",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1
                             )
                         }
@@ -1277,12 +1417,13 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 showCreateDialog = true
                             }
                         },
+                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                         Spacer(Modifier.width(4.dp))
-                        Text("New", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("New", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                     }
                 }
             }
@@ -1297,22 +1438,25 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 items(GameCategoryFilter.values()) { cat ->
                     val isSel = selectedCategory == cat
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surface,
-                        border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.clickable { selectedCategory = cat }
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSel) PastelTokens.RoyalPurple else Color.White.copy(alpha = 0.92f),
+                        shadowElevation = if (isSel) 6.dp else 2.dp,
+                        border = BorderStroke(1.2.dp, if (isSel) Color.White.copy(alpha = 0.5f) else PastelTokens.CardBorderStrong),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { selectedCategory = cat }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(cat.emoji, fontSize = 16.sp)
                             Text(
                                 cat.title,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold,
                                 fontSize = 12.sp,
-                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                         }
@@ -1321,12 +1465,13 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
             }
         }
 
-        // Prominent "+ Add New Challenge / Game" banner card
+        // Prominent "+ Add New Challenge / Game" vibrant pastel banner card
         item {
             Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = CyberCardBg, contentColor = Color.White),
-                border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                border = BorderStroke(1.4.dp, Color.White.copy(alpha = 0.8f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable {
@@ -1340,6 +1485,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(PastelTokens.PrimaryPurpleGrad)
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1355,7 +1501,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(RoyalBlue),
+                                .background(Color.White.copy(alpha = 0.25f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White)
@@ -1363,7 +1509,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "+ Add New ${selectedCategory.title} Question",
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp,
                                 color = Color.White,
                                 maxLines = 1
@@ -1371,7 +1517,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                             Text(
                                 "Author questions and immediately deploy to student arcade",
                                 fontSize = 11.sp,
-                                color = Color(0xFFCBD5E1),
+                                color = Color(0xFFF3E8FF),
                                 maxLines = 1
                             )
                         }
@@ -1384,10 +1530,11 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 showCreateDialog = true
                             }
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = PastelTokens.RoyalPurple),
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text("Add New", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Add New", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.RoyalPurple, maxLines = 1)
                     }
                 }
             }
@@ -1453,7 +1600,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
                 item {
                     val filterLabel = selectedVocabActivityFilter?.let { "${it.title} Items" } ?: "Vocabulary Challenge Items"
-                    Text("$filterLabel (${filteredWordMatches.size})", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("$filterLabel (${filteredWordMatches.size})", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText)
                 }
                 items(filteredWordMatches, key = { it.id }) { item ->
                     val (cardTitle, cardSubtitle, cardTag) = formatVocabularyChallengeCardContent(item)
@@ -1472,7 +1619,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.MISSING_LETTERS -> {
-                item { Text("Missing Letters Challenges (${missingLetters.size} active)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Missing Letters Challenges (${missingLetters.size} active)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(missingLetters) { item ->
                     GameItemCard(
                         title = item.fullWord,
@@ -1498,7 +1645,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.SENTENCE_BUILDER -> {
-                item { Text("Sentence Builder Challenges (${sentenceBuilders.size} active)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Sentence Builder Challenges (${sentenceBuilders.size} active)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(sentenceBuilders) { item ->
                     GameItemCard(
                         title = item.targetSentence,
@@ -1524,7 +1671,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.LISTEN_CHOOSE -> {
-                item { Text("Listen & Choose Challenges (${listenChooses.size} items)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Listen & Choose Challenges (${listenChooses.size} items)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(listenChooses) { item ->
                     GameItemCard(
                         title = item.question,
@@ -1553,7 +1700,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                item { Text("Pronunciation Battles (${pronunciationBattles.size} challenges)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Pronunciation Battles (${pronunciationBattles.size} challenges)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(pronunciationBattles) { item ->
                     GameItemCard(
                         title = item.challengeSentence,
@@ -1579,7 +1726,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.FAST_VOCABULARY -> {
-                item { Text("Fast Vocabulary Blitzes (${fastVocabs.size} drills)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Fast Vocabulary Blitzes (${fastVocabs.size} drills)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(fastVocabs) { item ->
                     GameItemCard(
                         title = item.word,
@@ -1608,7 +1755,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                item { Text("Grammar Master Challenges (${grammarChallenges.size} questions)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Grammar Master Challenges (${grammarChallenges.size} questions)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(grammarChallenges) { item ->
                     GameItemCard(
                         title = item.question,
@@ -1637,7 +1784,7 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                 }
             }
             GameCategoryFilter.PICTURE_VOCAB -> {
-                item { Text("Picture Vocabulary (${pictureVocabs.size} items)", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                item { Text("Picture Vocabulary (${pictureVocabs.size} items)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
                 items(pictureVocabs) { item ->
                     GameItemCard(
                         title = "${item.emoji} ${item.word}",
@@ -1792,12 +1939,7 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     ) {
         // Top Header Card with Add and Switch options
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1813,29 +1955,26 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(RoyalBlue, PurpleAccent)
-                                        )
-                                    ),
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(PastelTokens.PrimaryPurpleVerticalGrad),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("👨‍🏫", fontSize = 20.sp)
+                                Text("👨‍🏫", fontSize = 21.sp)
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     "Faculty & Instructors (${teachers.size})",
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = DisplayFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 16.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1
                                 )
                                 Text(
                                     "Edit, delete & configure instructor permissions",
                                     fontSize = 11.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1
                                 )
                             }
@@ -1843,13 +1982,14 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
                         Button(
                             onClick = { showAddTeacherDialog = true },
+                            colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.testTag("add_teacher_button")
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                             Spacer(Modifier.width(4.dp))
-                            Text("Add", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Add", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                         }
                     }
 
@@ -1858,14 +1998,18 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         onClick = { viewModel.switchRole(Role.TEACHER) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp)
                             .testTag("admin_switch_to_teacher_portal_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PurpleAccent),
-                        border = BorderStroke(1.dp, PurpleAccent.copy(alpha = 0.5f))
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = PastelTokens.TintLavenderBg.copy(alpha = 0.7f),
+                            contentColor = PastelTokens.RoyalPurple
+                        ),
+                        border = BorderStroke(1.2.dp, PastelTokens.SoftViolet)
                     ) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp), tint = PurpleAccent)
+                        Icon(Icons.Rounded.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp), tint = PastelTokens.RoyalPurple)
                         Spacer(Modifier.width(6.dp))
-                        Text("Switch to Teacher Panel (Direct Access • No PIN)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Switch to Teacher Panel (Direct Access • No PIN)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                     }
 
                     // Direct Quick Switch to Student Panel without PIN
@@ -1873,14 +2017,18 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         onClick = { viewModel.switchRole(Role.STUDENT) },
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 44.dp)
                             .testTag("admin_switch_to_student_portal_button"),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
-                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f))
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = PastelTokens.TintBlueBg.copy(alpha = 0.8f),
+                            contentColor = PastelTokens.SkyBlueDeep
+                        ),
+                        border = BorderStroke(1.2.dp, PastelTokens.SkyBlue)
                     ) {
-                        Icon(Icons.Rounded.School, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF38BDF8))
+                        Icon(Icons.Rounded.School, contentDescription = null, modifier = Modifier.size(16.dp), tint = PastelTokens.SkyBlueDeep)
                         Spacer(Modifier.width(6.dp))
-                        Text("Switch to Student Panel (Direct Access • Preview as Student)", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Switch to Student Panel (Direct Access • Preview as Student)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.SkyBlueDeep)
                     }
                 }
             }
@@ -1891,32 +2039,47 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search faculty by name, email, or department...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue) },
+                textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                placeholder = { Text("Search faculty by name, email, or department...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear")
+                            Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = PastelTokens.MidVioletText)
                         }
                     }
                 },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = PastelTokens.RoyalPurple,
+                    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                    focusedTextColor = PastelTokens.DeepIndigoText,
+                    unfocusedTextColor = PastelTokens.DeepIndigoText,
+                    cursorColor = PastelTokens.RoyalPurple,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.92f)
+                ),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 singleLine = true
             )
         }
 
         statusMsg?.let { msg ->
             item {
-                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFDCFCE7), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
                         modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(msg, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { statusMsg = null }, modifier = Modifier.size(18.dp)) {
-                            Icon(Icons.Filled.Clear, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(14.dp))
+                        Text(msg, color = Color(0xFF065F46), fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { statusMsg = null }, modifier = Modifier.minimumInteractiveComponentSize().size(28.dp)) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Dismiss", tint = Color(0xFF065F46), modifier = Modifier.size(15.dp))
                         }
                     }
                 }
@@ -1925,11 +2088,7 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
         if (filteredTeachers.isEmpty()) {
             item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1938,18 +2097,15 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("👨‍🏫", fontSize = 36.sp)
-                        Text("No faculty members found", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("Try a different search term or add a new teacher above.", fontSize = 12.sp, color = MutedGray)
+                        Text("No faculty members found", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
+                        Text("Try a different search term or add a new teacher above.", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     }
                 }
             }
         }
 
         items(filteredTeachers, key = { it.id }) { t ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            PastelGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("teacher_card_${t.id}")
@@ -1960,62 +2116,77 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(t.avatarEmoji, fontSize = 30.sp)
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(PastelTokens.TintLavenderBg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(t.avatarEmoji, fontSize = 26.sp)
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(t.name, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(t.name, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (t.isActive) Color(0xFFDCFCE7) else Color(0xFFF3F4F6)
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (t.isActive) PastelTokens.TintGreenBg else Color(0xFFF3F4F6)
                                 ) {
                                     Text(
                                         if (t.isActive) "Active Faculty" else "Inactive",
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (t.isActive) EmeraldSuccess else MutedGray,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (t.isActive) Color(0xFF047857) else PastelTokens.MutedLavenderText,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
-                            Text(t.email, fontSize = 12.sp, color = MutedGray)
-                            Text("Assigned Department: ${t.batch}", fontSize = 11.sp, color = RoyalBlue)
-                            Text("ID: ${t.id}", fontSize = 10.sp, color = MutedGray)
+                            Text(t.email, fontSize = 12.sp, color = PastelTokens.MidVioletText)
+                            Text("Assigned Department: ${t.batch}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
+                            Text("ID: ${t.id}", fontSize = 10.sp, color = PastelTokens.MutedLavenderText)
                         }
 
                         // Toggle Active Status
                         Switch(
                             checked = t.isActive,
-                            onCheckedChange = { viewModel.toggleTeacherActive(t.id) }
+                            onCheckedChange = { viewModel.toggleTeacherActive(t.id) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple,
+                                uncheckedThumbColor = PastelTokens.RoyalPurple,
+                                uncheckedTrackColor = PastelTokens.TintLavenderBg
+                            )
                         )
                     }
 
                     // Security PIN Info Badge
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = PastelTokens.BgSoftLavender.copy(alpha = 0.75f),
+                        border = BorderStroke(1.dp, PastelTokens.CardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.Lock, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(14.dp))
                                 Text(
                                     "Security PIN: ",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = PastelTokens.MidVioletText
                                 )
                                 Text(
                                     t.securityPin.ifBlank { "7321" },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RoyalBlue
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PastelTokens.RoyalPurple
                                 )
                             }
-                            Text("Used for teacher login", fontSize = 10.sp, color = MutedGray)
+                            Text("Used for teacher login", fontSize = 10.sp, color = PastelTokens.MutedLavenderText)
                         }
                     }
 
@@ -2027,25 +2198,35 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     ) {
                         OutlinedButton(
                             onClick = { selectedTeacherForEdit = t },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color.White,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
                             modifier = Modifier
                                 .weight(1f)
+                                .defaultMinSize(minHeight = 44.dp)
                                 .testTag("edit_teacher_button_${t.id}"),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
-                            Text("Edit Teacher", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Edit Teacher", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                         }
 
                         IconButton(
                             onClick = { teacherToDelete = t },
-                            modifier = Modifier.testTag("delete_teacher_button_${t.id}")
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFFFFE4EC))
+                                .testTag("delete_teacher_button_${t.id}")
                         ) {
                             Icon(
                                 Icons.Filled.Delete,
                                 contentDescription = "Delete Teacher",
-                                tint = CoralAccent,
+                                tint = Color(0xFFBE123C),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -2066,10 +2247,11 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
         AlertDialog(
             onDismissRequest = { showAddTeacherDialog = false },
+            containerColor = Color.White,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("👨‍🏫", fontSize = 22.sp)
-                    Text("Add Faculty Instructor", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("Add Faculty Instructor", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PastelTokens.DeepIndigoText)
                 }
             },
             text = {
@@ -2080,8 +2262,17 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             name = it
                             errorMsg = null
                         },
-                        label = { Text("Teacher Name") },
-                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Teacher Name", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2091,9 +2282,18 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             email = it
                             errorMsg = null
                         },
-                        label = { Text("Institutional Email") },
-                        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Institutional Email", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2103,8 +2303,17 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             department = it
                             errorMsg = null
                         },
-                        label = { Text("Department / Cohort") },
-                        leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Department / Cohort", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2114,35 +2323,45 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             securityPin = it
                             errorMsg = null
                         },
-                        label = { Text("Set Security PIN") },
-                        placeholder = { Text("e.g. 4-6 digit numeric PIN") },
-                        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Set Security PIN", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("e.g. 4-6 digit numeric PIN", color = PastelTokens.MutedLavenderText) },
+                        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                         trailingIcon = {
                             IconButton(onClick = { pinVisible = !pinVisible }) {
                                 Icon(
                                     imageVector = if (pinVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = if (pinVisible) "Hide PIN" else "Show PIN"
+                                    contentDescription = if (pinVisible) "Hide PIN" else "Show PIN",
+                                    tint = PastelTokens.MidVioletText
                                 )
                             }
                         },
                         visualTransformation = if (pinVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         supportingText = {
-                            Text("Assigned PIN for teacher to sign into teacher panel.", fontSize = 11.sp, color = MutedGray)
+                            Text("Assigned PIN for teacher to sign into teacher panel.", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     if (errorMsg != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFFE4EC),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = errorMsg ?: "",
-                                color = CoralAccent,
+                                color = Color(0xFFBE123C),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(8.dp)
@@ -2152,22 +2371,26 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (name.isBlank() || email.isBlank()) {
-                        errorMsg = "Please enter both teacher name and institutional email."
-                    } else if (securityPin.trim().length < 4) {
-                        errorMsg = "Security PIN must be at least 4 digits."
-                    } else {
-                        viewModel.addTeacher(name, email, department, securityPin)
-                        statusMsg = "Added $name to Academic Faculty with custom Security PIN!"
-                        showAddTeacherDialog = false
-                    }
-                }) {
-                    Text("Register Teacher")
+                Button(
+                    onClick = {
+                        if (name.isBlank() || email.isBlank()) {
+                            errorMsg = "Please enter both teacher name and institutional email."
+                        } else if (securityPin.trim().length < 4) {
+                            errorMsg = "Security PIN must be at least 4 digits."
+                        } else {
+                            viewModel.addTeacher(name, email, department, securityPin)
+                            statusMsg = "Added $name to Academic Faculty with custom Security PIN!"
+                            showAddTeacherDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Register Teacher", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddTeacherDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showAddTeacherDialog = false }) { Text("Cancel", color = PastelTokens.MidVioletText) }
             }
         )
     }
@@ -2187,10 +2410,11 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
         AlertDialog(
             onDismissRequest = { selectedTeacherForEdit = null },
+            containerColor = Color.White,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(editAvatar, fontSize = 22.sp)
-                    Text("Edit Teacher Details", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("Edit Teacher Details", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PastelTokens.DeepIndigoText)
                 }
             },
             text = {
@@ -2207,10 +2431,16 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         emojiOptions.forEach { emoji ->
                             Box(
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .minimumInteractiveComponentSize()
+                                    .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (editAvatar == emoji) RoyalBlue.copy(alpha = 0.2f) else Color.Transparent
+                                        if (editAvatar == emoji) PastelTokens.TintLavenderBg else Color.Transparent
+                                    )
+                                    .border(
+                                        width = if (editAvatar == emoji) 1.5.dp else 0.dp,
+                                        color = if (editAvatar == emoji) PastelTokens.RoyalPurple else Color.Transparent,
+                                        shape = CircleShape
                                     )
                                     .clickable { editAvatar = emoji },
                                 contentAlignment = Alignment.Center
@@ -2226,8 +2456,17 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             editName = it
                             editErrorMsg = null
                         },
-                        label = { Text("Teacher Full Name") },
-                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Teacher Full Name", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2238,9 +2477,18 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             editEmail = it
                             editErrorMsg = null
                         },
-                        label = { Text("Institutional Email") },
-                        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Institutional Email", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2251,8 +2499,17 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             editDept = it
                             editErrorMsg = null
                         },
-                        label = { Text("Department / Cohort") },
-                        leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Department / Cohort", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2263,21 +2520,31 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             editPin = it
                             editErrorMsg = null
                         },
-                        label = { Text("Security PIN") },
-                        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = RoyalBlue) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText),
+                        label = { Text("Security PIN", color = PastelTokens.MidVioletText) },
+                        leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                         trailingIcon = {
                             IconButton(onClick = { editPinVisible = !editPinVisible }) {
                                 Icon(
                                     imageVector = if (editPinVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
-                                    contentDescription = if (editPinVisible) "Hide PIN" else "Show PIN"
+                                    contentDescription = if (editPinVisible) "Hide PIN" else "Show PIN",
+                                    tint = PastelTokens.MidVioletText
                                 )
                             }
                         },
                         visualTransformation = if (editPinVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         supportingText = {
-                            Text("Security PIN used to unlock Teacher panel.", fontSize = 11.sp, color = MutedGray)
+                            Text("Security PIN used to unlock Teacher panel.", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2287,22 +2554,26 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Active Faculty Status", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Active Faculty Status", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                         Switch(
                             checked = editActive,
-                            onCheckedChange = { editActive = it }
+                            onCheckedChange = { editActive = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple
+                            )
                         )
                     }
 
                     if (editErrorMsg != null) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFFFE4EC),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = editErrorMsg ?: "",
-                                color = CoralAccent,
+                                color = Color(0xFFBE123C),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(8.dp)
@@ -2332,14 +2603,16 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             selectedTeacherForEdit = null
                         }
                     },
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.testTag("save_teacher_edits_button")
                 ) {
-                    Text("Save Changes")
+                    Text("Save Changes", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { selectedTeacherForEdit = null }) {
-                    Text("Cancel")
+                    Text("Cancel", color = PastelTokens.MidVioletText)
                 }
             }
         )
@@ -2349,22 +2622,24 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     teacherToDelete?.let { teacher ->
         AlertDialog(
             onDismissRequest = { teacherToDelete = null },
+            containerColor = Color.White,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = CoralAccent)
-                    Text("Delete Faculty Teacher", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Icon(Icons.Filled.Delete, contentDescription = null, tint = Color(0xFFBE123C))
+                    Text("Delete Faculty Teacher", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PastelTokens.DeepIndigoText)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "Are you sure you want to remove ${teacher.name} (${teacher.email}) from faculty?",
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        color = PastelTokens.DeepIndigoText
                     )
                     Text(
                         "This will revoke their access to the Teacher Panel and assignments. This action cannot be undone.",
                         fontSize = 12.sp,
-                        color = MutedGray
+                        color = PastelTokens.MidVioletText
                     )
                 }
             },
@@ -2375,15 +2650,16 @@ fun AdminTeachersManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         statusMsg = "Removed ${teacher.name} from faculty."
                         teacherToDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = CoralAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.SoftRed),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.testTag("confirm_delete_teacher_button")
                 ) {
-                    Text("Delete Teacher", color = Color.White)
+                    Text("Delete Teacher", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { teacherToDelete = null }) {
-                    Text("Cancel")
+                    Text("Cancel", color = PastelTokens.MidVioletText)
                 }
             }
         )
@@ -2418,17 +2694,21 @@ fun AdminCurriculumManagement(viewModel: MainViewModel, modifier: Modifier = Mod
         modifier = modifier
             .fillMaxSize()
     ) {
-        // Top Section Selector for Admin (horizontally scrollable so every label is fully readable)
+        // Top Section Selector for Admin (frosted white pill bar matching Student Panel)
         Surface(
-            color = Color(0xFF0B102B).copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, Color(0xFF312E81).copy(alpha = 0.5f)),
-            modifier = Modifier.fillMaxWidth()
+            color = Color.White.copy(alpha = 0.92f),
+            shape = RoundedCornerShape(20.dp),
+            shadowElevation = 6.dp,
+            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2436,10 +2716,10 @@ fun AdminCurriculumManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                     val isSel = selectedSection == sec
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isSel) Color(0xFF2563EB) else Color(0xFF141B41),
+                        color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
                         border = BorderStroke(
                             1.dp,
-                            if (isSel) Color(0xFF60A5FA) else Color(0xFF334155).copy(alpha = 0.7f)
+                            if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorder
                         ),
                         modifier = Modifier
                             .clip(RoundedCornerShape(14.dp))
@@ -2456,8 +2736,8 @@ fun AdminCurriculumManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                             Text(
                                 text = sec.title,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSel) Color.White else Color(0xFFCBD5E1),
+                                fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -2519,12 +2799,7 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2541,29 +2816,26 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(RoyalBlue, PurpleAccent)
-                                    )
-                                ),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(PastelTokens.PrimaryPurpleVerticalGrad),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text("📚", fontSize = 20.sp)
+                            Text("📚", fontSize = 21.sp)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "Course Curriculum",
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = DisplayFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 16.sp,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                             Text(
                                 "CEFR framework & speaking levels",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1
                             )
                         }
@@ -2571,12 +2843,13 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
 
                     Button(
                         onClick = { exportToast = "Report exported to Speakly_Academic_Audit.pdf" },
+                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                         Spacer(Modifier.width(4.dp))
-                        Text("Export", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Export", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
                     }
                 }
             }
@@ -2584,18 +2857,19 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
 
         exportToast?.let { msg ->
             item {
-                Surface(shape = RoundedCornerShape(10.dp), color = Color(0xFFEFF6FF), modifier = Modifier.fillMaxWidth()) {
-                    Text(msg, color = RoyalBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = PastelTokens.TintBlueBg,
+                    border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(msg, color = PastelTokens.SkyBlueDeep, fontWeight = FontWeight.Bold, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 }
             }
         }
 
         items(levels) { lvl ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2610,45 +2884,48 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = RoyalBlue
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PastelTokens.PrimaryPurpleVerticalGrad)
                         ) {
                             Text(
                                 lvl.cefr,
                                 color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 lvl.displayName,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                             Text(
                                 "18 Lessons • 42 Speaking Tasks",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1
                             )
                         }
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFDCFCE7)
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f))
                     ) {
                         Text(
                             "Published",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldSuccess,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF047857),
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -2656,15 +2933,17 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
         }
 
         item {
-            Text("Institutional Governance & Synchronization", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                "Institutional Governance & Synchronization",
+                fontFamily = DisplayFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 16.sp,
+                color = PastelTokens.DeepIndigoText
+            )
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2672,13 +2951,20 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Automated Daily Reminders", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Push notification reminders for student streaks", fontSize = 11.sp, color = MutedGray)
+                            Text("Automated Daily Reminders", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
+                            Text("Push notification reminders for student streaks", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                         }
-                        Switch(checked = notificationsEnabled, onCheckedChange = { notificationsEnabled = it })
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = { notificationsEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple
+                            )
+                        )
                     }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = PastelTokens.CardBorder)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2686,13 +2972,20 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Offline Data Synchronization", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("Automatic background sync when device reconnects", fontSize = 11.sp, color = MutedGray)
+                            Text("Offline Data Synchronization", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
+                            Text("Automatic background sync when device reconnects", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                         }
-                        Switch(checked = offlineSyncEnabled, onCheckedChange = { offlineSyncEnabled = it })
+                        Switch(
+                            checked = offlineSyncEnabled,
+                            onCheckedChange = { offlineSyncEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple
+                            )
+                        )
                     }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = PastelTokens.CardBorder)
 
                     val isDbConnected = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected
                     val isDbConnecting = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connecting
@@ -2703,7 +2996,7 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Supabase Cloud Database", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("Supabase Cloud Database", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = PastelTokens.DeepIndigoText)
                             Text(
                                 text = when (val status = supabaseStatus) {
                                     is com.example.data.remote.SupabaseConnectionState.Connected ->
@@ -2717,10 +3010,10 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                                 },
                                 fontSize = 11.sp,
                                 color = when {
-                                    isDbConnected -> EmeraldSuccess
-                                    isDbConnecting -> AmberGold
-                                    isDbError -> CoralAccent
-                                    else -> MutedGray
+                                    isDbConnected -> Color(0xFF047857)
+                                    isDbConnecting -> Color(0xFFB45309)
+                                    isDbError -> Color(0xFFBE123C)
+                                    else -> PastelTokens.MidVioletText
                                 },
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -2728,12 +3021,12 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                         }
                         Button(
                             onClick = { viewModel.toggleSupabaseModal(true) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = when {
-                                    isDbConnected -> EmeraldSuccess
-                                    isDbError -> CoralAccent
-                                    else -> MaterialTheme.colorScheme.primary
+                                    isDbConnected -> PastelTokens.MintGreenDeep
+                                    isDbError -> PastelTokens.SoftRed
+                                    else -> PastelTokens.RoyalPurple
                                 }
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
@@ -2755,7 +3048,7 @@ fun AdminCurriculumFrameworkView(viewModel: MainViewModel, modifier: Modifier = 
                                     else -> "Connect DB"
                                 },
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
                                 maxLines = 1
                             )
@@ -3106,33 +3399,34 @@ fun AdminKpiCard(
     onClick: (() -> Unit)? = null,
     iconContent: @Composable () -> Unit
 ) {
-    val cardBg = when (color) {
-        Color(0xFF38BDF8) -> listOf(Color(0xFF071A3C), Color(0xFF030D20))
-        Color(0xFFA855F7) -> listOf(Color(0xFF1E0A3C), Color(0xFF100524))
-        Color(0xFF10B981) -> listOf(Color(0xFF032619), Color(0xFF02160E))
-        Color(0xFFF59E0B) -> listOf(Color(0xFF2E1303), Color(0xFF180A02))
-        Color(0xFF06B6D4) -> listOf(Color(0xFF051C30), Color(0xFF020E1A))
-        Color(0xFFFB7185) -> listOf(Color(0xFF2B0517), Color(0xFF16020C))
-        else -> listOf(Color(0xFF0F1535), Color(0xFF070B1F))
+    val (bgStart, bgEnd, accentDeep) = when (color) {
+        Color(0xFF38BDF8) -> Triple(PastelTokens.TintBlueBg, PastelTokens.TintBlueEnd, Color(0xFF0369A1))
+        Color(0xFFA855F7) -> Triple(PastelTokens.TintLavenderBg, PastelTokens.TintLavenderEnd, PastelTokens.RoyalPurple)
+        Color(0xFF10B981) -> Triple(PastelTokens.TintGreenBg, PastelTokens.TintGreenEnd, Color(0xFF047857))
+        Color(0xFFF59E0B) -> Triple(PastelTokens.TintPeachBg, PastelTokens.TintPeachEnd, Color(0xFFB45309))
+        Color(0xFF06B6D4) -> Triple(PastelTokens.TintCyanBg, PastelTokens.TintCyanEnd, Color(0xFF0E7490))
+        Color(0xFFFB7185) -> Triple(PastelTokens.TintPinkBg, PastelTokens.TintPinkEnd, Color(0xFFBE123C))
+        else -> Triple(PastelTokens.TintLavenderBg, PastelTokens.TintLavenderEnd, PastelTokens.RoyalPurple)
     }
 
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = BorderStroke(1.5.dp, color.copy(alpha = 0.75f)),
-        modifier = if (onClick != null) modifier.clickable(onClick = onClick) else modifier
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = BorderStroke(1.4.dp, Color.White.copy(alpha = 0.85f)),
+        modifier = if (onClick != null) modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick) else modifier
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(cardBg))
+                .background(Brush.verticalGradient(listOf(bgStart, bgEnd.copy(alpha = 0.78f))))
         ) {
-            // Fluid wave at bottom
+            // Soft white fluid wave at bottom
             KpiCardFluidWave(
-                color = color,
+                color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(55.dp)
+                    .height(52.dp)
                     .align(Alignment.BottomCenter)
             )
 
@@ -3140,20 +3434,20 @@ fun AdminKpiCard(
             Icon(
                 imageVector = watermarkIcon,
                 contentDescription = null,
-                tint = color.copy(alpha = 0.28f),
+                tint = accentDeep.copy(alpha = 0.14f),
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .align(Alignment.BottomEnd)
-                    .offset(x = (-12).dp, y = (-10).dp)
+                    .offset(x = (-10).dp, y = (-8).dp)
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Header Row: Left Icon Circle + Right Tag Pill (Full space for pill on right)
+                // Header Row: Left Vivid Icon Circle + Right Frosted Tag Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -3165,9 +3459,10 @@ fun AdminKpiCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
-                                    listOf(color, color.copy(alpha = 0.7f))
+                                    listOf(color, accentDeep)
                                 )
-                            ),
+                            )
+                            .border(1.2.dp, Color.White.copy(alpha = 0.85f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         iconContent()
@@ -3176,8 +3471,8 @@ fun AdminKpiCard(
                     // Tag Pill
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF070B1F).copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, color.copy(alpha = 0.70f))
+                        color = Color.White.copy(alpha = 0.86f),
+                        border = BorderStroke(1.dp, accentDeep.copy(alpha = 0.25f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
@@ -3188,22 +3483,22 @@ fun AdminKpiCard(
                                 Icon(
                                     imageVector = tagIcon,
                                     contentDescription = null,
-                                    tint = color,
+                                    tint = accentDeep,
                                     modifier = Modifier.size(10.dp)
                                 )
                             }
                             Text(
                                 text = tag,
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = color,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = accentDeep,
                                 maxLines = 1
                             )
                         }
                     }
                 }
 
-                // Middle Content: Title (full card width!) + Value (full card width!)
+                // Middle Content: Title + Big Deep Indigo Value
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -3211,16 +3506,17 @@ fun AdminKpiCard(
                     Text(
                         text = title,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFCBD5E1),
+                        fontWeight = FontWeight.Bold,
+                        color = PastelTokens.MidVioletText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = value,
+                        fontFamily = DisplayFontFamily,
                         fontSize = 25.sp,
                         fontWeight = FontWeight.Black,
-                        color = Color.White,
+                        color = PastelTokens.DeepIndigoText,
                         maxLines = 1
                     )
                 }
@@ -3233,14 +3529,14 @@ fun AdminKpiCard(
                     Icon(
                         imageVector = statusIcon,
                         contentDescription = null,
-                        tint = statusColor,
+                        tint = accentDeep,
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = growth,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = statusColor,
+                        fontWeight = FontWeight.Bold,
+                        color = accentDeep,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -3260,11 +3556,12 @@ fun RapidOperationCard(
     onClick: () -> Unit
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
         border = BorderStroke(1.5.dp, borderColor.copy(alpha = 0.85f)),
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable { onClick() }
     ) {
         Box(
@@ -3278,20 +3575,28 @@ fun RapidOperationCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = Color.White,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = title,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
                     textAlign = TextAlign.Center,
-                    lineHeight = 14.sp,
+                    lineHeight = 13.5.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -3303,14 +3608,26 @@ fun RapidOperationCard(
 @Composable
 fun AdminActivityRow(activity: String, time: String, icon: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(PastelTokens.BgSoftLavender.copy(alpha = 0.55f))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, fontSize = 16.sp)
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(icon, fontSize = 15.sp)
+        }
         Column(modifier = Modifier.weight(1f)) {
-            Text(activity, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            Text(time, fontSize = 10.sp, color = MutedGray)
+            Text(activity, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.DeepIndigoText)
+            Text(time, fontSize = 10.sp, color = PastelTokens.MidVioletText)
         }
     }
 }

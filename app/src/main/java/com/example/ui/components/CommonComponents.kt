@@ -55,18 +55,18 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     ) {
         Box(
             modifier = Modifier
-                .width(3.dp)
-                .height(16.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Brush.verticalGradient(listOf(AccentCobalt, AccentMint)))
+                .width(4.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(PastelTokens.PrimaryPurpleVerticalGrad)
         )
         Text(
             text = title,
             fontFamily = DisplayFontFamily,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.ExtraBold,
             fontSize = 17.sp,
             letterSpacing = (-0.2).sp,
-            color = TextPrimaryColor
+            color = PastelTokens.DeepIndigoText
         )
     }
 }
@@ -88,46 +88,45 @@ fun AppTopBar(
 ) {
     val isPillTopBar = role == Role.ADMIN || role == Role.TEACHER
     Surface(
-        color = Color(0xFF10131C).copy(alpha = 0.92f),
-        shape = if (isPillTopBar) RoundedCornerShape(22.dp) else RoundedCornerShape(0.dp),
+        color = Color.White.copy(alpha = 0.94f),
+        shape = if (isPillTopBar) RoundedCornerShape(24.dp) else RoundedCornerShape(0.dp),
         tonalElevation = 0.dp,
+        shadowElevation = if (isPillTopBar) 10.dp else 4.dp,
         border = BorderStroke(
-            1.dp,
-            Color.White.copy(alpha = 0.09f)
+            1.4.dp,
+            PastelTokens.CardBorderStrong
         ),
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .then(if (isPillTopBar) Modifier.padding(horizontal = 14.dp, vertical = 6.dp) else Modifier)
+            .then(if (isPillTopBar) Modifier.padding(horizontal = 12.dp, vertical = 6.dp) else Modifier)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             // App Branding
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
                 modifier = Modifier.testTag("app_branding_header")
             ) {
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            Brush.linearGradient(listOf(AccentCobalt, AccentIndigo))
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(11.dp)),
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(PastelTokens.PrimaryPurpleVerticalGrad)
+                        .border(1.4.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(13.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         "S",
                         fontFamily = DisplayFontFamily,
                         color = Color.White,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 18.sp
                     )
                 }
@@ -135,10 +134,10 @@ fun AppTopBar(
                     Text(
                         text = "Speakly",
                         fontFamily = DisplayFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 17.sp,
                         letterSpacing = (-0.3).sp,
-                        color = TextPrimaryColor
+                        color = PastelTokens.DeepIndigoText
                     )
                     Text(
                         text = when (role) {
@@ -148,8 +147,8 @@ fun AppTopBar(
                         },
                         fontFamily = BodyFontFamily,
                         fontSize = 10.5.sp,
-                        color = TextSecondaryColor,
-                        fontWeight = FontWeight.Medium
+                        color = PastelTokens.MidVioletText,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -158,24 +157,24 @@ fun AppTopBar(
             if (isPillTopBar) {
                 Box(
                     modifier = Modifier
-                        .height(28.dp)
+                        .height(26.dp)
                         .width(1.2.dp)
-                        .background(Color(0xFF283B70).copy(alpha = 0.7f))
+                        .background(PastelTokens.CardBorderStrong.copy(alpha = 0.85f))
                 )
             }
 
             // Stat pills & Role switcher button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (role == Role.STUDENT) {
                     // Streak Pill
                     StatPill(
                         emoji = "🔥",
                         value = "$streak",
-                        bgColor = Color(0xFF261A0C),
-                        textColor = AmberGold,
+                        bgColor = PastelTokens.TintPeachBg,
+                        textColor = PastelTokens.SunnyOrange,
                         testTag = "streak_pill"
                     )
 
@@ -183,8 +182,8 @@ fun AppTopBar(
                     StatPill(
                         emoji = "⚡",
                         value = "$xp",
-                        bgColor = Color(0xFF0B1736),
-                        textColor = Color(0xFF60A5FA),
+                        bgColor = PastelTokens.TintLavenderBg,
+                        textColor = PastelTokens.RoyalPurple,
                         testTag = "xp_pill"
                     )
 
@@ -192,68 +191,75 @@ fun AppTopBar(
                     StatPill(
                         emoji = "🪙",
                         value = "$coins",
-                        bgColor = Color(0xFF261E08),
-                        textColor = AmberGold,
+                        bgColor = Color(0xFFFFF7D6),
+                        textColor = Color(0xFFB45309),
                         testTag = "coins_pill"
                     )
                 }
 
-                // Supabase Cloud DB Sync Icon Button (Icon only - tap to manage database)
+                // Supabase Cloud DB Sync Icon Button
                 if (role == Role.ADMIN) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isCloudConnected) Color(0xFF04261B) else Color(0xFF0A182E),
-                        border = BorderStroke(1.dp, if (isCloudConnected) Color(0xFF10B981) else Color(0xFF1E3A5F)),
+                        color = if (isCloudConnected) PastelTokens.TintGreenBg else PastelTokens.TintLavenderBg,
+                        border = BorderStroke(
+                            1.2.dp,
+                            if (isCloudConnected) PastelTokens.MintGreenDeep.copy(alpha = 0.65f) else PastelTokens.CardBorderStrong
+                        ),
                         modifier = Modifier
-                            .size(34.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(36.dp)
                             .testTag("cloud_connect_button")
+                            .clip(CircleShape)
                             .clickable { onCloudClick() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = if (isCloudConnected) Icons.Filled.CloudDone else Icons.Rounded.CloudQueue,
                                 contentDescription = "Cloud Database Sync",
-                                modifier = Modifier.size(17.dp),
-                                tint = if (isCloudConnected) Color(0xFF10B981) else Color(0xFF64748B)
+                                modifier = Modifier.size(18.dp),
+                                tint = if (isCloudConnected) PastelTokens.MintGreenDeep else PastelTokens.RoyalPurple
                             )
                         }
                     }
 
-                    // Admin Credentials Icon Button (Icon only - tap to manage credentials)
+                    // Admin Credentials Icon Button
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF052338),
-                        border = BorderStroke(1.dp, Color(0xFF06B6D4)),
+                        color = PastelTokens.TintCyanBg,
+                        border = BorderStroke(1.2.dp, Color(0xFF0891B2).copy(alpha = 0.55f)),
                         modifier = Modifier
-                            .size(34.dp)
+                            .minimumInteractiveComponentSize()
+                            .size(36.dp)
                             .testTag("admin_credentials_header_btn")
+                            .clip(CircleShape)
                             .clickable { onAdminCredentialsClick() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Key,
                                 contentDescription = "Manage Admin Credentials",
-                                modifier = Modifier.size(16.dp),
-                                tint = Color(0xFF06B6D4)
+                                modifier = Modifier.size(17.dp),
+                                tint = Color(0xFF0E7490)
                             )
                         }
                     }
                 }
 
-                // Switch Role Pill (Matching Screenshot: Crown ADMIN with golden gradient)
+                // Switch Role Pill
                 val (roleGradient, roleBorderColor, roleEmoji) = when (role) {
                     Role.ADMIN -> Triple(
-                        Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706))),
-                        Color(0xFFFDE68A),
+                        Brush.horizontalGradient(listOf(Color(0xFF9333EA), Color(0xFF6B21E8))),
+                        Color(0xFFDDD6FE),
                         "👑"
                     )
                     Role.TEACHER -> Triple(
-                        Brush.horizontalGradient(listOf(Color(0xFFA855F7), Color(0xFF7C3AED))),
-                        Color(0xFFE9D5FF),
+                        Brush.horizontalGradient(listOf(Color(0xFFEC4899), Color(0xFF9333EA))),
+                        Color(0xFFFCE7F3),
                         "👩‍🏫"
                     )
                     Role.STUDENT -> Triple(
-                        Brush.horizontalGradient(listOf(Color(0xFF2563EB), Color(0xFF1D4ED8))),
+                        Brush.horizontalGradient(listOf(Color(0xFF29A9FF), Color(0xFF6B21E8))),
                         Color(0xFFBFDBFE),
                         "🎓"
                     )
@@ -262,9 +268,10 @@ fun AppTopBar(
                 if (isAdminSession && role != Role.ADMIN) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFFF59E0B),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                        color = PastelTokens.SunnyGold,
+                        border = BorderStroke(1.2.dp, Color.White),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .testTag("topbar_back_to_admin_button")
                             .clip(RoundedCornerShape(20.dp))
                             .clickable { onReturnToAdminClick?.invoke() }
@@ -272,19 +279,19 @@ fun AppTopBar(
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Return to Admin Panel",
                                 modifier = Modifier.size(13.dp),
-                                tint = Color(0xFF0F172A)
+                                tint = PastelTokens.DeepIndigoText
                             )
                             Text(
                                 text = "Admin",
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0F172A),
+                                color = PastelTokens.DeepIndigoText,
                                 maxLines = 1
                             )
                         }
@@ -293,23 +300,24 @@ fun AppTopBar(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color.Transparent,
-                    border = BorderStroke(1.dp, roleBorderColor.copy(alpha = 0.85f)),
+                    border = BorderStroke(1.2.dp, roleBorderColor),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .testTag("role_switch_button")
                         .clip(RoundedCornerShape(20.dp))
                         .background(roleGradient)
                         .clickable { onRoleClick() }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(roleEmoji, fontSize = 12.sp)
+                        Text(roleEmoji, fontSize = 11.5.sp)
                         Text(
                             text = role.name,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             maxLines = 1,
                             softWrap = false
@@ -317,19 +325,27 @@ fun AppTopBar(
                     }
                 }
 
-                // Logout Button
-                IconButton(
-                    onClick = onLogoutClick,
+                // Soft Pink Logout Button matching Student Profile
+                Surface(
+                    shape = CircleShape,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.dp, PastelTokens.SoftCoral.copy(alpha = 0.45f)),
                     modifier = Modifier
-                        .size(34.dp)
+                        .minimumInteractiveComponentSize()
+                        .size(36.dp)
                         .testTag("app_bar_logout_button")
+                        .clip(CircleShape)
+                        .background(PastelTokens.LogoutPinkGrad)
+                        .clickable { onLogoutClick() }
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Logout,
-                        contentDescription = "Log Out",
-                        tint = Color(0xFFCBD5E1),
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Logout,
+                            contentDescription = "Log Out",
+                            tint = Color(0xFFBE123C),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
@@ -755,32 +771,34 @@ fun AdminPreviewBanner(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = Color(0xFF0F172A).copy(alpha = 0.96f),
-        shape = RoundedCornerShape(20.dp),
-        border = BorderStroke(1.2.dp, Color(0xFFF59E0B)),
+        color = Color.White.copy(alpha = 0.95f),
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.5.dp, PastelTokens.CardBorderStrong),
+        shadowElevation = 10.dp,
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("admin_preview_banner")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))),
+                        .background(Brush.linearGradient(listOf(PastelTokens.SunnyGold, PastelTokens.SunnyOrange)))
+                        .border(1.4.dp, Color.White, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("👑", fontSize = 16.sp)
@@ -788,14 +806,15 @@ fun AdminPreviewBanner(
                 Column {
                     Text(
                         text = "Admin Session",
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 13.sp,
-                        color = Color(0xFFFDE68A)
+                        color = PastelTokens.DeepIndigoText
                     )
                     Text(
                         text = "Viewing as ${currentRole.name.lowercase().replaceFirstChar { it.uppercase() }}",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8)
+                        fontWeight = FontWeight.Medium,
+                        color = PastelTokens.MidVioletText
                     )
                 }
             }
@@ -807,12 +826,16 @@ fun AdminPreviewBanner(
                 // Switch role
                 IconButton(
                     onClick = onSwitchRoleClick,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(PastelTokens.TintLavenderBg)
                 ) {
                     Icon(
                         Icons.Rounded.SwapHoriz,
                         contentDescription = "Switch Role",
-                        tint = Color(0xFFA5B4FC),
+                        tint = PastelTokens.RoyalPurple,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -820,25 +843,28 @@ fun AdminPreviewBanner(
                 // Return to Admin Panel
                 Button(
                     onClick = onBackToAdminClick,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFF59E0B),
-                        contentColor = Color(0xFF0F172A)
+                        containerColor = PastelTokens.RoyalPurple,
+                        contentColor = Color.White
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("banner_back_to_admin_button")
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 40.dp)
+                        .testTag("banner_back_to_admin_button")
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = Color(0xFF0F172A)
+                        tint = Color.White
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "Back to Admin",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White
                     )
                 }
             }
@@ -867,10 +893,11 @@ fun RoleSwitcherDialog(
                 pinInput = ""
                 pinError = false
             },
+            containerColor = Color.White,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (target == Role.ADMIN) "🛡️" else "👩‍🏫", fontSize = 22.sp)
-                    Text("Staff Verification", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text("Staff Verification", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = PastelTokens.DeepIndigoText)
                 }
             },
             text = {
@@ -878,7 +905,7 @@ fun RoleSwitcherDialog(
                     Text(
                         "Enter the security PIN or password to unlock the ${target.name.lowercase().replaceFirstChar { it.uppercase() }} Portal:",
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = PastelTokens.MidVioletText
                     )
                     OutlinedTextField(
                         value = pinInput,
@@ -886,13 +913,24 @@ fun RoleSwitcherDialog(
                             pinInput = it
                             pinError = false
                         },
-                        label = { Text("Security PIN") },
-                        placeholder = { Text("Enter security PIN") },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp),
+                        label = { Text("Security PIN", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("Enter security PIN", color = PastelTokens.MutedLavenderText) },
                         visualTransformation = PasswordVisualTransformation(),
                         isError = pinError,
                         supportingText = if (pinError) {
-                            { Text("Incorrect PIN. Access denied.", color = MaterialTheme.colorScheme.error) }
+                            { Text("Incorrect PIN. Access denied.", color = PastelTokens.SoftRed) }
                         } else null,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = PastelTokens.RoyalPurple,
+                            unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                            focusedTextColor = PastelTokens.DeepIndigoText,
+                            unfocusedTextColor = PastelTokens.DeepIndigoText,
+                            cursorColor = PastelTokens.RoyalPurple,
+                            focusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.4f),
+                            unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.25f)
+                        ),
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -909,9 +947,14 @@ fun RoleSwitcherDialog(
                         } else {
                             pinError = true
                         }
-                    }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PastelTokens.RoyalPurple,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Unlock & Switch")
+                    Text("Unlock & Switch", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -920,7 +963,7 @@ fun RoleSwitcherDialog(
                     pinInput = ""
                     pinError = false
                 }) {
-                    Text("Cancel")
+                    Text("Cancel", color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -928,11 +971,13 @@ fun RoleSwitcherDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = {
             Text(
                 "Select User Persona",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 18.sp,
+                color = PastelTokens.DeepIndigoText
             )
         },
         text = {
@@ -940,7 +985,7 @@ fun RoleSwitcherDialog(
                 Text(
                     "Switch between the available portals of Speakly:",
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = PastelTokens.MidVioletText
                 )
 
                 RoleSelectionItem(
@@ -988,22 +1033,30 @@ fun RoleSwitcherDialog(
                 )
 
                 if (onLogoutClick != null) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(
+                        color = PastelTokens.CardBorder,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                     OutlinedButton(
                         onClick = onLogoutClick,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.2.dp, PastelTokens.SoftCoral.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFFFFF1F2),
+                            contentColor = Color(0xFFBE123C)
+                        )
                     ) {
-                        Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Logout, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFFBE123C))
                         Spacer(Modifier.width(6.dp))
-                        Text("Log Out & Go to Login Screen", fontSize = 12.sp)
+                        Text("Log Out & Go to Login Screen", fontSize = 12.sp, color = Color(0xFFBE123C), fontWeight = FontWeight.Bold)
                     }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text("Close", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
             }
         }
     )
@@ -1018,11 +1071,15 @@ fun RoleSelectionItem(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        shape = RoundedCornerShape(16.dp),
+        color = if (isSelected) PastelTokens.TintLavenderBg else Color(0xFFFAF7FF),
+        border = BorderStroke(
+            width = if (isSelected) 1.8.dp else 1.2.dp,
+            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorder
+        ),
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() }
     ) {
         Row(
@@ -1030,16 +1087,24 @@ fun RoleSelectionItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(emoji, fontSize = 24.sp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) Color.White else PastelTokens.TintLavenderBg.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(emoji, fontSize = 20.sp)
+            }
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = PastelTokens.DeepIndigoText)
+                Text(subtitle, fontSize = 11.sp, color = PastelTokens.MidVioletText)
             }
             if (isSelected) {
                 Icon(
                     Icons.Filled.CheckCircle,
                     contentDescription = "Selected",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = PastelTokens.RoyalPurple,
                     modifier = Modifier.size(20.dp)
                 )
             }

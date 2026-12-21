@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,31 @@ import com.example.data.model.*
 import com.example.ui.MainViewModel
 import com.example.ui.theme.*
 import com.example.util.AdventureMissionHelper
+
+@Composable
+private fun adventureFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = PastelTokens.DeepIndigoText,
+    unfocusedTextColor = PastelTokens.DeepIndigoText,
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+    focusedBorderColor = PastelTokens.RoyalPurple,
+    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+    focusedLabelColor = PastelTokens.RoyalPurple,
+    unfocusedLabelColor = PastelTokens.MidVioletText,
+    cursorColor = PastelTokens.RoyalPurple,
+    focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+    unfocusedPlaceholderColor = PastelTokens.MutedLavenderText
+)
+
+private val adventureFieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
+
+@Composable
+private fun adventureChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = PastelTokens.RoyalPurple,
+    selectedLabelColor = Color.White,
+    containerColor = PastelTokens.BgSoftLavender,
+    labelColor = PastelTokens.DeepIndigoText
+)
 
 // -------------------------------------------------------------
 // ADMIN WORLD & MISSION MANAGEMENT LIST
@@ -70,10 +96,11 @@ fun AdventureWorldsManagementList(
     ) {
         item {
             // Header Action Banner
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF131842),
-                border = BorderStroke(1.dp, Color(0xFF38437D)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = PastelTokens.CardBorderStrong,
+                borderWidth = 1.2.dp,
+                elevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -86,14 +113,14 @@ fun AdventureWorldsManagementList(
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             "English Adventure Worlds (${worlds.size})",
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
-                            color = Color.White
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             "Manage worlds, levels, questions & interactive missions",
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            color = PastelTokens.MidVioletText
                         )
                     }
 
@@ -101,20 +128,26 @@ fun AdventureWorldsManagementList(
                         OutlinedButton(
                             onClick = { showResetConfirmDialog = true },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, Color(0xFF64748B)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCBD5E1)),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Reset Defaults", modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Reset", fontSize = 11.sp)
+                            Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
 
                         Button(
                             onClick = { showCreateWorldDialog = true },
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                            modifier = Modifier.testTag("admin_add_world_btn"),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("admin_add_world_btn"),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -128,10 +161,11 @@ fun AdventureWorldsManagementList(
 
         item {
             // Manage Mission Types Collapsible Card
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF10153A),
-                border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.55f)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = PastelTokens.CardBorderStrong,
+                borderWidth = 1.2.dp,
+                elevation = 4.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("adventure_mission_types_card")
@@ -156,9 +190,9 @@ fun AdventureWorldsManagementList(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF312E81),
-                                modifier = Modifier.size(36.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                color = PastelTokens.TintLavenderBg,
+                                modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text("🏷️", fontSize = 18.sp)
@@ -167,14 +201,14 @@ fun AdventureWorldsManagementList(
                             Column {
                                 Text(
                                     text = "Mission Types (${missionTypes.size})",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.5.sp,
-                                    color = Color.White
+                                    color = PastelTokens.DeepIndigoText
                                 )
                                 Text(
                                     text = "Add, edit, or delete mission types for Adventure levels",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8)
+                                    color = PastelTokens.MidVioletText
                                 )
                             }
                         }
@@ -189,9 +223,13 @@ fun AdventureWorldsManagementList(
                                     showAddMissionTypeDialog = true
                                 },
                                 shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = PastelTokens.TintLavenderBg,
+                                    contentColor = PastelTokens.RoyalPurple
+                                ),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier
-                                    .defaultMinSize(minHeight = 36.dp)
+                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("adventure_card_add_mission_type_btn")
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -201,7 +239,7 @@ fun AdventureWorldsManagementList(
                             Icon(
                                 imageVector = if (missionTypesExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                                 contentDescription = if (missionTypesExpanded) "Collapse mission types" else "Expand mission types",
-                                tint = Color(0xFFCBD5E1)
+                                tint = PastelTokens.RoyalPurple
                             )
                         }
                     }
@@ -211,8 +249,8 @@ fun AdventureWorldsManagementList(
                             missionTypes.forEach { typeConfig ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFF171D4B),
-                                    border = BorderStroke(1.dp, Color(0xFF313D75)),
+                                    color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                                    border = BorderStroke(1.dp, PastelTokens.CardBorder),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .testTag("adventure_mission_type_row_${typeConfig.id}")
@@ -220,7 +258,7 @@ fun AdventureWorldsManagementList(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
@@ -230,14 +268,14 @@ fun AdventureWorldsManagementList(
                                                 text = typeConfig.displayName,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
-                                                color = Color.White,
+                                                color = PastelTokens.DeepIndigoText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "Format: ${typeConfig.baseType.displayName}",
                                                 fontSize = 11.sp,
-                                                color = Color(0xFF93C5FD)
+                                                color = PastelTokens.RoyalPurple
                                             )
                                         }
                                         IconButton(
@@ -249,7 +287,7 @@ fun AdventureWorldsManagementList(
                                             Icon(
                                                 Icons.Filled.Edit,
                                                 contentDescription = "Edit ${typeConfig.displayName}",
-                                                tint = Color(0xFFFBBF24),
+                                                tint = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -263,7 +301,7 @@ fun AdventureWorldsManagementList(
                                             Icon(
                                                 Icons.Filled.DeleteOutline,
                                                 contentDescription = "Delete ${typeConfig.displayName}",
-                                                tint = if (missionTypes.size > 1) Color(0xFFF87171) else Color(0xFF475569),
+                                                tint = if (missionTypes.size > 1) Color(0xFFBE123C) else PastelTokens.MutedLavenderText,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
@@ -279,10 +317,11 @@ fun AdventureWorldsManagementList(
         items(worlds.sortedBy { it.order }) { world ->
             val isExpanded = expandedWorldId == world.id
 
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF101438),
-                border = BorderStroke(1.2.dp, Color(world.themeColorHex).copy(alpha = 0.8f)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = Color(world.themeColorHex).copy(alpha = 0.7f),
+                borderWidth = 1.4.dp,
+                elevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -293,12 +332,12 @@ fun AdventureWorldsManagementList(
                             .clickable {
                                 expandedWorldId = if (isExpanded) null else world.id
                             }
-                            .padding(14.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = Color(world.themeColorHex).copy(alpha = 0.2f),
+                            color = Color(world.themeColorHex).copy(alpha = 0.16f),
                             modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -306,7 +345,7 @@ fun AdventureWorldsManagementList(
                             }
                         }
 
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(10.dp))
 
                         Column(modifier = Modifier.weight(1f).padding(end = 4.dp)) {
                             Row(
@@ -315,9 +354,9 @@ fun AdventureWorldsManagementList(
                             ) {
                                 Text(
                                     text = "World ${world.order}: ${world.name}",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.sp,
-                                    color = Color.White,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -325,14 +364,15 @@ fun AdventureWorldsManagementList(
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     "(${world.levels.size})",
-                                    fontSize = 11.sp,
-                                    color = Color(world.themeColorHex)
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PastelTokens.RoyalPurple
                                 )
                             }
                             Text(
                                 text = "Unlocks at ${world.requiredTotalStars} ⭐ • ${world.tagline}",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
+                                color = PastelTokens.MidVioletText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -340,29 +380,29 @@ fun AdventureWorldsManagementList(
 
                         IconButton(
                             onClick = { worldForNewLevel = world },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(36.dp).minimumInteractiveComponentSize()
                         ) {
-                            Icon(Icons.Filled.AddCircle, contentDescription = "Add Level", tint = Color(0xFF38BDF8), modifier = Modifier.size(19.dp))
+                            Icon(Icons.Filled.AddCircle, contentDescription = "Add Level", tint = PastelTokens.SkyBlueDeep, modifier = Modifier.size(19.dp))
                         }
 
                         IconButton(
                             onClick = { worldToEdit = world },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(36.dp).minimumInteractiveComponentSize()
                         ) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Edit World", tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
+                            Icon(Icons.Filled.Edit, contentDescription = "Edit World", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(17.dp))
                         }
 
                         IconButton(
                             onClick = { worldToDelete = world },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(36.dp).minimumInteractiveComponentSize()
                         ) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete World", tint = Color(0xFFF87171), modifier = Modifier.size(17.dp))
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete World", tint = Color(0xFFBE123C), modifier = Modifier.size(17.dp))
                         }
 
                         Icon(
                             imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = PastelTokens.RoyalPurple,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -372,7 +412,7 @@ fun AdventureWorldsManagementList(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0xFF0C0F2B))
+                                .background(PastelTokens.BgSoftLavender.copy(alpha = 0.5f))
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -380,22 +420,22 @@ fun AdventureWorldsManagementList(
                                 "Levels inside ${world.name}:",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
-                                color = Color(0xFFCBD5E1)
+                                color = PastelTokens.DeepIndigoText
                             )
 
                             if (world.levels.isEmpty()) {
                                 Text(
                                     "No levels created yet. Click '+' to add the first level.",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF64748B),
+                                    color = PastelTokens.MidVioletText,
                                     modifier = Modifier.padding(vertical = 8.dp)
                                 )
                             } else {
                                 world.levels.forEach { level ->
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = Color(0xFF141940),
-                                        border = BorderStroke(1.dp, Color(0xFF283262)),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
@@ -421,7 +461,7 @@ fun AdventureWorldsManagementList(
                                                         "Level ${level.levelNumber}: ${level.title}",
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 12.5.sp,
-                                                        color = Color.White,
+                                                        color = PastelTokens.DeepIndigoText,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.weight(1f, fill = false)
@@ -434,34 +474,34 @@ fun AdventureWorldsManagementList(
                                                 ) {
                                                     Surface(
                                                         shape = RoundedCornerShape(6.dp),
-                                                        color = Color(0xFF0369A1).copy(alpha = 0.35f),
+                                                        color = PastelTokens.TintBlueBg,
                                                         modifier = Modifier.padding(end = 2.dp)
                                                     ) {
                                                         Text(
                                                             "+${level.xpReward} XP",
                                                             fontSize = 10.sp,
-                                                            color = Color(0xFF38BDF8),
+                                                            color = PastelTokens.SkyBlueDeep,
                                                             fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                                         )
                                                     }
                                                     IconButton(
                                                         onClick = { levelForNewMission = Pair(world.id, level) },
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(32.dp).minimumInteractiveComponentSize()
                                                     ) {
-                                                        Icon(Icons.Filled.Add, contentDescription = "Add Question", tint = Color(0xFF4ADE80), modifier = Modifier.size(15.dp))
+                                                        Icon(Icons.Filled.Add, contentDescription = "Add Question", tint = PastelTokens.MintGreenDeep, modifier = Modifier.size(16.dp))
                                                     }
                                                     IconButton(
                                                         onClick = { levelToEdit = Pair(world.id, level) },
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(32.dp).minimumInteractiveComponentSize()
                                                     ) {
-                                                        Icon(Icons.Filled.Edit, contentDescription = "Edit Level", tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
+                                                        Icon(Icons.Filled.Edit, contentDescription = "Edit Level", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(15.dp))
                                                     }
                                                     IconButton(
                                                         onClick = { viewModel.deleteAdventureLevel(world.id, level.id) },
-                                                        modifier = Modifier.size(26.dp)
+                                                        modifier = Modifier.size(32.dp).minimumInteractiveComponentSize()
                                                     ) {
-                                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete Level", tint = Color(0xFFF87171), modifier = Modifier.size(15.dp))
+                                                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete Level", tint = Color(0xFFBE123C), modifier = Modifier.size(16.dp))
                                                     }
                                                 }
                                             }
@@ -469,14 +509,15 @@ fun AdventureWorldsManagementList(
                                             // Missions list
                                             level.missions.forEach { mission ->
                                                 Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = Color(0xFF1C2250),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
+                                                    border = BorderStroke(0.8.dp, PastelTokens.CardBorder),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                                            .padding(horizontal = 8.dp, vertical = 4.dp),
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
@@ -490,16 +531,16 @@ fun AdventureWorldsManagementList(
                                                             Text(mission.resolvedTypeEmoji(missionTypes), fontSize = 13.sp)
                                                             Text(
                                                                 mission.title,
-                                                                color = Color.White,
+                                                                color = PastelTokens.DeepIndigoText,
                                                                 fontSize = 11.5.sp,
-                                                                fontWeight = FontWeight.Medium,
+                                                                fontWeight = FontWeight.SemiBold,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis,
                                                                 modifier = Modifier.weight(1f, fill = false)
                                                             )
                                                             Text(
                                                                 "(${mission.resolvedTypeDisplayName(missionTypes)})",
-                                                                color = Color(0xFF94A3B8),
+                                                                color = PastelTokens.MidVioletText,
                                                                 fontSize = 10.sp,
                                                                 maxLines = 1
                                                             )
@@ -508,15 +549,15 @@ fun AdventureWorldsManagementList(
                                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                                             IconButton(
                                                                 onClick = { missionToEdit = Triple(world.id, level.id, mission) },
-                                                                modifier = Modifier.size(24.dp)
+                                                                modifier = Modifier.size(30.dp).minimumInteractiveComponentSize()
                                                             ) {
-                                                                Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = Color(0xFFFBBF24), modifier = Modifier.size(13.dp))
+                                                                Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(14.dp))
                                                             }
                                                             IconButton(
                                                                 onClick = { viewModel.deleteAdventureMission(world.id, level.id, mission.id) },
-                                                                modifier = Modifier.size(24.dp)
+                                                                modifier = Modifier.size(30.dp).minimumInteractiveComponentSize()
                                                             ) {
-                                                                Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFF87171), modifier = Modifier.size(14.dp))
+                                                                Icon(Icons.Filled.Close, contentDescription = "Delete", tint = Color(0xFFBE123C), modifier = Modifier.size(15.dp))
                                                             }
                                                         }
                                                     }
@@ -545,14 +586,22 @@ fun AdventureWorldsManagementList(
 
         AlertDialog(
             onDismissRequest = { showCreateWorldDialog = false },
-            title = { Text("Create Adventure World", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Create Adventure World", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
+                val fc = adventureFieldColors()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("World Name") },
                         placeholder = { Text("e.g. Vocabulary Island") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -561,6 +610,9 @@ fun AdventureWorldsManagementList(
                         onValueChange = { tagline = it },
                         label = { Text("Tagline") },
                         placeholder = { Text("e.g. Realm of Lexical Discovery") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -568,6 +620,9 @@ fun AdventureWorldsManagementList(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Description") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -579,6 +634,9 @@ fun AdventureWorldsManagementList(
                             value = emoji,
                             onValueChange = { emoji = it },
                             label = { Text("Emoji") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -586,6 +644,9 @@ fun AdventureWorldsManagementList(
                             value = reqStars,
                             onValueChange = { reqStars = it },
                             label = { Text("Required Stars") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -605,14 +666,17 @@ fun AdventureWorldsManagementList(
                             )
                             showCreateWorldDialog = false
                         }
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Create World")
+                    Text("Create World", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateWorldDialog = false }) {
-                    Text("Cancel")
+                TextButton(onClick = { showCreateWorldDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -627,14 +691,22 @@ fun AdventureWorldsManagementList(
 
         AlertDialog(
             onDismissRequest = { worldForNewLevel = null },
-            title = { Text("Add Level to ${world.name}", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Add Level to ${world.name}", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
+                val fc = adventureFieldColors()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Level Title") },
                         placeholder = { Text("e.g. Coral Reef Sanctuary") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -642,6 +714,9 @@ fun AdventureWorldsManagementList(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Description") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -653,6 +728,9 @@ fun AdventureWorldsManagementList(
                             value = emoji,
                             onValueChange = { emoji = it },
                             label = { Text("Emoji") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -660,6 +738,9 @@ fun AdventureWorldsManagementList(
                             value = xp,
                             onValueChange = { xp = it },
                             label = { Text("XP Reward") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -668,6 +749,9 @@ fun AdventureWorldsManagementList(
                         value = coins,
                         onValueChange = { coins = it },
                         label = { Text("Coins Reward") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -687,14 +771,17 @@ fun AdventureWorldsManagementList(
                             )
                             worldForNewLevel = null
                         }
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Add Level")
+                    Text("Add Level", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { worldForNewLevel = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { worldForNewLevel = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -737,22 +824,28 @@ fun AdventureWorldsManagementList(
     worldToDelete?.let { world ->
         AlertDialog(
             onDismissRequest = { worldToDelete = null },
-            title = { Text("Delete World ${world.name}?") },
-            text = { Text("This will permanently remove this adventure world and all its missions.") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete World ${world.name}?", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
+            text = { Text("This will permanently remove this adventure world and all its missions.", color = PastelTokens.MidVioletText) },
             confirmButton = {
                 Button(
                     onClick = {
                         viewModel.deleteAdventureWorld(world.id)
                         worldToDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { worldToDelete = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { worldToDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -767,13 +860,21 @@ fun AdventureWorldsManagementList(
 
         AlertDialog(
             onDismissRequest = { worldToEdit = null },
-            title = { Text("Edit Adventure World", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Edit Adventure World", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
+                val fc = adventureFieldColors()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
                         label = { Text("World Name") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -781,6 +882,9 @@ fun AdventureWorldsManagementList(
                         value = tagline,
                         onValueChange = { tagline = it },
                         label = { Text("Tagline") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -788,6 +892,9 @@ fun AdventureWorldsManagementList(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Description") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         maxLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -796,6 +903,9 @@ fun AdventureWorldsManagementList(
                             value = emoji,
                             onValueChange = { emoji = it },
                             label = { Text("Emoji") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -803,6 +913,9 @@ fun AdventureWorldsManagementList(
                             value = reqStars,
                             onValueChange = { reqStars = it },
                             label = { Text("Required Stars") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -824,14 +937,17 @@ fun AdventureWorldsManagementList(
                             )
                             worldToEdit = null
                         }
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Save Changes")
+                    Text("Save Changes", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { worldToEdit = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { worldToEdit = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -846,13 +962,21 @@ fun AdventureWorldsManagementList(
 
         AlertDialog(
             onDismissRequest = { levelToEdit = null },
-            title = { Text("Edit Level: ${level.title}", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Edit Level: ${level.title}", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
+                val fc = adventureFieldColors()
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Level Title") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -860,6 +984,9 @@ fun AdventureWorldsManagementList(
                         value = description,
                         onValueChange = { description = it },
                         label = { Text("Description") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -871,6 +998,9 @@ fun AdventureWorldsManagementList(
                             value = emoji,
                             onValueChange = { emoji = it },
                             label = { Text("Emoji") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -878,6 +1008,9 @@ fun AdventureWorldsManagementList(
                             value = xp,
                             onValueChange = { xp = it },
                             label = { Text("XP Reward") },
+                            textStyle = adventureFieldStyle,
+                            colors = fc,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f),
                             singleLine = true
                         )
@@ -886,6 +1019,9 @@ fun AdventureWorldsManagementList(
                         value = coins,
                         onValueChange = { coins = it },
                         label = { Text("Coins Reward") },
+                        textStyle = adventureFieldStyle,
+                        colors = fc,
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -906,14 +1042,17 @@ fun AdventureWorldsManagementList(
                             )
                             levelToEdit = null
                         }
-                    }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Save Level")
+                    Text("Save Level", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { levelToEdit = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { levelToEdit = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -993,9 +1132,16 @@ fun AdventureWorldsManagementList(
     missionTypeToDelete?.let { deletingType ->
         AlertDialog(
             onDismissRequest = { missionTypeToDelete = null },
-            title = { Text("Delete Mission Type?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete Mission Type?", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
             text = {
-                Text("Remove \"${deletingType.emoji} ${deletingType.displayName}\" from selectable mission types? Existing missions will continue to work cleanly.")
+                Text(
+                    "Remove \"${deletingType.emoji} ${deletingType.displayName}\" from selectable mission types? Existing missions will continue to work cleanly.",
+                    color = PastelTokens.MidVioletText
+                )
             },
             confirmButton = {
                 Button(
@@ -1003,15 +1149,16 @@ fun AdventureWorldsManagementList(
                         viewModel.deleteAdventureMissionType(deletingType.id)
                         missionTypeToDelete = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("adventure_confirm_delete_mission_type_btn")
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("adventure_confirm_delete_mission_type_btn")
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { missionTypeToDelete = null }) {
-                    Text("Cancel")
+                TextButton(onClick = { missionTypeToDelete = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -1020,22 +1167,33 @@ fun AdventureWorldsManagementList(
     if (showResetConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showResetConfirmDialog = false },
-            title = { Text("Restore Official Adventure Worlds?", fontWeight = FontWeight.Bold) },
-            text = { Text("This will reset the English Adventure worlds, levels, and missions back to the official default curriculum (Vocabulary Island, Ocean Reef, Pirate Harbor, Dragon Mountains, Castle of Wisdom).") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Restore Official Adventure Worlds?", fontWeight = FontWeight.ExtraBold, color = PastelTokens.DeepIndigoText) },
+            text = {
+                Text(
+                    "This will reset the English Adventure worlds, levels, and missions back to the official default curriculum (Vocabulary Island, Ocean Reef, Pirate Harbor, Dragon Mountains, Castle of Wisdom).",
+                    color = PastelTokens.MidVioletText
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
                         viewModel.resetAdventureWorldsToDefault()
                         showResetConfirmDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED))
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Restore Defaults")
+                    Text("Restore Defaults", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirmDialog = false }) {
-                    Text("Cancel")
+                TextButton(onClick = { showResetConfirmDialog = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -1146,12 +1304,19 @@ private fun AdventureMissionEditorDialog(
     val needsOptions = activeEngine == AdventureMissionType.QUIZ ||
         activeEngine == AdventureMissionType.LISTENING_CHALLENGE
 
+    val advFieldColors = adventureFieldColors()
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = if (isEdit) "Edit Mission / Question" else "Add Mission / Question",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold,
+                color = PastelTokens.DeepIndigoText
             )
         },
         text = {
@@ -1187,6 +1352,9 @@ private fun AdventureMissionEditorDialog(
                     },
                     label = { Text("Mission Title *") },
                     placeholder = { Text("e.g. ${selectedTypeConfig.displayName} Challenge") },
+                    textStyle = adventureFieldStyle,
+                    colors = advFieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1211,6 +1379,9 @@ private fun AdventureMissionEditorDialog(
                             }
                         )
                     },
+                    textStyle = adventureFieldStyle,
+                    colors = advFieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 3,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1229,6 +1400,9 @@ private fun AdventureMissionEditorDialog(
                                 },
                                 label = { Text("Audio Text (Spoken to Student) *") },
                                 placeholder = { Text("e.g. The library opens at nine o'clock every morning.") },
+                                textStyle = adventureFieldStyle,
+                                colors = advFieldColors,
+                                shape = RoundedCornerShape(12.dp),
                                 maxLines = 3,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1250,23 +1424,24 @@ private fun AdventureMissionEditorDialog(
                                     Text(
                                         text = "Answer Options *",
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 12.5.sp
+                                        fontSize = 12.5.sp,
+                                        color = PastelTokens.DeepIndigoText
                                     )
                                     Text(
                                         text = "Tap A/B/C/D circle to mark the correct answer",
                                         fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = PastelTokens.MidVioletText
                                     )
                                 }
                                 if (optionFields.size < 6) {
                                     TextButton(
                                         onClick = { optionFields = optionFields + "" },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                        modifier = Modifier.testTag("adventure_add_option_field_btn")
+                                        modifier = Modifier.heightIn(min = 48.dp).testTag("adventure_add_option_field_btn")
                                     ) {
-                                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Filled.Add, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(3.dp))
-                                        Text("Add Option", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("Add Option", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                                     }
                                 }
                             }
@@ -1282,12 +1457,13 @@ private fun AdventureMissionEditorDialog(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isMarkedCorrect) Color(0xFF16A34A) else MaterialTheme.colorScheme.surfaceVariant,
+                                        color = if (isMarkedCorrect) PastelTokens.MintGreenDeep else PastelTokens.BgSoftLavender,
                                         border = BorderStroke(
                                             1.5.dp,
-                                            if (isMarkedCorrect) Color(0xFF4ADE80) else MaterialTheme.colorScheme.outline
+                                            if (isMarkedCorrect) PastelTokens.MintGreen else PastelTokens.CardBorderStrong
                                         ),
                                         modifier = Modifier
+                                            .minimumInteractiveComponentSize()
                                             .size(40.dp)
                                             .clickable {
                                                 correctOptionIndex = idx
@@ -1308,7 +1484,7 @@ private fun AdventureMissionEditorDialog(
                                                     text = letter,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.sp,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    color = PastelTokens.DeepIndigoText
                                                 )
                                             }
                                         }
@@ -1318,7 +1494,6 @@ private fun AdventureMissionEditorDialog(
                                         value = optVal,
                                         onValueChange = { typed ->
                                             validationError = null
-                                            // Auto-split if teacher pastes a full A/B/C/D or multiline list into any box
                                             val looksMultiOption = typed.contains("\n") ||
                                                 typed.contains(";") ||
                                                 typed.contains("|") ||
@@ -1342,6 +1517,9 @@ private fun AdventureMissionEditorDialog(
                                         label = {
                                             Text(if (isMarkedCorrect) "Option $letter (Correct ✓)" else "Option $letter")
                                         },
+                                        textStyle = adventureFieldStyle,
+                                        colors = advFieldColors,
+                                        shape = RoundedCornerShape(12.dp),
                                         singleLine = true,
                                         modifier = Modifier
                                             .weight(1f)
@@ -1361,12 +1539,13 @@ private fun AdventureMissionEditorDialog(
                                             },
                                             modifier = Modifier
                                                 .size(36.dp)
+                                                .minimumInteractiveComponentSize()
                                                 .testTag("adventure_option_remove_$idx")
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Filled.Close,
                                                 contentDescription = "Remove Option $letter",
-                                                tint = MaterialTheme.colorScheme.error,
+                                                tint = Color(0xFFBE123C),
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -1378,13 +1557,13 @@ private fun AdventureMissionEditorDialog(
                             if (previewCorrect.isNotBlank()) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF14532D).copy(alpha = 0.35f),
-                                    border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.6f)),
+                                    color = PastelTokens.TintGreenBg,
+                                    border = BorderStroke(1.dp, PastelTokens.MintGreen),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = "✓ Correct Answer: $previewCorrect",
-                                        color = Color(0xFF86EFAC),
+                                        color = Color(0xFF065F46),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1403,6 +1582,9 @@ private fun AdventureMissionEditorDialog(
                             },
                             label = { Text("Target Word to Unscramble *") },
                             placeholder = { Text("e.g. COMPASS or HAPPINESS") },
+                            textStyle = adventureFieldStyle,
+                            colors = advFieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1413,7 +1595,7 @@ private fun AdventureMissionEditorDialog(
                             Text(
                                 text = "Letter tiles (${cleanLetters.length}): ${cleanLetters.toList().joinToString(" • ")}",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = PastelTokens.RoyalPurple
                             )
                         }
                     }
@@ -1427,6 +1609,9 @@ private fun AdventureMissionEditorDialog(
                             },
                             label = { Text("Correct Sentence to Build *") },
                             placeholder = { Text("e.g. I enjoy learning new English words every day.") },
+                            textStyle = adventureFieldStyle,
+                            colors = advFieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             maxLines = 3,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1437,7 +1622,7 @@ private fun AdventureMissionEditorDialog(
                             Text(
                                 text = "Word chips (${words.size}): ${words.joinToString(" | ")}",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary
+                                color = PastelTokens.RoyalPurple
                             )
                         }
                     }
@@ -1451,6 +1636,9 @@ private fun AdventureMissionEditorDialog(
                             },
                             label = { Text("Sentence for Student to Speak *") },
                             placeholder = { Text("e.g. Good morning, how are you feeling today?") },
+                            textStyle = adventureFieldStyle,
+                            colors = advFieldColors,
+                            shape = RoundedCornerShape(12.dp),
                             maxLines = 3,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1459,7 +1647,7 @@ private fun AdventureMissionEditorDialog(
                         Text(
                             text = "Students can listen to native pronunciation and get scored word-by-word.",
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = PastelTokens.MidVioletText
                         )
                     }
                 }
@@ -1469,6 +1657,9 @@ private fun AdventureMissionEditorDialog(
                     onValueChange = { clue = it },
                     label = { Text("Clue / Hint (Optional)") },
                     placeholder = { Text("e.g. Feeling pleased, cheerful, and full of joy.") },
+                    textStyle = adventureFieldStyle,
+                    colors = advFieldColors,
+                    shape = RoundedCornerShape(12.dp),
                     maxLines = 2,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1478,12 +1669,13 @@ private fun AdventureMissionEditorDialog(
                 validationError?.let { err ->
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = err,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            color = Color(0xFFBE123C),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -1633,6 +1825,8 @@ private fun AdventureMissionEditorDialog(
                         }
                     }
                 },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag(if (isEdit) "adventure_confirm_edit_mission_btn" else "adventure_confirm_add_mission_btn")
@@ -1645,7 +1839,7 @@ private fun AdventureMissionEditorDialog(
                 onClick = onDismiss,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text("Cancel")
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1672,14 +1866,19 @@ private fun AdventureMissionTypeSelectorSection(
             Text(
                 text = "Select Mission Type:",
                 fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp
+                fontSize = 12.5.sp,
+                color = PastelTokens.DeepIndigoText
             )
             FilledTonalButton(
                 onClick = onAddType,
                 shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = PastelTokens.TintLavenderBg,
+                    contentColor = PastelTokens.RoyalPurple
+                ),
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
+                    .defaultMinSize(minHeight = 48.dp)
                     .testTag("adventure_add_mission_type_btn")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -1707,6 +1906,13 @@ private fun AdventureMissionTypeSelectorSection(
                             overflow = TextOverflow.Ellipsis
                         )
                     },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSelected,
+                        borderColor = PastelTokens.CardBorderStrong,
+                        selectedBorderColor = PastelTokens.RoyalPurple
+                    ),
+                    colors = adventureChipColors(),
                     modifier = Modifier.testTag("adventure_mission_type_chip_${typeConfig.id}")
                 )
             }
@@ -1715,8 +1921,8 @@ private fun AdventureMissionTypeSelectorSection(
         // Edit & Delete bar for currently selected Mission Type
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            color = PastelTokens.BgSoftLavender.copy(alpha = 0.7f),
+            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -1731,13 +1937,14 @@ private fun AdventureMissionTypeSelectorSection(
                         text = "${selectedType.emoji} ${selectedType.displayName}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
+                        color = PastelTokens.DeepIndigoText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = "Gameplay: ${selectedType.baseType.displayName}",
                         fontSize = 10.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = PastelTokens.MidVioletText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1752,7 +1959,7 @@ private fun AdventureMissionTypeSelectorSection(
                         Icon(
                             Icons.Filled.Edit,
                             contentDescription = "Edit Mission Type",
-                            tint = Color(0xFFF59E0B),
+                            tint = PastelTokens.RoyalPurple,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1766,7 +1973,7 @@ private fun AdventureMissionTypeSelectorSection(
                         Icon(
                             Icons.Filled.DeleteOutline,
                             contentDescription = "Delete Mission Type",
-                            tint = if (missionTypes.size > 1) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                            tint = if (missionTypes.size > 1) Color(0xFFBE123C) else PastelTokens.MutedLavenderText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1788,13 +1995,19 @@ private fun AdventureMissionTypeEditorDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val quickEmojis = listOf("❓", "🧩", "🏗️", "🎧", "🗣️", "🆚", "📖", "✍️", "🎯", "🧠", "⚡", "🌟")
+    val fc = adventureFieldColors()
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = if (initial == null) "Add Mission Type" else "Edit Mission Type",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold,
+                color = PastelTokens.DeepIndigoText
             )
         },
         text = {
@@ -1812,6 +2025,9 @@ private fun AdventureMissionTypeEditorDialog(
                     },
                     label = { Text("Mission Type Name *") },
                     placeholder = { Text("e.g. Antonyms Quiz, Grammar Trial") },
+                    textStyle = adventureFieldStyle,
+                    colors = fc,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1822,6 +2038,9 @@ private fun AdventureMissionTypeEditorDialog(
                     value = emoji,
                     onValueChange = { emoji = it },
                     label = { Text("Icon Emoji") },
+                    textStyle = adventureFieldStyle,
+                    colors = fc,
+                    shape = RoundedCornerShape(12.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1832,13 +2051,13 @@ private fun AdventureMissionTypeEditorDialog(
                     items(quickEmojis) { em ->
                         Surface(
                             shape = CircleShape,
-                            color = if (emoji == em) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
+                            color = if (emoji == em) PastelTokens.TintLavenderBg else PastelTokens.BgSoftLavender,
                             border = BorderStroke(
-                                1.dp,
-                                if (emoji == em) MaterialTheme.colorScheme.primary else Color.Transparent
+                                1.2.dp,
+                                if (emoji == em) PastelTokens.RoyalPurple else PastelTokens.CardBorder
                             ),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(40.dp)
                                 .clickable { emoji = em }
                         ) {
@@ -1853,12 +2072,13 @@ private fun AdventureMissionTypeEditorDialog(
                     Text(
                         text = "Gameplay Format",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        color = PastelTokens.DeepIndigoText
                     )
                     Text(
                         text = "Choose how students play missions of this type:",
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = PastelTokens.MidVioletText
                     )
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -1866,8 +2086,9 @@ private fun AdventureMissionTypeEditorDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         AdventureMissionType.values().forEach { engine ->
+                            val isSel = baseType == engine
                             FilterChip(
-                                selected = baseType == engine,
+                                selected = isSel,
                                 onClick = { baseType = engine },
                                 label = {
                                     Text(
@@ -1875,6 +2096,13 @@ private fun AdventureMissionTypeEditorDialog(
                                         fontSize = 11.sp
                                     )
                                 },
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSel,
+                                    borderColor = PastelTokens.CardBorderStrong,
+                                    selectedBorderColor = PastelTokens.RoyalPurple
+                                ),
+                                colors = adventureChipColors(),
                                 modifier = Modifier.testTag("adventure_mission_base_type_${engine.name.lowercase()}")
                             )
                         }
@@ -1884,7 +2112,7 @@ private fun AdventureMissionTypeEditorDialog(
                 errorMsg?.let { err ->
                     Text(
                         text = err,
-                        color = MaterialTheme.colorScheme.error,
+                        color = Color(0xFFBE123C),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1901,6 +2129,8 @@ private fun AdventureMissionTypeEditorDialog(
                         onSave(clean, emoji.trim().ifBlank { baseType.emoji }, baseType)
                     }
                 },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("adventure_mission_type_save_btn")
@@ -1913,7 +2143,7 @@ private fun AdventureMissionTypeEditorDialog(
                 onClick = onDismiss,
                 modifier = Modifier.defaultMinSize(minHeight = 48.dp)
             ) {
-                Text("Cancel")
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -1941,10 +2171,11 @@ fun TeacherAdventureProgressTracker(
 
     Column(modifier = modifier.fillMaxSize()) {
         // Mode Selector: Student Progress vs Manage Worlds & Games
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0xFF0F1538),
-            border = BorderStroke(1.dp, Color(0xFF2B3466)),
+        PastelGlassCard(
+            shape = RoundedCornerShape(16.dp),
+            borderColor = PastelTokens.CardBorderStrong,
+            borderWidth = 1.dp,
+            elevation = 4.dp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Row(
@@ -1952,9 +2183,9 @@ fun TeacherAdventureProgressTracker(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (trackerTab == "PROGRESS") Color(0xFF7C3AED) else Color.Transparent,
-                    modifier = Modifier.weight(1f).clickable { trackerTab = "PROGRESS" }
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (trackerTab == "PROGRESS") PastelTokens.RoyalPurple else Color.Transparent,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { trackerTab = "PROGRESS" }
                 ) {
                     Row(
                         modifier = Modifier.padding(vertical = 10.dp),
@@ -1965,17 +2196,17 @@ fun TeacherAdventureProgressTracker(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "Student Progress",
-                            fontWeight = if (trackerTab == "PROGRESS") FontWeight.Bold else FontWeight.Medium,
-                            color = if (trackerTab == "PROGRESS") Color.White else Color(0xFF94A3B8),
+                            fontWeight = FontWeight.Bold,
+                            color = if (trackerTab == "PROGRESS") Color.White else PastelTokens.DeepIndigoText,
                             fontSize = 12.sp
                         )
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (trackerTab == "MANAGE") Color(0xFF7C3AED) else Color.Transparent,
-                    modifier = Modifier.weight(1f).clickable { trackerTab = "MANAGE" }
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (trackerTab == "MANAGE") PastelTokens.RoyalPurple else Color.Transparent,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { trackerTab = "MANAGE" }
                 ) {
                     Row(
                         modifier = Modifier.padding(vertical = 10.dp),
@@ -1986,8 +2217,8 @@ fun TeacherAdventureProgressTracker(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             "Manage Games & Worlds",
-                            fontWeight = if (trackerTab == "MANAGE") FontWeight.Bold else FontWeight.Medium,
-                            color = if (trackerTab == "MANAGE") Color.White else Color(0xFF94A3B8),
+                            fontWeight = FontWeight.Bold,
+                            color = if (trackerTab == "MANAGE") Color.White else PastelTokens.DeepIndigoText,
                             fontSize = 12.sp
                         )
                     }
@@ -2009,10 +2240,11 @@ fun TeacherAdventureProgressTracker(
             ) {
         item {
             // Summary Hero Card
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF131A44),
-                border = BorderStroke(1.dp, Color(0xFF38437D)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(20.dp),
+                borderColor = PastelTokens.CardBorderStrong,
+                borderWidth = 1.2.dp,
+                elevation = 6.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -2033,16 +2265,16 @@ fun TeacherAdventureProgressTracker(
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
                                     text = "English Adventure Student Tracker",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
-                                    color = Color.White,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Live Supabase sync across 5 Adventure Worlds",
+                                    text = "Live Supabase sync across ${worlds.size} Adventure Worlds",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF94A3B8),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2051,12 +2283,12 @@ fun TeacherAdventureProgressTracker(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF166534),
-                            border = BorderStroke(1.dp, Color(0xFF4ADE80).copy(alpha = 0.45f))
+                            color = PastelTokens.TintGreenBg,
+                            border = BorderStroke(1.dp, PastelTokens.MintGreen)
                         ) {
                             Text(
-                                text = "SUPABASE SYNCED",
-                                color = Color(0xFF4ADE80),
+                                text = "SYNCED",
+                                color = Color(0xFF065F46),
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
@@ -2072,33 +2304,33 @@ fun TeacherAdventureProgressTracker(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1B2252),
+                            shape = RoundedCornerShape(14.dp),
+                            color = PastelTokens.TintLavenderBg,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Total Students", fontSize = 10.sp, color = Color(0xFF94A3B8))
-                                Text("${reports.size}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color.White)
+                                Text("Total Students", fontSize = 10.sp, color = PastelTokens.MidVioletText)
+                                Text("${reports.size}", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = PastelTokens.DeepIndigoText)
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1B2252),
+                            shape = RoundedCornerShape(14.dp),
+                            color = PastelTokens.TintBlueBg,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Worlds Active", fontSize = 10.sp, color = Color(0xFF94A3B8))
-                                Text("${worlds.size} Worlds", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFF38BDF8))
+                                Text("Worlds Active", fontSize = 10.sp, color = PastelTokens.MidVioletText)
+                                Text("${worlds.size} Worlds", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = PastelTokens.SkyBlueDeep)
                             }
                         }
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1B2252),
+                            shape = RoundedCornerShape(14.dp),
+                            color = PastelTokens.TintPeachBg,
                             modifier = Modifier.weight(1f)
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
-                                Text("Top World", fontSize = 10.sp, color = Color(0xFF94A3B8))
-                                Text("Castle", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFFFACC15))
+                                Text("Top World", fontSize = 10.sp, color = PastelTokens.MidVioletText)
+                                Text("Castle", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Color(0xFFB45309))
                             }
                         }
                     }
@@ -2111,20 +2343,33 @@ fun TeacherAdventureProgressTracker(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search student name...", fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                placeholder = { Text("Search student name...", fontSize = 12.5.sp) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp)) },
+                textStyle = adventureFieldStyle,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = PastelTokens.DeepIndigoText,
+                    unfocusedTextColor = PastelTokens.DeepIndigoText,
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+                    focusedBorderColor = PastelTokens.RoyalPurple,
+                    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                    cursorColor = PastelTokens.RoyalPurple,
+                    focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+                    unfocusedPlaceholderColor = PastelTokens.MutedLavenderText
+                ),
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         // Student Progress Cards
         items(filtered) { report ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF101538),
-                border = BorderStroke(1.dp, Color(0xFF283262)),
+            PastelGlassCard(
+                shape = RoundedCornerShape(18.dp),
+                borderColor = PastelTokens.CardBorder,
+                borderWidth = 1.dp,
+                elevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -2145,7 +2390,7 @@ fun TeacherAdventureProgressTracker(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF1E2652),
+                                color = PastelTokens.TintLavenderBg,
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -2156,16 +2401,16 @@ fun TeacherAdventureProgressTracker(
                             Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Text(
                                     text = report.studentName,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.5.sp,
-                                    color = Color.White,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${report.className} • Current: ${report.currentWorld}",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF38BDF8),
+                                    color = PastelTokens.RoyalPurple,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -2175,12 +2420,12 @@ fun TeacherAdventureProgressTracker(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1E2652),
-                            border = BorderStroke(1.dp, Color(0xFFFACC15).copy(alpha = 0.5f))
+                            color = PastelTokens.TintPeachBg,
+                            border = BorderStroke(1.dp, PastelTokens.SunnyGold.copy(alpha = 0.7f))
                         ) {
                             Text(
                                 "⭐ ${report.totalStars} Stars",
-                                color = Color(0xFFFACC15),
+                                color = Color(0xFFB45309),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -2198,13 +2443,13 @@ fun TeacherAdventureProgressTracker(
                             Text(
                                 "Levels Cleared: ${report.completedLevelsCount} / ${report.totalLevelsCount}",
                                 fontSize = 11.sp,
-                                color = Color(0xFFCBD5E1)
+                                color = PastelTokens.MidVioletText
                             )
                             Text(
                                 "${(report.completionPercent * 100).toInt()}%",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF4ADE80)
+                                color = PastelTokens.MintGreenDeep
                             )
                         }
 
@@ -2212,10 +2457,10 @@ fun TeacherAdventureProgressTracker(
                             progress = { report.completionPercent },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = Color(0xFF7C3AED),
-                            trackColor = Color(0xFF1E293B)
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = PastelTokens.RoyalPurple,
+                            trackColor = PastelTokens.BgSoftLavender
                         )
                     }
 
@@ -2227,13 +2472,13 @@ fun TeacherAdventureProgressTracker(
                         Text(
                             "XP: ${report.xpEarned} • Coins: ${report.coinsEarned}",
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8)
+                            color = PastelTokens.MidVioletText
                         )
                         Text(
                             report.lastActiveMission,
                             fontSize = 11.sp,
-                            color = Color(0xFF4ADE80),
-                            fontWeight = FontWeight.Medium
+                            color = PastelTokens.MintGreenDeep,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

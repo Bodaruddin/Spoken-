@@ -123,6 +123,12 @@ fun LoginScreen(
     val supabaseStatus by viewModel.supabaseStatus.collectAsState()
     val isSupabaseReady = supabaseStatus is SupabaseConnectionState.Connected
 
+    val fieldTextStyle = androidx.compose.ui.text.TextStyle(
+        fontFamily = BodyFontFamily,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Medium,
+        color = LoginPastelColors.InkDark
+    )
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = LoginPastelColors.FieldBg,
         unfocusedContainerColor = LoginPastelColors.FieldBg,
@@ -134,7 +140,9 @@ fun LoginScreen(
         focusedLeadingIconColor = LoginPastelColors.AccentPurple,
         unfocusedLeadingIconColor = LoginPastelColors.AccentPurple,
         focusedTrailingIconColor = LoginPastelColors.InkMuted,
-        unfocusedTrailingIconColor = LoginPastelColors.InkMuted
+        unfocusedTrailingIconColor = LoginPastelColors.InkMuted,
+        focusedPlaceholderColor = LoginPastelColors.InkPlaceholder,
+        unfocusedPlaceholderColor = LoginPastelColors.InkPlaceholder
     )
 
     Box(
@@ -347,6 +355,7 @@ fun LoginScreen(
                                         email = it
                                         loginError = null
                                     },
+                                    textStyle = fieldTextStyle,
                                     placeholder = {
                                         Text(
                                             text = "Email or User ID",
@@ -382,6 +391,7 @@ fun LoginScreen(
                                         securityPin = it
                                         loginError = null
                                     },
+                                    textStyle = fieldTextStyle,
                                     placeholder = {
                                         Text(
                                             text = "Security PIN",
@@ -730,6 +740,7 @@ fun LoginScreen(
                                             regName = it
                                             regError = null
                                         },
+                                        textStyle = fieldTextStyle,
                                         placeholder = {
                                             Text(
                                                 "Full Name (e.g. Jordan Smith)",
@@ -759,6 +770,7 @@ fun LoginScreen(
                                             regEmail = it
                                             regError = null
                                         },
+                                        textStyle = fieldTextStyle,
                                         placeholder = {
                                             Text(
                                                 "Email Address",
@@ -803,6 +815,7 @@ fun LoginScreen(
                                                 value = regClass,
                                                 onValueChange = {},
                                                 readOnly = true,
+                                                textStyle = fieldTextStyle,
                                                 trailingIcon = {
                                                     ExposedDropdownMenuDefaults.TrailingIcon(
                                                         expanded = regClassDropdownExpanded
@@ -824,7 +837,8 @@ fun LoginScreen(
 
                                             ExposedDropdownMenu(
                                                 expanded = regClassDropdownExpanded,
-                                                onDismissRequest = { regClassDropdownExpanded = false }
+                                                onDismissRequest = { regClassDropdownExpanded = false },
+                                                modifier = Modifier.background(Color.White)
                                             ) {
                                                 academicClasses.forEach { className ->
                                                     val isSelected = regClass == className
@@ -834,7 +848,7 @@ fun LoginScreen(
                                                                 text = className,
                                                                 fontFamily = BodyFontFamily,
                                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                                color = if (isSelected) LoginPastelColors.AccentPurple else MaterialTheme.colorScheme.onSurface
+                                                                color = if (isSelected) LoginPastelColors.AccentPurple else LoginPastelColors.InkDark
                                                             )
                                                         },
                                                         leadingIcon = {
@@ -865,6 +879,7 @@ fun LoginScreen(
                                             regPin = it
                                             regError = null
                                         },
+                                        textStyle = fieldTextStyle,
                                         placeholder = {
                                             Text(
                                                 "Set Security PIN (4-6 digits)",
@@ -903,6 +918,7 @@ fun LoginScreen(
                                             regConfirmPin = it
                                             regError = null
                                         },
+                                        textStyle = fieldTextStyle,
                                         placeholder = {
                                             Text(
                                                 "Confirm Security PIN",

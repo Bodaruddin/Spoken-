@@ -5,7 +5,6 @@ package com.example.ui.screens.teacher
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,8 +37,8 @@ import androidx.compose.ui.window.Dialog
 import com.example.data.model.VocabularyActivityType
 import com.example.data.model.VocabularyModeConfig
 import com.example.data.model.WordMatchChallenge
-import com.example.ui.theme.CoralAccent
-import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.PastelGlassCard
+import com.example.ui.theme.PastelTokens
 
 fun formatVocabularyChallengeCardContent(item: WordMatchChallenge): Triple<String, String, String> {
     val type = VocabularyActivityType.fromName(item.activityType)
@@ -69,6 +69,21 @@ fun formatVocabularyChallengeCardContent(item: WordMatchChallenge): Triple<Strin
 }
 
 @Composable
+private fun vocabPastelFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = PastelTokens.DeepIndigoText,
+    unfocusedTextColor = PastelTokens.DeepIndigoText,
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+    focusedBorderColor = PastelTokens.RoyalPurple,
+    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+    focusedLabelColor = PastelTokens.RoyalPurple,
+    unfocusedLabelColor = PastelTokens.MidVioletText,
+    cursorColor = PastelTokens.RoyalPurple,
+    focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+    unfocusedPlaceholderColor = PastelTokens.MutedLavenderText
+)
+
+@Composable
 fun TeacherVocabularyChallengeManagementHeader(
     modeConfigs: List<VocabularyModeConfig>,
     allChallenges: List<WordMatchChallenge>,
@@ -86,11 +101,12 @@ fun TeacherVocabularyChallengeManagementHeader(
             .testTag("teacher_vocab_management_header"),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Expandable 5 Activity Modes Control Card
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A).copy(alpha = 0.95f)),
-            border = BorderStroke(1.2.dp, Color(0xFFA855F7).copy(alpha = 0.6f)),
+        // Expandable Activity Modes Control Card
+        PastelGlassCard(
+            shape = RoundedCornerShape(20.dp),
+            borderColor = PastelTokens.CardBorderStrong,
+            borderWidth = 1.2.dp,
+            elevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -115,10 +131,12 @@ fun TeacherVocabularyChallengeManagementHeader(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    Brush.linearGradient(listOf(Color(0xFF8B5CF6), Color(0xFFEC4899)))
+                                    Brush.linearGradient(
+                                        listOf(PastelTokens.VibrantViolet, PastelTokens.CandyPink)
+                                    )
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -133,21 +151,21 @@ fun TeacherVocabularyChallengeManagementHeader(
                             Text(
                                 text = "Manage ${modeConfigs.size} Activity Modes",
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
-                                color = Color.White
+                                fontSize = 14.5.sp,
+                                color = PastelTokens.DeepIndigoText
                             )
                             val activeCount = modeConfigs.count { it.isEnabled }
                             Text(
                                 text = "$activeCount of ${modeConfigs.size} modes active on Student Portal",
-                                fontSize = 11.sp,
-                                color = Color(0xFFC4B5FD)
+                                fontSize = 11.5.sp,
+                                color = PastelTokens.MidVioletText
                             )
                         }
                     }
                     Icon(
                         imageVector = if (modesExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                         contentDescription = if (modesExpanded) "Collapse modes" else "Expand modes",
-                        tint = Color(0xFFE9D5FF)
+                        tint = PastelTokens.RoyalPurple
                     )
                 }
 
@@ -161,16 +179,16 @@ fun TeacherVocabularyChallengeManagementHeader(
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = when {
-                                    isModeSelected -> Color(0xFF241B57)
-                                    cfg.isEnabled -> Color(0xFF17133B)
-                                    else -> Color(0xFF0B1120)
+                                    isModeSelected -> PastelTokens.TintLavenderBg
+                                    cfg.isEnabled -> Color.White
+                                    else -> PastelTokens.BgSoftLavender.copy(alpha = 0.55f)
                                 },
                                 border = BorderStroke(
                                     if (isModeSelected) 1.5.dp else 1.dp,
                                     when {
-                                        isModeSelected -> Color(0xFFA855F7)
-                                        cfg.isEnabled -> Color(0xFF6366F1).copy(alpha = 0.6f)
-                                        else -> Color(0xFF334155)
+                                        isModeSelected -> PastelTokens.RoyalPurple
+                                        cfg.isEnabled -> PastelTokens.CardBorderStrong
+                                        else -> PastelTokens.CardBorder
                                     }
                                 ),
                                 modifier = Modifier
@@ -205,14 +223,14 @@ fun TeacherVocabularyChallengeManagementHeader(
                                                 text = cfg.title,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.sp,
-                                                color = if (cfg.isEnabled) Color.White else Color(0xFF94A3B8),
+                                                color = if (cfg.isEnabled) PastelTokens.DeepIndigoText else PastelTokens.MutedLavenderText,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
                                                 text = "$itemCount items • ${cfg.questionsPerRound} Qs/round • +${cfg.xpReward} XP",
                                                 fontSize = 11.sp,
-                                                color = if (cfg.isEnabled) Color(0xFF93C5FD) else Color(0xFF64748B)
+                                                color = if (cfg.isEnabled) PastelTokens.MidVioletText else PastelTokens.MutedLavenderText
                                             )
                                         }
                                     }
@@ -226,7 +244,7 @@ fun TeacherVocabularyChallengeManagementHeader(
                                         Icon(
                                             Icons.Filled.Edit,
                                             contentDescription = "Edit ${cfg.title} settings",
-                                            tint = Color(0xFF38BDF8),
+                                            tint = PastelTokens.RoyalPurple,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -234,6 +252,12 @@ fun TeacherVocabularyChallengeManagementHeader(
                                     Switch(
                                         checked = cfg.isEnabled,
                                         onCheckedChange = { checked -> onToggleModeEnabled(cfg, checked) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = PastelTokens.RoyalPurple,
+                                            uncheckedThumbColor = Color.White,
+                                            uncheckedTrackColor = PastelTokens.CardBorderStrong
+                                        ),
                                         modifier = Modifier.testTag("vocab_mode_toggle_${cfg.activityType.name.lowercase()}")
                                     )
                                 }
@@ -261,11 +285,17 @@ fun TeacherVocabularyChallengeManagementHeader(
                             fontWeight = FontWeight.Bold
                         )
                     },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isAll,
+                        borderColor = PastelTokens.CardBorderStrong,
+                        selectedBorderColor = PastelTokens.RoyalPurple
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF0284C7),
+                        selectedContainerColor = PastelTokens.RoyalPurple,
                         selectedLabelColor = Color.White,
-                        containerColor = Color(0xFF0F172A),
-                        labelColor = Color(0xFFCBD5E1)
+                        containerColor = Color.White,
+                        labelColor = PastelTokens.DeepIndigoText
                     ),
                     modifier = Modifier.testTag("teacher_vocab_filter_all")
                 )
@@ -285,11 +315,17 @@ fun TeacherVocabularyChallengeManagementHeader(
                             fontWeight = FontWeight.SemiBold
                         )
                     },
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isSel,
+                        borderColor = PastelTokens.CardBorderStrong,
+                        selectedBorderColor = PastelTokens.RoyalPurple
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF7C3AED),
+                        selectedContainerColor = PastelTokens.RoyalPurple,
                         selectedLabelColor = Color.White,
-                        containerColor = Color(0xFF0F172A),
-                        labelColor = Color(0xFFCBD5E1)
+                        containerColor = Color.White,
+                        labelColor = PastelTokens.DeepIndigoText
                     ),
                     modifier = Modifier.testTag("teacher_vocab_filter_${type.name.lowercase()}")
                 )
@@ -310,11 +346,14 @@ fun VocabularyChallengeModeConfigDialog(
     var xpRewardText by remember(config) { mutableStateOf(config.xpReward.toString()) }
     var isEnabled by remember(config) { mutableStateOf(config.isEnabled) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val fieldColors = vocabPastelFieldColors()
+    val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("vocab_mode_config_dialog")
@@ -327,19 +366,28 @@ fun VocabularyChallengeModeConfigDialog(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(config.activityType.emoji, fontSize = 24.sp)
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(PastelTokens.TintLavenderBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(config.activityType.emoji, fontSize = 22.sp)
+                    }
                     Column {
                         Text(
                             text = "Configure ${config.activityType.title}",
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp
+                            fontSize = 17.sp,
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             text = "Customize round length, XP reward, and visibility",
                             fontSize = 11.5.sp,
-                            color = Color.Gray
+                            color = PastelTokens.MidVioletText
                         )
                     }
                 }
@@ -351,6 +399,9 @@ fun VocabularyChallengeModeConfigDialog(
                         errorMsg = null
                     },
                     label = { Text("Activity Title") },
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -361,6 +412,9 @@ fun VocabularyChallengeModeConfigDialog(
                     value = subtitle,
                     onValueChange = { subtitle = it },
                     label = { Text("Student Subtitle / Description") },
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -376,6 +430,9 @@ fun VocabularyChallengeModeConfigDialog(
                             errorMsg = null
                         },
                         label = { Text("Questions/Round") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -390,6 +447,9 @@ fun VocabularyChallengeModeConfigDialog(
                             errorMsg = null
                         },
                         label = { Text("XP Reward") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier
@@ -398,25 +458,54 @@ fun VocabularyChallengeModeConfigDialog(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.BgSoftLavender.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, PastelTokens.CardBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Visible in Student Portal",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
-                    )
-                    Switch(
-                        checked = isEnabled,
-                        onCheckedChange = { isEnabled = it },
-                        modifier = Modifier.testTag("vocab_mode_dialog_enabled_switch")
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Visible in Student Portal",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = PastelTokens.DeepIndigoText
+                        )
+                        Switch(
+                            checked = isEnabled,
+                            onCheckedChange = { isEnabled = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = PastelTokens.RoyalPurple,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = PastelTokens.CardBorderStrong
+                            ),
+                            modifier = Modifier.testTag("vocab_mode_dialog_enabled_switch")
+                        )
+                    }
                 }
 
                 errorMsg?.let { err ->
-                    Text(err, color = CoralAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            err,
+                            color = Color(0xFFBE123C),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
 
                 Row(
@@ -425,11 +514,14 @@ fun VocabularyChallengeModeConfigDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel")
+                        Text("Cancel", fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = {
@@ -451,12 +543,17 @@ fun VocabularyChallengeModeConfigDialog(
                                 )
                             }
                         },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PastelTokens.RoyalPurple,
+                            contentColor = Color.White
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("vocab_mode_save_btn")
                     ) {
-                        Text("Save Mode", fontWeight = FontWeight.Bold)
+                        Text("Save Mode", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
@@ -501,6 +598,8 @@ fun VocabularyChallengeEditorDialog(
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val quickEmojis = listOf("🍎", "🔭", "🧭", "🌋", "🏆", "🗼", "🦋", "📚", "🚀", "🎨", "🌍", "🎸")
+    val fieldColors = vocabPastelFieldColors()
+    val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
 
     fun resetFieldsForNext() {
         word = ""
@@ -573,8 +672,9 @@ fun VocabularyChallengeEditorDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("vocab_challenge_editor_dialog")
@@ -588,7 +688,8 @@ fun VocabularyChallengeEditorDialog(
                 Text(
                     text = if (initialItem == null) "Add Vocabulary Challenge Item" else "Edit Vocabulary Challenge Item",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
+                    color = PastelTokens.DeepIndigoText
                 )
 
                 if (initialItem == null && onOpenBulkImport != null) {
@@ -604,7 +705,7 @@ fun VocabularyChallengeEditorDialog(
                     text = "Select Activity Mode",
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
-                    color = Color.Gray
+                    color = PastelTokens.MidVioletText
                 )
 
                 FlowRow(
@@ -621,8 +722,20 @@ fun VocabularyChallengeEditorDialog(
                                 errorMsg = null
                             },
                             label = {
-                                Text("${type.emoji} ${type.title}", fontSize = 11.5.sp)
+                                Text("${type.emoji} ${type.title}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                             },
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = isSel,
+                                borderColor = PastelTokens.CardBorderStrong,
+                                selectedBorderColor = PastelTokens.RoyalPurple
+                            ),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = PastelTokens.RoyalPurple,
+                                selectedLabelColor = Color.White,
+                                containerColor = PastelTokens.BgSoftLavender,
+                                labelColor = PastelTokens.DeepIndigoText
+                            ),
                             modifier = Modifier.testTag("vocab_editor_type_${type.name.lowercase()}")
                         )
                     }
@@ -636,6 +749,9 @@ fun VocabularyChallengeEditorDialog(
                     },
                     label = { Text("English Word *") },
                     placeholder = { Text("e.g., Telescope, Eloquent, Ancient") },
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -649,6 +765,9 @@ fun VocabularyChallengeEditorDialog(
                         value = pictureEmoji,
                         onValueChange = { pictureEmoji = it },
                         label = { Text("Picture / Visual Emoji") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -659,13 +778,14 @@ fun VocabularyChallengeEditorDialog(
                         items(quickEmojis) { em ->
                             Surface(
                                 shape = CircleShape,
-                                color = if (pictureEmoji == em) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant,
+                                color = if (pictureEmoji == em) PastelTokens.TintLavenderBg
+                                else PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (pictureEmoji == em) MaterialTheme.colorScheme.primary else Color.Transparent
+                                    1.2.dp,
+                                    if (pictureEmoji == em) PastelTokens.RoyalPurple else PastelTokens.CardBorder
                                 ),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .size(44.dp)
                                     .clickable { pictureEmoji = em }
                             ) {
@@ -686,6 +806,9 @@ fun VocabularyChallengeEditorDialog(
                         },
                         label = { Text("Correct Synonym *") },
                         placeholder = { Text("Word with same/similar meaning") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -720,6 +843,9 @@ fun VocabularyChallengeEditorDialog(
                                 }
                             )
                         },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -736,6 +862,9 @@ fun VocabularyChallengeEditorDialog(
                         },
                         label = { Text("Scramble Clue / Hint *") },
                         placeholder = { Text("Clue shown while unscrambling tiles") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         maxLines = 2,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -756,6 +885,9 @@ fun VocabularyChallengeEditorDialog(
                         )
                     },
                     placeholder = { Text("Clear definition shown as feedback or clue") },
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     maxLines = 3,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -768,6 +900,9 @@ fun VocabularyChallengeEditorDialog(
                         onValueChange = { distractorsText = it },
                         label = { Text("Wrong Options (Comma-separated, optional)") },
                         placeholder = { Text("Auto-filled if left blank (up to 3)") },
+                        textStyle = fieldStyle,
+                        colors = fieldColors,
+                        shape = RoundedCornerShape(14.dp),
                         maxLines = 2,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -780,6 +915,9 @@ fun VocabularyChallengeEditorDialog(
                     onValueChange = { category = it },
                     label = { Text("Category") },
                     placeholder = { Text("e.g., Science, Adjectives, Communication") },
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(14.dp),
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -787,16 +925,31 @@ fun VocabularyChallengeEditorDialog(
                 )
 
                 errorMsg?.let { err ->
-                    Text(err, color = CoralAccent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFFE4EC),
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            err,
+                            color = Color(0xFFBE123C),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
                 }
 
                 if (initialItem == null) {
                     OutlinedButton(
                         onClick = { trySubmit(keepOpen = true) },
                         shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.2.dp, PastelTokens.RoyalPurple),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("vocab_editor_save_add_another_btn")
                     ) {
                         Text("Save & Add Another", fontWeight = FontWeight.Bold)
@@ -810,19 +963,24 @@ fun VocabularyChallengeEditorDialog(
                     OutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel")
+                        Text("Cancel", fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = { trySubmit(keepOpen = false) },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PastelTokens.MintGreenDeep,
+                            contentColor = Color.White
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("vocab_editor_save_btn")
                     ) {
                         Text(

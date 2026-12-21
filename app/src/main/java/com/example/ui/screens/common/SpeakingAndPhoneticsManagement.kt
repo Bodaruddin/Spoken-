@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +30,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +46,36 @@ import com.example.data.model.VocabularyWord
 import com.example.service.PhoneticsAiEngine
 import com.example.ui.MainViewModel
 import com.example.ui.theme.*
+
+private val speakingFieldTextStyle = TextStyle(
+    color = PastelTokens.DeepIndigoText,
+    fontSize = 14.sp
+)
+
+@Composable
+private fun speakingPastelFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = PastelTokens.DeepIndigoText,
+    unfocusedTextColor = PastelTokens.DeepIndigoText,
+    disabledTextColor = PastelTokens.MutedLavenderText,
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+    focusedBorderColor = PastelTokens.RoyalPurple,
+    unfocusedBorderColor = PastelTokens.CardBorderStrong,
+    focusedLabelColor = PastelTokens.RoyalPurple,
+    unfocusedLabelColor = PastelTokens.MidVioletText,
+    focusedPlaceholderColor = PastelTokens.MutedLavenderText,
+    unfocusedPlaceholderColor = PastelTokens.MutedLavenderText,
+    cursorColor = PastelTokens.RoyalPurple,
+    focusedLeadingIconColor = PastelTokens.RoyalPurple,
+    unfocusedLeadingIconColor = PastelTokens.MidVioletText,
+    focusedTrailingIconColor = PastelTokens.MidVioletText,
+    unfocusedTrailingIconColor = PastelTokens.MutedLavenderText
+)
+
+private val DestructiveRed = Color(0xFFBE123C)
+private val DestructiveBg = Color(0xFFFFE4EC)
+private val SuccessDeep = Color(0xFF065F46)
+private val WarningDeep = Color(0xFF92400E)
 
 enum class SpeakingManageTab(val title: String, val emoji: String) {
     SPEAKING_PROMPTS("Conversation Topics", "💬"),
@@ -107,12 +140,12 @@ fun SpeakingAndPhoneticsManagement(
             .fillMaxSize()
             .testTag("speaking_phonetics_management_screen")
     ) {
-        // Management Header Banner (Sleek Cosmic Glassmorphic Card)
+        // Management Header Banner (Pastel Frosted Glass Card)
         Surface(
             shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-            color = Color(0xFF0D1333).copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, Color(0xFF4F46E5).copy(alpha = 0.45f)),
-            shadowElevation = 4.dp,
+            color = Color.White.copy(alpha = 0.94f),
+            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+            shadowElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -130,9 +163,7 @@ fun SpeakingAndPhoneticsManagement(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF6366F1), Color(0xFF9333EA)))
-                            )
+                            .background(PastelTokens.PrimaryPurpleGrad)
                             .padding(1.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -146,7 +177,7 @@ fun SpeakingAndPhoneticsManagement(
                             text = "AI Speaking & Phonetics",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.5.sp,
-                            color = Color.White,
+                            color = PastelTokens.DeepIndigoText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -154,19 +185,18 @@ fun SpeakingAndPhoneticsManagement(
                             text = if (userRole == Role.ADMIN) "Global Curriculum & Speech Admin"
                             else "Teacher Speech Course Management",
                             fontSize = 11.sp,
-                            color = Color(0xFF94A3B8),
+                            color = PastelTokens.MidVioletText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    // Contextual New Button (Glowing gradient pill, never wraps)
+                    // Contextual New Button (Purple gradient pill)
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(
-                                Brush.horizontalGradient(listOf(Color(0xFF2563EB), Color(0xFF7C3AED)))
-                            )
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(PastelTokens.PrimaryPurpleGrad)
                             .clickable {
                                 when (currentTab) {
                                     SpeakingManageTab.SPEAKING_PROMPTS -> showCreatePromptDialog = true
@@ -175,7 +205,7 @@ fun SpeakingAndPhoneticsManagement(
                                     SpeakingManageTab.ENGLISH_ADVENTURE -> { /* Handled in AdventureWorldsManagementList */ }
                                 }
                             }
-                            .padding(horizontal = 13.dp, vertical = 10.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
                             .testTag("create_item_button"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -206,12 +236,13 @@ fun SpeakingAndPhoneticsManagement(
                     }
                 }
 
-                // Segmented Tab Selector (Clean LazyRow so count badges never clip on screen edge)
+                // Segmented Tab Selector (Frosted lavender pill track)
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF070B22))
+                        .background(PastelTokens.BgSoftLavender)
+                        .border(1.dp, PastelTokens.CardBorder, RoundedCornerShape(14.dp))
                         .padding(vertical = 4.dp),
                     contentPadding = PaddingValues(horizontal = 5.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -227,18 +258,19 @@ fun SpeakingAndPhoneticsManagement(
                         }
                         Surface(
                             shape = RoundedCornerShape(11.dp),
-                            color = if (isSelected) Color(0xFF2563EB) else Color(0xFF141B41).copy(alpha = 0.65f),
+                            color = if (isSelected) PastelTokens.RoyalPurple else Color.White,
                             border = BorderStroke(
                                 1.dp,
-                                if (isSelected) Color(0xFF60A5FA) else Color(0xFF312E81).copy(alpha = 0.55f)
+                                if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
                             ),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(11.dp))
                                 .clickable { currentTab = tab }
                                 .testTag("manage_tab_${tab.name.lowercase()}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -247,8 +279,8 @@ fun SpeakingAndPhoneticsManagement(
                                 Text(
                                     text = tab.title,
                                     fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -258,7 +290,7 @@ fun SpeakingAndPhoneticsManagement(
                                         .clip(CircleShape)
                                         .background(
                                             if (isSelected) Color.White.copy(alpha = 0.24f)
-                                            else Color(0xFF312E81).copy(alpha = 0.85f)
+                                            else PastelTokens.TintLavenderBg
                                         )
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
@@ -266,7 +298,7 @@ fun SpeakingAndPhoneticsManagement(
                                         text = "$count",
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else Color(0xFF93C5FD),
+                                        color = if (isSelected) Color.White else PastelTokens.RoyalPurple,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -282,24 +314,28 @@ fun SpeakingAndPhoneticsManagement(
         AnimatedVisibility(visible = toastMessage != null) {
             toastMessage?.let { msg ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFDCFCE7),
-                    border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.3f)),
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreen),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(16.dp))
-                            Text(msg, color = EmeraldSuccess, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = SuccessDeep, modifier = Modifier.size(16.dp))
+                            Text(msg, color = SuccessDeep, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
-                        IconButton(onClick = { toastMessage = null }, modifier = Modifier.size(20.dp)) {
-                            Icon(Icons.Filled.Close, contentDescription = null, tint = EmeraldSuccess, modifier = Modifier.size(14.dp))
+                        IconButton(onClick = { toastMessage = null }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = SuccessDeep, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -410,8 +446,12 @@ fun SpeakingAndPhoneticsManagement(
     vocabToDelete?.let { vocab ->
         AlertDialog(
             onDismissRequest = { vocabToDelete = null },
-            title = { Text("Delete Vocabulary Word?", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to remove '${vocab.word}' (${vocab.assameseMeaning}) from the academy dictionary?") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete Vocabulary Word?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
+            text = { Text("Are you sure you want to remove '${vocab.word}' (${vocab.assameseMeaning}) from the academy dictionary?", color = PastelTokens.MidVioletText) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -419,14 +459,19 @@ fun SpeakingAndPhoneticsManagement(
                         vocabToDelete = null
                         toastMessage = "Word deleted from dictionary."
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { vocabToDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { vocabToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -518,10 +563,15 @@ fun SpeakingAndPhoneticsManagement(
     weekToDelete?.let { wk ->
         AlertDialog(
             onDismissRequest = { weekToDelete = null },
-            title = { Text("Delete ${wk.title}?", fontWeight = FontWeight.Bold) },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete ${wk.title}?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
             text = {
                 Text(
-                    "Remove '${wk.title}' (Week ${wk.weekNumber})? Any speaking topics assigned to it will be safely moved to Week 1."
+                    "Remove '${wk.title}' (Week ${wk.weekNumber})? Any speaking topics assigned to it will be safely moved to Week 1.",
+                    color = PastelTokens.MidVioletText
                 )
             },
             confirmButton = {
@@ -534,14 +584,19 @@ fun SpeakingAndPhoneticsManagement(
                         weekToDelete = null
                         toastMessage = "'${wk.title}' removed; topics moved to Week 1."
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { weekToDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { weekToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -551,8 +606,12 @@ fun SpeakingAndPhoneticsManagement(
     promptToDelete?.let { prompt ->
         AlertDialog(
             onDismissRequest = { promptToDelete = null },
-            title = { Text("Delete Speaking Prompt?", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to remove '${prompt.title}'? Students will no longer see this prompt in daily challenges.") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete Speaking Prompt?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
+            text = { Text("Are you sure you want to remove '${prompt.title}'? Students will no longer see this prompt in daily challenges.", color = PastelTokens.MidVioletText) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -560,14 +619,19 @@ fun SpeakingAndPhoneticsManagement(
                         promptToDelete = null
                         toastMessage = "Speaking prompt deleted."
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { promptToDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { promptToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -604,8 +668,12 @@ fun SpeakingAndPhoneticsManagement(
     drillToDelete?.let { drill ->
         AlertDialog(
             onDismissRequest = { drillToDelete = null },
-            title = { Text("Delete Phonetic Drill?", fontWeight = FontWeight.Bold) },
-            text = { Text("Are you sure you want to delete '${drill.wordOrSentence}' from the pronunciation curriculum?") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete Phonetic Drill?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
+            text = { Text("Are you sure you want to delete '${drill.wordOrSentence}' from the pronunciation curriculum?", color = PastelTokens.MidVioletText) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -613,14 +681,19 @@ fun SpeakingAndPhoneticsManagement(
                         drillToDelete = null
                         toastMessage = "Phonetic drill deleted."
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { drillToDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { drillToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -642,8 +715,12 @@ fun SpeakingAndPhoneticsManagement(
     roleplayToDelete?.let { rp ->
         AlertDialog(
             onDismissRequest = { roleplayToDelete = null },
-            title = { Text("Delete Roleplay Scenario?", fontWeight = FontWeight.Bold) },
-            text = { Text("Remove scenario '${rp.title}' from students' speaking hub?") },
+            containerColor = Color.White,
+            titleContentColor = PastelTokens.DeepIndigoText,
+            textContentColor = PastelTokens.MidVioletText,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text("Delete Roleplay Scenario?", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
+            text = { Text("Remove scenario '${rp.title}' from students' speaking hub?", color = PastelTokens.MidVioletText) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -651,14 +728,19 @@ fun SpeakingAndPhoneticsManagement(
                         roleplayToDelete = null
                         toastMessage = "Roleplay deleted."
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.buttonColors(containerColor = DestructiveRed, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { roleplayToDelete = null }) {
-                    Text("Cancel")
+                TextButton(
+                    onClick = { roleplayToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -707,130 +789,146 @@ fun PromptsManagementList(
         // Teacher Milestone Target Management Section (hidden from students)
         if (canManageMilestone) {
             item {
-                Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1038)),
-                border = BorderStroke(1.2.dp, Brush.horizontalGradient(listOf(Color(0xFFEC4899), Color(0xFF8B5CF6)))),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("teacher_nova_milestone_card")
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                PastelGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("teacher_nova_milestone_card"),
+                    shape = RoundedCornerShape(22.dp),
+                    backgroundBrush = PastelTokens.LavenderCardGrad,
+                    borderColor = PastelTokens.SoftViolet
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("🏆", fontSize = 24.sp)
-                            Column {
-                                Text(
-                                    "Nova AI Chatbot Milestone Goal",
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Text(
-                                    "Required conversation turns for students to achieve their milestone trophy",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFC4B5FD)
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("🏆", fontSize = 24.sp)
+                                Column {
+                                    Text(
+                                        "Nova AI Chatbot Milestone Goal",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText
+                                    )
+                                    Text(
+                                        "Required conversation turns for students to achieve their milestone trophy",
+                                        fontSize = 11.sp,
+                                        color = PastelTokens.MidVioletText
+                                    )
+                                }
+                            }
+
+                            // Stepper: [-] [ Target ] [+]
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = PastelTokens.TintPeachBg,
+                                    border = BorderStroke(1.dp, PastelTokens.SunnyGold),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onDecreaseMilestone)
+                                        .testTag("teacher_decrease_milestone_btn")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = WarningDeep)
+                                    }
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, PastelTokens.CardBorderStrong)
+                                ) {
+                                    Text(
+                                        text = "$milestoneTarget Turns",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = PastelTokens.RoyalPurple,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                    )
+                                }
+
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = PastelTokens.TintGreenBg,
+                                    border = BorderStroke(1.dp, PastelTokens.MintGreen),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable(onClick = onIncreaseMilestone)
+                                        .testTag("teacher_increase_milestone_btn")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SuccessDeep)
+                                    }
+                                }
                             }
                         }
 
-                        // Stepper: [-] [ Target ] [+]
+                        // Quick presets row
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            IconButton(
-                                onClick = onDecreaseMilestone,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(Color(0xFF78350F), shape = RoundedCornerShape(8.dp))
-                                    .testTag("teacher_decrease_milestone_btn")
-                            ) {
-                                Text("-", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF2E1B5B),
-                                border = BorderStroke(1.dp, Color(0xFFA855F7))
-                            ) {
-                                Text(
-                                    text = "$milestoneTarget Turns",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFE0E7FF),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                                )
-                            }
-
-                            IconButton(
-                                onClick = onIncreaseMilestone,
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(Color(0xFF047857), shape = RoundedCornerShape(8.dp))
-                                    .testTag("teacher_increase_milestone_btn")
-                            ) {
-                                Text("+", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                        }
-                    }
-
-                    // Quick presets row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            3 to "3 Turns (Quick)",
-                            5 to "5 Turns (Standard)",
-                            8 to "8 Turns (Advanced)",
-                            10 to "10 Turns (Mastery)"
-                        ).forEach { (preset, label) ->
-                            val isSel = milestoneTarget == preset
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSel) Color(0xFF7C3AED) else Color(0xFF281845),
-                                border = BorderStroke(1.dp, if (isSel) Color.White else Color(0xFF4C1D95)),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onSetMilestoneTarget(preset) }
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else Color(0xFFDDD6FE),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    modifier = Modifier.padding(vertical = 6.dp)
-                                )
+                            listOf(
+                                3 to "3 Turns\nQuick",
+                                5 to "5 Turns\nStandard",
+                                8 to "8 Turns\nAdvanced",
+                                10 to "10 Turns\nMastery"
+                            ).forEach { (preset, label) ->
+                                val isSel = milestoneTarget == preset
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSel) PastelTokens.RoyalPurple else Color.White,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onSetMilestoneTarget(preset) }
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        lineHeight = 13.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-        }
 
         // Weekly Challenges Curriculum Manager (Add Week 1, Week 2 Challenge, etc.)
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF15193B)),
-                border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.45f)),
+            PastelGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("teacher_weekly_challenges_card")
+                    .testTag("teacher_weekly_challenges_card"),
+                shape = RoundedCornerShape(22.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -846,25 +944,32 @@ fun PromptsManagementList(
                                 text = "📅 Weekly Challenges",
                                 fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = PastelTokens.DeepIndigoText
                             )
                             Text(
                                 text = "Organize speaking topics into Week 1, 2nd Week Challenge, etc.",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
+                                color = PastelTokens.MidVioletText
                             )
                         }
 
+                        Spacer(Modifier.width(8.dp))
+
                         Button(
                             onClick = onAddWeekClick,
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PurpleAccent),
-                            modifier = Modifier.testTag("teacher_add_week_btn")
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("teacher_add_week_btn")
                         ) {
-                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                             Spacer(Modifier.width(4.dp))
-                            Text("Add Week", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Add Week", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
 
@@ -878,19 +983,22 @@ fun PromptsManagementList(
                         val allSelected = selectedWeekFilter == null
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (allSelected) RoyalBlue else Color(0xFF1E254D),
+                            color = if (allSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
                             border = BorderStroke(
                                 1.dp,
-                                if (allSelected) Color.White.copy(alpha = 0.7f) else Color(0xFF334175)
+                                if (allSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
                             ),
-                            modifier = Modifier.clickable { onSelectWeekFilter(null) }
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onSelectWeekFilter(null) }
                         ) {
                             Text(
                                 text = "All (${prompts.size})",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                color = if (allSelected) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
 
@@ -899,21 +1007,23 @@ fun PromptsManagementList(
                             val countInWeek = prompts.count { it.weekNumber == wk.weekNumber }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSel) Color(0xFF7C3AED) else Color(0xFF1E254D),
+                                color = if (isSel) PastelTokens.VibrantViolet else PastelTokens.BgSoftLavender,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (isSel) Color(0xFFD8B4FE) else Color(0xFF334175)
+                                    if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
                                 ),
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { onSelectWeekFilter(wk.weekNumber) }
                                     .testTag("teacher_week_chip_${wk.weekNumber}")
                             ) {
                                 Text(
                                     text = "${wk.title} ($countInWeek)",
                                     fontSize = 11.5.sp,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
                             }
                         }
@@ -923,13 +1033,13 @@ fun PromptsManagementList(
                     if (activeWeekObj != null) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF0E132F),
-                            border = BorderStroke(1.dp, Color(0xFF313D75))
+                            color = PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -938,38 +1048,32 @@ fun PromptsManagementList(
                                         text = "${activeWeekObj.sectionLabel} • ${activeWeekObj.title}",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFE9D5FF)
+                                        color = PastelTokens.DeepIndigoText
                                     )
                                     Text(
                                         text = activeWeekObj.subtitle,
                                         fontSize = 11.sp,
-                                        color = Color(0xFF94A3B8),
+                                        color = PastelTokens.MidVioletText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    IconButton(
-                                        onClick = { onEditWeekClick(activeWeekObj) },
-                                        modifier = Modifier.size(32.dp)
-                                    ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    IconButton(onClick = { onEditWeekClick(activeWeekObj) }) {
                                         Icon(
                                             Icons.Filled.Edit,
                                             contentDescription = "Edit Week",
-                                            tint = Color(0xFF38BDF8),
-                                            modifier = Modifier.size(16.dp)
+                                            tint = PastelTokens.RoyalPurple,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                     if (activeWeekObj.weekNumber > 1) {
-                                        IconButton(
-                                            onClick = { onDeleteWeekClick(activeWeekObj) },
-                                            modifier = Modifier.size(32.dp)
-                                        ) {
+                                        IconButton(onClick = { onDeleteWeekClick(activeWeekObj) }) {
                                             Icon(
                                                 Icons.Filled.Delete,
                                                 contentDescription = "Delete Week",
-                                                tint = CoralAccent,
-                                                modifier = Modifier.size(16.dp)
+                                                tint = DestructiveRed,
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
@@ -985,24 +1089,18 @@ fun PromptsManagementList(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search speaking prompts...", fontSize = 13.sp, color = Color(0xFF94A3B8), maxLines = 1) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(20.dp)) },
+                placeholder = { Text("Search speaking prompts...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText, maxLines = 1) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(20.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Clear search", tint = Color(0xFF94A3B8), modifier = Modifier.size(16.dp))
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Clear search", tint = PastelTokens.MidVioletText, modifier = Modifier.size(18.dp))
                         }
                     }
                 },
                 shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(0xFF38BDF8),
-                    unfocusedBorderColor = Color(0xFF3B4380),
-                    focusedContainerColor = Color(0xFF0D1433),
-                    unfocusedContainerColor = Color(0xFF0D1433).copy(alpha = 0.85f),
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                ),
+                textStyle = speakingFieldTextStyle,
+                colors = speakingPastelFieldColors(),
                 singleLine = true,
                 maxLines = 1,
                 modifier = Modifier
@@ -1013,11 +1111,9 @@ fun PromptsManagementList(
 
         if (filtered.isEmpty()) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF0D1333),
-                    border = BorderStroke(1.dp, Color(0xFF312E81).copy(alpha = 0.6f)),
-                    modifier = Modifier.fillMaxWidth()
+                PastelGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
                     Box(
                         modifier = Modifier
@@ -1031,8 +1127,9 @@ fun PromptsManagementList(
                             } else {
                                 "No speaking prompts found. Tap '+ New Topic' to add one."
                             },
-                            color = Color(0xFF94A3B8),
-                            fontSize = 13.sp
+                            color = PastelTokens.MidVioletText,
+                            fontSize = 13.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -1040,21 +1137,18 @@ fun PromptsManagementList(
         }
 
         items(filtered, key = { it.id }) { prompt ->
-            val levelColor = when (prompt.difficultyLevel) {
-                "Beginner" -> EmeraldSuccess
-                "Advanced" -> CoralAccent
-                else -> Color(0xFFC084FC)
+            val (levelBg, levelBorder, levelInk) = when (prompt.difficultyLevel) {
+                "Beginner" -> Triple(PastelTokens.TintGreenBg, PastelTokens.MintGreen, SuccessDeep)
+                "Advanced" -> Triple(DestructiveBg, PastelTokens.SoftCoral, DestructiveRed)
+                else -> Triple(PastelTokens.TintLavenderBg, PastelTokens.SoftViolet, PastelTokens.RoyalPurple)
             }
             val effectiveMilestone = if (prompt.milestoneTurns > 0) prompt.milestoneTurns else milestoneTarget
 
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1333).copy(alpha = 0.96f), contentColor = Color.White),
-                border = BorderStroke(1.1.dp, Color(0xFF6366F1).copy(alpha = 0.45f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            PastelGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("prompt_card_${prompt.id}")
+                    .testTag("prompt_card_${prompt.id}"),
+                shape = RoundedCornerShape(22.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -1062,7 +1156,7 @@ fun PromptsManagementList(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Metadata Pills — FlowRow guarantees horizontal chips with ZERO vertical text squishing
+                    // Metadata Pills
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1070,14 +1164,14 @@ fun PromptsManagementList(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF312E81).copy(alpha = 0.75f),
-                            border = BorderStroke(0.8.dp, Color(0xFF818CF8).copy(alpha = 0.55f))
+                            color = PastelTokens.BgSoftLavender,
+                            border = BorderStroke(0.8.dp, PastelTokens.CardBorderStrong)
                         ) {
                             Text(
                                 text = "W${prompt.weekNumber}",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFC7D2FE),
+                                color = PastelTokens.RoyalPurple,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1086,14 +1180,14 @@ fun PromptsManagementList(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF172554),
-                            border = BorderStroke(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.45f))
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(0.8.dp, PastelTokens.SkyBlue.copy(alpha = 0.5f))
                         ) {
                             Text(
                                 text = prompt.category,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7DD3FC),
+                                color = PastelTokens.SkyBlueDeep,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
@@ -1103,14 +1197,14 @@ fun PromptsManagementList(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = levelColor.copy(alpha = 0.16f),
-                            border = BorderStroke(0.8.dp, levelColor.copy(alpha = 0.5f))
+                            color = levelBg,
+                            border = BorderStroke(0.8.dp, levelBorder)
                         ) {
                             Text(
                                 text = prompt.difficultyLevel,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = levelColor,
+                                color = levelInk,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1119,14 +1213,14 @@ fun PromptsManagementList(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF2E1065).copy(alpha = 0.85f),
-                            border = BorderStroke(0.8.dp, Color(0xFFA855F7).copy(alpha = 0.5f))
+                            color = PastelTokens.TintLavenderBg,
+                            border = BorderStroke(0.8.dp, PastelTokens.SoftViolet)
                         ) {
                             Text(
                                 text = "🏆 $effectiveMilestone turns",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFD8B4FE),
+                                color = PastelTokens.RoyalPurple,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1135,8 +1229,8 @@ fun PromptsManagementList(
 
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF1E293B),
-                            border = BorderStroke(0.8.dp, Color(0xFF475569).copy(alpha = 0.7f))
+                            color = Color.White,
+                            border = BorderStroke(0.8.dp, PastelTokens.CardBorderStrong)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -1147,13 +1241,13 @@ fun PromptsManagementList(
                                     Icons.Rounded.Timer,
                                     contentDescription = null,
                                     modifier = Modifier.size(12.dp),
-                                    tint = Color(0xFF94A3B8)
+                                    tint = PastelTokens.MidVioletText
                                 )
                                 Text(
                                     text = "Min ${prompt.minSpeakingSeconds}s",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFCBD5E1),
+                                    color = PastelTokens.MidVioletText,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -1161,7 +1255,7 @@ fun PromptsManagementList(
                         }
                     }
 
-                    // Topic Title with glowing icon badge
+                    // Topic Title with lavender icon badge
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1171,8 +1265,8 @@ fun PromptsManagementList(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF17204A))
-                                .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                                .background(PastelTokens.BgSoftLavender)
+                                .border(1.dp, PastelTokens.CardBorderStrong, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(prompt.emoji, fontSize = 20.sp)
@@ -1181,7 +1275,7 @@ fun PromptsManagementList(
                             text = prompt.title,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 16.5.sp,
-                            color = Color.White,
+                            color = PastelTokens.DeepIndigoText,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -1190,16 +1284,16 @@ fun PromptsManagementList(
 
                     // Prompt Question Quote Box
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF070C24),
-                        border = BorderStroke(1.dp, Color(0xFF1E293B)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = PastelTokens.BgSoftLavender.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, PastelTokens.CardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = prompt.question,
                             fontSize = 13.5.sp,
                             lineHeight = 19.sp,
-                            color = Color(0xFFE2E8F0),
+                            color = PastelTokens.DeepIndigoText,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                         )
                     }
@@ -1209,7 +1303,7 @@ fun PromptsManagementList(
                             Text(
                                 text = "Recommended Keywords",
                                 fontSize = 11.sp,
-                                color = Color(0xFF94A3B8),
+                                color = PastelTokens.MidVioletText,
                                 fontWeight = FontWeight.SemiBold
                             )
                             FlowRow(
@@ -1219,13 +1313,13 @@ fun PromptsManagementList(
                                 prompt.recommendedKeywords.forEach { kw ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = EmeraldSuccess.copy(alpha = 0.14f),
-                                        border = BorderStroke(0.8.dp, EmeraldSuccess.copy(alpha = 0.35f))
+                                        color = PastelTokens.TintGreenBg,
+                                        border = BorderStroke(0.8.dp, PastelTokens.MintGreen.copy(alpha = 0.6f))
                                     ) {
                                         Text(
                                             text = kw,
                                             fontSize = 10.5.sp,
-                                            color = Color(0xFF6EE7B7),
+                                            color = SuccessDeep,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             softWrap = false,
@@ -1240,8 +1334,8 @@ fun PromptsManagementList(
                     if (prompt.followUpTip.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF1A1440),
-                            border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.35f)),
+                            color = PastelTokens.TintLavenderBg,
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -1253,13 +1347,13 @@ fun PromptsManagementList(
                                 Text(
                                     text = "Tip: ${prompt.followUpTip}",
                                     fontSize = 11.5.sp,
-                                    color = Color(0xFFCBD5E1)
+                                    color = PastelTokens.MidVioletText
                                 )
                             }
                         }
                     }
 
-                    HorizontalDivider(color = Color(0xFF1E293B))
+                    HorizontalDivider(color = PastelTokens.CardBorder)
 
                     // Action Bar: Listen TTS | Edit + Delete
                     Row(
@@ -1269,30 +1363,30 @@ fun PromptsManagementList(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF0C2444),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                            color = PastelTokens.TintBlueBg,
+                            border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.6f)),
                             modifier = Modifier
-                                .height(38.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { onSpeakAudio(prompt.question) }
                                 .testTag("prompt_listen_tts_${prompt.id}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
                                     Icons.Rounded.VolumeUp,
                                     contentDescription = "Listen TTS",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = PastelTokens.SkyBlueDeep,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = "Listen TTS",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFBAE6FD),
+                                    color = PastelTokens.SkyBlueDeep,
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -1305,30 +1399,30 @@ fun PromptsManagementList(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF2E1065),
-                                border = BorderStroke(1.dp, Color(0xFFA855F7).copy(alpha = 0.6f)),
+                                color = PastelTokens.TintLavenderBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftViolet),
                                 modifier = Modifier
-                                    .height(38.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { onEdit(prompt) }
                                     .testTag("prompt_edit_${prompt.id}")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         Icons.Filled.Edit,
                                         contentDescription = "Edit Topic",
-                                        tint = Color(0xFFD8B4FE),
+                                        tint = PastelTokens.RoyalPurple,
                                         modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Edit",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White,
+                                        color = PastelTokens.RoyalPurple,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -1337,10 +1431,10 @@ fun PromptsManagementList(
 
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF3B0D16),
-                                border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f)),
+                                color = DestructiveBg,
+                                border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { onDelete(prompt) }
                                     .testTag("prompt_delete_${prompt.id}")
@@ -1349,7 +1443,7 @@ fun PromptsManagementList(
                                     Icon(
                                         Icons.Rounded.DeleteOutline,
                                         contentDescription = "Delete Topic",
-                                        tint = Color(0xFFF87171),
+                                        tint = DestructiveRed,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1394,10 +1488,11 @@ fun DrillsManagementList(
     ) {
         // Quick AI Generator Pill suggestions
         item {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth()
+            PastelGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                backgroundBrush = PastelTokens.LavenderCardGrad,
+                borderColor = PastelTokens.CardBorderStrong
             ) {
                 Column(
                     modifier = Modifier.padding(14.dp),
@@ -1408,9 +1503,18 @@ fun DrillsManagementList(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text("✨", fontSize = 16.sp)
-                        Text("1-Tap AI Phonetic Word Importer:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = RoyalBlue)
+                        Text(
+                            "1-Tap AI Phonetic Word Importer:",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = PastelTokens.RoyalPurple
+                        )
                     }
-                    Text("Tap any commonly mispronounced word to immediately auto-generate its IPA transcription and curriculum coaching tips:", fontSize = 11.sp, color = MutedGray)
+                    Text(
+                        "Tap any commonly mispronounced word to immediately auto-generate its IPA transcription and curriculum coaching tips:",
+                        fontSize = 11.sp,
+                        color = PastelTokens.MidVioletText
+                    )
 
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val suggestions = listOf("Phenomenon", "Worcestershire", "Entrepreneur", "Specifically", "Hierarchy", "Comfortable", "Resilience")
@@ -1418,26 +1522,33 @@ fun DrillsManagementList(
                             val alreadyAdded = drills.any { it.wordOrSentence.equals(word, ignoreCase = true) }
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = if (alreadyAdded) MaterialTheme.colorScheme.surfaceVariant else RoyalBlue,
-                                modifier = Modifier.clickable(enabled = !alreadyAdded) { onQuickSearchAdd(word) }
+                                color = if (alreadyAdded) PastelTokens.TintGreenBg else PastelTokens.RoyalPurple,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (alreadyAdded) PastelTokens.MintGreen else PastelTokens.RoyalPurple
+                                ),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(enabled = !alreadyAdded) { onQuickSearchAdd(word) }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         word,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (alreadyAdded) MutedGray else Color.White
+                                        color = if (alreadyAdded) SuccessDeep else Color.White
                                     )
-                                    if (alreadyAdded) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("✓", fontSize = 10.sp, color = EmeraldSuccess)
-                                    } else {
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("+", fontSize = 11.sp, color = Color.White)
-                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        if (alreadyAdded) "✓" else "+",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (alreadyAdded) SuccessDeep else Color.White
+                                    )
                                 }
                             }
                         }
@@ -1452,21 +1563,23 @@ fun DrillsManagementList(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Filter drills by word, sound...", fontSize = 13.sp, color = MutedGray, maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(20.dp)) },
+                    placeholder = { Text("Filter drills by word, sound...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText, maxLines = 1) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(24.dp)) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(Icons.Filled.Clear, contentDescription = "Clear", tint = PastelTokens.MidVioletText, modifier = Modifier.size(18.dp))
                             }
                         }
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     singleLine = true,
                     maxLines = 1,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .heightIn(min = 52.dp)
                         .testTag("drill_search_input")
                 )
 
@@ -1475,17 +1588,23 @@ fun DrillsManagementList(
                     listOf("All", "Easy", "Medium", "Hard").forEach { diff ->
                         val isSel = selectedDiff == diff
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surface,
-                            border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.clickable { selectedDiff = diff }
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSel) PastelTokens.RoyalPurple else Color.White,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selectedDiff = diff }
                         ) {
                             Text(
                                 diff,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -1494,14 +1613,11 @@ fun DrillsManagementList(
         }
 
         items(filtered, key = { it.id }) { drill ->
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1333).copy(alpha = 0.96f), contentColor = Color.White),
-                border = BorderStroke(1.1.dp, Color(0xFF6366F1).copy(alpha = 0.45f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            PastelGlassCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("drill_card_${drill.id}")
+                    .testTag("drill_card_${drill.id}"),
+                shape = RoundedCornerShape(22.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -1518,25 +1634,25 @@ fun DrillsManagementList(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(drill.wordOrSentence, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Color(0xFF7DD3FC))
-                            Text(drill.ipaPhonetic, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = Color(0xFFC4B5FD))
+                            Text(drill.wordOrSentence, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = PastelTokens.DeepIndigoText)
+                            Text(drill.ipaPhonetic, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, color = PastelTokens.RoyalPurple)
                         }
 
-                        val diffColor = when (drill.difficulty.lowercase()) {
-                            "easy" -> EmeraldSuccess
-                            "hard" -> OrangeVibrant
-                            else -> AmberGold
+                        val (diffBg, diffBorder, diffInk) = when (drill.difficulty.lowercase()) {
+                            "easy" -> Triple(PastelTokens.TintGreenBg, PastelTokens.MintGreen, SuccessDeep)
+                            "hard" -> Triple(DestructiveBg, PastelTokens.SoftCoral, DestructiveRed)
+                            else -> Triple(PastelTokens.TintPeachBg, PastelTokens.SunnyGold, WarningDeep)
                         }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = diffColor.copy(alpha = 0.16f),
-                            border = BorderStroke(0.8.dp, diffColor.copy(alpha = 0.5f))
+                            color = diffBg,
+                            border = BorderStroke(0.8.dp, diffBorder)
                         ) {
                             Text(
                                 text = drill.difficulty,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = diffColor,
+                                color = diffInk,
                                 maxLines = 1,
                                 softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -1545,23 +1661,24 @@ fun DrillsManagementList(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        shape = RoundedCornerShape(10.dp),
+                        color = PastelTokens.BgSoftLavender,
+                        border = BorderStroke(0.8.dp, PastelTokens.CardBorder)
                     ) {
                         Text(
                             "Focus: ${drill.audioFocus}",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            fontWeight = FontWeight.SemiBold,
+                            color = PastelTokens.MidVioletText,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
 
                     if (drill.tips.isNotBlank()) {
-                        Text("Coaching tip: ${drill.tips}", fontSize = 12.sp, color = MutedGray)
+                        Text("Coaching tip: ${drill.tips}", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    HorizontalDivider(color = PastelTokens.CardBorder)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1571,31 +1688,41 @@ fun DrillsManagementList(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(
                                 onClick = { onSpeakAudio(drill.wordOrSentence, true) },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = PastelTokens.TintLavenderBg,
+                                    contentColor = PastelTokens.RoyalPurple
+                                ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
                                 Spacer(Modifier.width(4.dp))
-                                Text("0.7x Slow", fontSize = 11.sp)
+                                Text("0.7x Slow", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                             }
 
                             FilledTonalButton(
                                 onClick = { onSpeakAudio(drill.wordOrSentence, false) },
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = PastelTokens.TintBlueBg,
+                                    contentColor = PastelTokens.SkyBlueDeep
+                                ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.SkyBlueDeep)
                                 Spacer(Modifier.width(4.dp))
-                                Text("Normal", fontSize = 11.sp)
+                                Text("Normal", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.SkyBlueDeep)
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            IconButton(onClick = { onEdit(drill) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = RoyalBlue, modifier = Modifier.size(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            IconButton(onClick = { onEdit(drill) }) {
+                                Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                             }
-                            IconButton(onClick = { onDelete(drill) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                            IconButton(onClick = { onDelete(drill) }) {
+                                Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = DestructiveRed, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1619,11 +1746,9 @@ fun RoleplayManagementList(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         items(scenarios, key = { it.id }) { rp ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
+            PastelGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -1636,29 +1761,35 @@ fun RoleplayManagementList(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(rp.emoji, fontSize = 24.sp)
                             Column {
-                                Text(rp.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text("${rp.difficulty} • ${rp.partnerRole}", fontSize = 11.sp, color = MutedGray)
+                                Text(rp.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = PastelTokens.DeepIndigoText)
+                                Text("${rp.difficulty} • ${rp.partnerRole}", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                             }
                         }
 
                         IconButton(onClick = { onDelete(rp) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete", tint = DestructiveRed, modifier = Modifier.size(18.dp))
                         }
                     }
 
-                    Text("Situation: ${rp.situation}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Situation: ${rp.situation}", fontSize = 12.sp, color = PastelTokens.DeepIndigoText)
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant
+                        color = PastelTokens.BgSoftLavender,
+                        border = BorderStroke(0.8.dp, PastelTokens.CardBorder)
                     ) {
                         Text(
                             "${rp.turns.size} conversation turns configured",
                             fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            color = MutedGray
+                            color = PastelTokens.RoyalPurple
                         )
                     }
                 }
@@ -1700,10 +1831,14 @@ fun CreateSpeakingPromptDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(emoji, fontSize = 22.sp)
-                Text("New Conversation Topic", fontWeight = FontWeight.Bold)
+                Text("New Conversation Topic", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
@@ -1714,39 +1849,44 @@ fun CreateSpeakingPromptDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Week Challenge Assignment Selector
-                Text("Assign to Weekly Challenge:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Assign to Weekly Challenge:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(availableWeekNumbers) { wkNum ->
                         val wkTitle = weeks.firstOrNull { it.weekNumber == wkNum }?.title ?: "Week $wkNum"
                         val isSelected = weekNumber == wkNum
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) PurpleAccent.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) PurpleAccent else Color.Transparent),
-                            modifier = Modifier.clickable { weekNumber = wkNum }
+                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { weekNumber = wkNum }
                         ) {
                             Text(
                                 text = wkTitle,
                                 fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
 
                 // Quick Emoji Selector
-                Text("Select Topic Icon / Emoji:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Select Topic Icon / Emoji:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(quickEmojis) { emo ->
                         val isSelected = emoji == emo
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) Color.White else Color.Transparent),
+                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
                             modifier = Modifier
-                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(38.dp)
+                                .clip(CircleShape)
                                 .clickable { emoji = emo }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1757,27 +1897,30 @@ fun CreateSpeakingPromptDialog(
                 }
 
                 // Difficulty Level Chips
-                Text("Difficulty Level:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Difficulty Level:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     difficultyLevels.forEach { lvl ->
                         val isSelected = difficultyLevel == lvl
-                        val color = when (lvl) {
-                            "Beginner" -> EmeraldSuccess
-                            "Advanced" -> CoralAccent
-                            else -> PurpleAccent
+                        val (bg, border, ink) = when (lvl) {
+                            "Beginner" -> Triple(PastelTokens.TintGreenBg, PastelTokens.MintGreen, SuccessDeep)
+                            "Advanced" -> Triple(DestructiveBg, PastelTokens.SoftCoral, DestructiveRed)
+                            else -> Triple(PastelTokens.TintLavenderBg, PastelTokens.SoftViolet, PastelTokens.RoyalPurple)
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) color.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) color else Color.Transparent),
-                            modifier = Modifier.clickable { difficultyLevel = lvl }
+                            color = if (isSelected) bg else PastelTokens.BgSoftLavender.copy(alpha = 0.5f),
+                            border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) border else PastelTokens.CardBorder),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { difficultyLevel = lvl }
                         ) {
                             Text(
                                 lvl,
                                 fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) ink else PastelTokens.MidVioletText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -1788,6 +1931,8 @@ fun CreateSpeakingPromptDialog(
                     onValueChange = { title = it },
                     label = { Text("Topic Title * (e.g. Dream Travel)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1796,6 +1941,8 @@ fun CreateSpeakingPromptDialog(
                     onValueChange = { category = it },
                     label = { Text("Category (e.g. Travel, Career, Tech)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1804,6 +1951,8 @@ fun CreateSpeakingPromptDialog(
                     onValueChange = { question = it },
                     label = { Text("Starter Question for Nova AI *") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1813,6 +1962,8 @@ fun CreateSpeakingPromptDialog(
                     onValueChange = { keywordsInput = it },
                     label = { Text("Keywords to Encourage (comma separated)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1821,6 +1972,8 @@ fun CreateSpeakingPromptDialog(
                     onValueChange = { tip = it },
                     label = { Text("Follow-up Coaching Tip for Student") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1829,13 +1982,13 @@ fun CreateSpeakingPromptDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Target Duration: $minSeconds seconds", fontSize = 12.sp, color = MutedGray)
+                    Text("Target Duration: $minSeconds seconds", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     Row {
                         IconButton(onClick = { if (minSeconds > 10) minSeconds -= 5 }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Decrease")
+                            Icon(Icons.Filled.Remove, contentDescription = "Decrease", tint = PastelTokens.RoyalPurple)
                         }
                         IconButton(onClick = { if (minSeconds < 120) minSeconds += 5 }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Increase")
+                            Icon(Icons.Filled.Add, contentDescription = "Increase", tint = PastelTokens.RoyalPurple)
                         }
                     }
                 }
@@ -1845,13 +1998,13 @@ fun CreateSpeakingPromptDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Milestone Goal: $milestoneTurns turns", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RoyalBlue)
+                    Text("Milestone Goal: $milestoneTurns turns", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                     Row {
                         IconButton(onClick = { if (milestoneTurns > 1) milestoneTurns -= 1 }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Decrease Milestone")
+                            Icon(Icons.Filled.Remove, contentDescription = "Decrease Milestone", tint = PastelTokens.RoyalPurple)
                         }
                         IconButton(onClick = { if (milestoneTurns < 30) milestoneTurns += 1 }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Increase Milestone")
+                            Icon(Icons.Filled.Add, contentDescription = "Increase Milestone", tint = PastelTokens.RoyalPurple)
                         }
                     }
                 }
@@ -1865,13 +2018,23 @@ fun CreateSpeakingPromptDialog(
                         onCreate(title, category, question, tip, kwList, minSeconds, emoji, difficultyLevel, milestoneTurns, weekNumber)
                     }
                 },
-                enabled = title.isNotBlank() && question.isNotBlank()
+                enabled = title.isNotBlank() && question.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Publish Topic")
+                Text("Publish Topic", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -1907,10 +2070,14 @@ fun EditSpeakingPromptDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(emoji, fontSize = 22.sp)
-                Text("Edit Conversation Topic", fontWeight = FontWeight.Bold)
+                Text("Edit Conversation Topic", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
@@ -1921,39 +2088,44 @@ fun EditSpeakingPromptDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Week Assignment Selector
-                Text("Weekly Challenge:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Weekly Challenge:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(availableWeekNumbers) { wkNum ->
                         val wkTitle = weeks.firstOrNull { it.weekNumber == wkNum }?.title ?: "Week $wkNum"
                         val isSelected = weekNumber == wkNum
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) PurpleAccent.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) PurpleAccent else Color.Transparent),
-                            modifier = Modifier.clickable { weekNumber = wkNum }
+                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { weekNumber = wkNum }
                         ) {
                             Text(
                                 text = wkTitle,
                                 fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
 
                 // Quick Emoji Selector
-                Text("Topic Icon / Emoji:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Topic Icon / Emoji:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(quickEmojis) { emo ->
                         val isSelected = emoji == emo
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) Color.White else Color.Transparent),
+                            color = if (isSelected) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSelected) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
                             modifier = Modifier
-                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(38.dp)
+                                .clip(CircleShape)
                                 .clickable { emoji = emo }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1964,27 +2136,30 @@ fun EditSpeakingPromptDialog(
                 }
 
                 // Difficulty Level Chips
-                Text("Difficulty Level:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = MutedGray)
+                Text("Difficulty Level:", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.MidVioletText)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     difficultyLevels.forEach { lvl ->
                         val isSelected = difficultyLevel == lvl
-                        val color = when (lvl) {
-                            "Beginner" -> EmeraldSuccess
-                            "Advanced" -> CoralAccent
-                            else -> PurpleAccent
+                        val (bg, border, ink) = when (lvl) {
+                            "Beginner" -> Triple(PastelTokens.TintGreenBg, PastelTokens.MintGreen, SuccessDeep)
+                            "Advanced" -> Triple(DestructiveBg, PastelTokens.SoftCoral, DestructiveRed)
+                            else -> Triple(PastelTokens.TintLavenderBg, PastelTokens.SoftViolet, PastelTokens.RoyalPurple)
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) color.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSelected) color else Color.Transparent),
-                            modifier = Modifier.clickable { difficultyLevel = lvl }
+                            color = if (isSelected) bg else PastelTokens.BgSoftLavender.copy(alpha = 0.5f),
+                            border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) border else PastelTokens.CardBorder),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { difficultyLevel = lvl }
                         ) {
                             Text(
                                 lvl,
                                 fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSelected) color else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) ink else PastelTokens.MidVioletText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -1995,6 +2170,8 @@ fun EditSpeakingPromptDialog(
                     onValueChange = { title = it },
                     label = { Text("Topic Title") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2002,6 +2179,8 @@ fun EditSpeakingPromptDialog(
                     onValueChange = { category = it },
                     label = { Text("Category") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2009,6 +2188,8 @@ fun EditSpeakingPromptDialog(
                     onValueChange = { question = it },
                     label = { Text("Speaking Question / Starter") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2017,6 +2198,8 @@ fun EditSpeakingPromptDialog(
                     onValueChange = { keywordsInput = it },
                     label = { Text("Keywords (comma separated)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2024,6 +2207,8 @@ fun EditSpeakingPromptDialog(
                     onValueChange = { tip = it },
                     label = { Text("Coaching Tip") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -2032,13 +2217,13 @@ fun EditSpeakingPromptDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Target Duration: $minSeconds seconds", fontSize = 12.sp, color = MutedGray)
+                    Text("Target Duration: $minSeconds seconds", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     Row {
                         IconButton(onClick = { if (minSeconds > 10) minSeconds -= 5 }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Decrease")
+                            Icon(Icons.Filled.Remove, contentDescription = "Decrease", tint = PastelTokens.RoyalPurple)
                         }
                         IconButton(onClick = { if (minSeconds < 120) minSeconds += 5 }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Increase")
+                            Icon(Icons.Filled.Add, contentDescription = "Increase", tint = PastelTokens.RoyalPurple)
                         }
                     }
                 }
@@ -2048,13 +2233,13 @@ fun EditSpeakingPromptDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Milestone Goal: $milestoneTurns turns", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RoyalBlue)
+                    Text("Milestone Goal: $milestoneTurns turns", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                     Row {
                         IconButton(onClick = { if (milestoneTurns > 1) milestoneTurns -= 1 }) {
-                            Icon(Icons.Filled.Remove, contentDescription = "Decrease Milestone")
+                            Icon(Icons.Filled.Remove, contentDescription = "Decrease Milestone", tint = PastelTokens.RoyalPurple)
                         }
                         IconButton(onClick = { if (milestoneTurns < 30) milestoneTurns += 1 }) {
-                            Icon(Icons.Filled.Add, contentDescription = "Increase Milestone")
+                            Icon(Icons.Filled.Add, contentDescription = "Increase Milestone", tint = PastelTokens.RoyalPurple)
                         }
                     }
                 }
@@ -2076,13 +2261,18 @@ fun EditSpeakingPromptDialog(
                         milestoneTurns = milestoneTurns,
                         weekNumber = weekNumber
                     ))
-                }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save")
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -2117,10 +2307,15 @@ fun CreateOrEditSpeakingWeekDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Text(
                 text = if (isEditing) "Edit Week $weekNumber" else "Add Weekly Challenge",
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = PastelTokens.DeepIndigoText
             )
         },
         text = {
@@ -2136,7 +2331,7 @@ fun CreateOrEditSpeakingWeekDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("Week Number: $weekNumber", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Week Number: $weekNumber", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                         Row {
                             IconButton(
                                 onClick = {
@@ -2152,7 +2347,7 @@ fun CreateOrEditSpeakingWeekDialog(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Filled.Remove, contentDescription = "Decrease Week")
+                                Icon(Icons.Filled.Remove, contentDescription = "Decrease Week", tint = PastelTokens.RoyalPurple)
                             }
                             IconButton(
                                 onClick = {
@@ -2168,7 +2363,7 @@ fun CreateOrEditSpeakingWeekDialog(
                                     }
                                 }
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "Increase Week")
+                                Icon(Icons.Filled.Add, contentDescription = "Increase Week", tint = PastelTokens.RoyalPurple)
                             }
                         }
                     }
@@ -2190,15 +2385,19 @@ fun CreateOrEditSpeakingWeekDialog(
                         val isSel = title == preset
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSel) PurpleAccent.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (isSel) PurpleAccent else Color.Transparent),
-                            modifier = Modifier.clickable { title = preset }
+                            color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { title = preset }
                         ) {
                             Text(
                                 text = preset,
                                 fontSize = 11.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -2209,6 +2408,8 @@ fun CreateOrEditSpeakingWeekDialog(
                     onValueChange = { title = it },
                     label = { Text("Week Challenge Title *") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -2217,6 +2418,8 @@ fun CreateOrEditSpeakingWeekDialog(
                     onValueChange = { sectionLabel = it },
                     label = { Text("Section Badge (e.g. SECTION $weekNumber)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -2225,6 +2428,8 @@ fun CreateOrEditSpeakingWeekDialog(
                     onValueChange = { subtitle = it },
                     label = { Text("Banner Subtitle") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -2236,13 +2441,23 @@ fun CreateOrEditSpeakingWeekDialog(
                         onSave(weekNumber, title, subtitle, sectionLabel)
                     }
                 },
-                enabled = title.isNotBlank()
+                enabled = title.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(if (isEditing) "Save Week" else "Create Week")
+                Text(if (isEditing) "Save Week" else "Create Week", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -2262,17 +2477,23 @@ fun CreatePhoneticDrillDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("New Phonetic Drill", fontWeight = FontWeight.Bold)
+                Text("New Phonetic Drill", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
@@ -2285,6 +2506,8 @@ fun CreatePhoneticDrillDialog(
                         onValueChange = { word = it },
                         label = { Text("Target Word / Sentence *") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
 
@@ -2303,7 +2526,14 @@ fun CreatePhoneticDrillDialog(
                         },
                         enabled = word.isNotBlank(),
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = PastelTokens.VibrantViolet,
+                            contentColor = Color.White,
+                            disabledContainerColor = PastelTokens.BgSoftLavender,
+                            disabledContentColor = PastelTokens.MutedLavenderText
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("✨ Auto-Fill", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
@@ -2314,6 +2544,8 @@ fun CreatePhoneticDrillDialog(
                     onValueChange = { ipa = it },
                     label = { Text("IPA Phonetic Notation (e.g. /ˈkʌmftəbl/)") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -2322,6 +2554,8 @@ fun CreatePhoneticDrillDialog(
                     onValueChange = { audioFocus = it },
                     label = { Text("Sound Focus (e.g. 'Silent letters', 'Th-sound')") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -2330,20 +2564,24 @@ fun CreatePhoneticDrillDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Difficulty:", fontSize = 12.sp, color = MutedGray)
+                    Text("Difficulty:", fontSize = 12.sp, color = PastelTokens.MidVioletText)
                     listOf("Easy", "Medium", "Hard").forEach { diff ->
                         val isSel = difficulty == diff
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.clickable { difficulty = diff }
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSel) PastelTokens.RoyalPurple else PastelTokens.BgSoftLavender,
+                            border = BorderStroke(1.dp, if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { difficulty = diff }
                         ) {
                             Text(
                                 diff,
                                 fontSize = 11.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -2354,6 +2592,8 @@ fun CreatePhoneticDrillDialog(
                     onValueChange = { tips = it },
                     label = { Text("Pronunciation Coaching Tip") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2363,15 +2603,15 @@ fun CreatePhoneticDrillDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TextButton(onClick = { onSpeak(word, true) }) {
-                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(14.dp))
+                        TextButton(onClick = { onSpeak(word, true) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
-                            Text("Test Slow", fontSize = 11.sp)
+                            Text("Test Slow", fontSize = 11.5.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                         }
-                        TextButton(onClick = { onSpeak(word, false) }) {
-                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(14.dp))
+                        TextButton(onClick = { onSpeak(word, false) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.SkyBlueDeep)
                             Spacer(Modifier.width(4.dp))
-                            Text("Test Normal", fontSize = 11.sp)
+                            Text("Test Normal", fontSize = 11.5.sp, color = PastelTokens.SkyBlueDeep, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -2384,13 +2624,23 @@ fun CreatePhoneticDrillDialog(
                         onCreate(word, ipa, audioFocus, difficulty, tips)
                     }
                 },
-                enabled = word.isNotBlank()
+                enabled = word.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Create Drill")
+                Text("Create Drill", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -2410,10 +2660,16 @@ fun EditPhoneticDrillDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Phonetic Drill", fontWeight = FontWeight.Bold) },
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text("Edit Phonetic Drill", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -2421,6 +2677,8 @@ fun EditPhoneticDrillDialog(
                     onValueChange = { word = it },
                     label = { Text("Word / Sentence") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2428,6 +2686,8 @@ fun EditPhoneticDrillDialog(
                     onValueChange = { ipa = it },
                     label = { Text("IPA Phonetic") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2435,6 +2695,8 @@ fun EditPhoneticDrillDialog(
                     onValueChange = { audioFocus = it },
                     label = { Text("Sound Focus") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2442,6 +2704,8 @@ fun EditPhoneticDrillDialog(
                     onValueChange = { tips = it },
                     label = { Text("Coaching Tip") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2457,13 +2721,18 @@ fun EditPhoneticDrillDialog(
                         difficulty = difficulty,
                         tips = tips
                     ))
-                }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save")
+                Text("Save", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -2482,10 +2751,16 @@ fun CreateRoleplayScenarioDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Roleplay Scenario", fontWeight = FontWeight.Bold) },
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text("Create Roleplay Scenario", fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -2493,6 +2768,8 @@ fun CreateRoleplayScenarioDialog(
                     onValueChange = { title = it },
                     label = { Text("Title *") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2500,6 +2777,8 @@ fun CreateRoleplayScenarioDialog(
                     onValueChange = { situation = it },
                     label = { Text("Context & Situation *") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2508,6 +2787,8 @@ fun CreateRoleplayScenarioDialog(
                         onValueChange = { partnerRole = it },
                         label = { Text("AI Partner Role") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -2515,6 +2796,8 @@ fun CreateRoleplayScenarioDialog(
                         onValueChange = { userRole = it },
                         label = { Text("User Role") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -2524,6 +2807,8 @@ fun CreateRoleplayScenarioDialog(
                         onValueChange = { emoji = it },
                         label = { Text("Emoji") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
@@ -2531,6 +2816,8 @@ fun CreateRoleplayScenarioDialog(
                         onValueChange = { difficulty = it },
                         label = { Text("Level") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -2549,13 +2836,23 @@ fun CreateRoleplayScenarioDialog(
                         onCreate(title, situation, partnerRole, userRole, difficulty, emoji, sampleTurns)
                     }
                 },
-                enabled = title.isNotBlank() && situation.isNotBlank()
+                enabled = title.isNotBlank() && situation.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Create")
+                Text("Create", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -2608,12 +2905,11 @@ fun TeacherVocabularyManagementList(
     ) {
         // Summary & Metric Card
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.2.dp, AmberGold.copy(alpha = 0.5f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier.fillMaxWidth()
+            PastelGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                backgroundBrush = PastelTokens.LavenderCardGrad,
+                borderColor = PastelTokens.CardBorderStrong
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -2633,7 +2929,8 @@ fun TeacherVocabularyManagementList(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(AmberGold.copy(alpha = 0.2f)),
+                                    .background(PastelTokens.TintPeachBg)
+                                    .border(1.dp, PastelTokens.SunnyGold, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("📖", fontSize = 20.sp)
@@ -2643,7 +2940,7 @@ fun TeacherVocabularyManagementList(
                                     text = "English & Assamese Dictionary",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = PastelTokens.DeepIndigoText,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2651,7 +2948,7 @@ fun TeacherVocabularyManagementList(
                                 Text(
                                     text = "$totalWordCount+ Active Words with Meaning",
                                     fontSize = 11.sp,
-                                    color = AmberGold,
+                                    color = WarningDeep,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -2668,10 +2965,15 @@ fun TeacherVocabularyManagementList(
                             OutlinedButton(
                                 onClick = onOpenExcelImport,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = EmeraldSuccess),
-                                border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.6f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = PastelTokens.TintGreenBg,
+                                    contentColor = SuccessDeep
+                                ),
+                                border = BorderStroke(1.dp, PastelTokens.MintGreen),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("teacher_import_excel_btn")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("teacher_import_excel_btn")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -2682,6 +2984,7 @@ fun TeacherVocabularyManagementList(
                                         text = "Import Excel",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
+                                        color = SuccessDeep,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -2691,20 +2994,25 @@ fun TeacherVocabularyManagementList(
                             Button(
                                 onClick = onAddNew,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = AmberGold),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PastelTokens.RoyalPurple,
+                                    contentColor = Color.White
+                                ),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("teacher_add_word_btn")
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("teacher_add_word_btn")
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
                                     Text(
                                         text = "Add Word",
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.Black,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -2716,22 +3024,22 @@ fun TeacherVocabularyManagementList(
                     Text(
                         text = "Every word you add here is instantly made searchable for students in the Speaking Hub, complete with Assamese script meaning, Romanized phonetics, and speech coaching tips.",
                         fontSize = 12.sp,
-                        color = MutedGray
+                        color = PastelTokens.MidVioletText
                     )
 
                     // Cloud Database Sync Banner
                     val isDbConnected = supabaseStatus is com.example.data.remote.SupabaseConnectionState.Connected
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = if (isDbConnected && pendingSyncCount == 0) {
-                            EmeraldSuccess.copy(alpha = 0.12f)
+                            PastelTokens.TintGreenBg
                         } else {
-                            AmberGold.copy(alpha = 0.14f)
+                            PastelTokens.TintPeachBg
                         },
                         border = BorderStroke(
                             1.dp,
-                            if (isDbConnected && pendingSyncCount == 0) EmeraldSuccess.copy(alpha = 0.45f)
-                            else AmberGold.copy(alpha = 0.55f)
+                            if (isDbConnected && pendingSyncCount == 0) PastelTokens.MintGreen
+                            else PastelTokens.SunnyGold
                         ),
                         modifier = Modifier.fillMaxWidth().testTag("vocab_db_sync_banner")
                     ) {
@@ -2756,7 +3064,7 @@ fun TeacherVocabularyManagementList(
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDbConnected && pendingSyncCount == 0) EmeraldSuccess else AmberGold
+                                    color = if (isDbConnected && pendingSyncCount == 0) SuccessDeep else WarningDeep
                                 )
                                 Text(
                                     text = when {
@@ -2765,7 +3073,7 @@ fun TeacherVocabularyManagementList(
                                         else -> "Ask Admin to connect Supabase to sync words across devices."
                                     },
                                     fontSize = 10.5.sp,
-                                    color = MutedGray,
+                                    color = PastelTokens.MidVioletText,
                                     lineHeight = 14.sp
                                 )
                             }
@@ -2775,28 +3083,40 @@ fun TeacherVocabularyManagementList(
                                     onClick = onSyncNow,
                                     enabled = !isSyncing,
                                     shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Color.White,
+                                        contentColor = SuccessDeep
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("vocab_sync_db_btn")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("vocab_sync_db_btn")
                                 ) {
                                     Text(
                                         text = if (isSyncing) "Syncing..." else "Sync DB",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        color = SuccessDeep
                                     )
                                 }
                             } else if (canConfigureDatabase) {
                                 Button(
                                     onClick = onConnectDatabase,
                                     shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = AmberGold),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = PastelTokens.RoyalPurple,
+                                        contentColor = Color.White
+                                    ),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                    modifier = Modifier.testTag("vocab_connect_db_btn")
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("vocab_connect_db_btn")
                                 ) {
                                     Text(
                                         text = "Connect DB",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.Black
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
                                     )
                                 }
                             }
@@ -2811,22 +3131,20 @@ fun TeacherVocabularyManagementList(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search English or Assamese words...", fontSize = 13.sp) },
+                placeholder = { Text("Search English or Assamese words...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
                 leadingIcon = {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Close, contentDescription = "Clear", tint = PastelTokens.MidVioletText, modifier = Modifier.size(18.dp))
                         }
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = RoyalBlue,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                ),
+                shape = RoundedCornerShape(16.dp),
+                textStyle = speakingFieldTextStyle,
+                colors = speakingPastelFieldColors(),
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2843,17 +3161,23 @@ fun TeacherVocabularyManagementList(
                 items(categories) { cat ->
                     val isSel = selectedCategory == cat
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSel) RoyalBlue else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = if (isSel) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.clickable { selectedCategory = cat }
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSel) PastelTokens.RoyalPurple else Color.White,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isSel) PastelTokens.RoyalPurple else PastelTokens.CardBorderStrong
+                        ),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { selectedCategory = cat }
                     ) {
                         Text(
                             text = cat,
                             fontSize = 11.sp,
-                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSel) Color.White else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (isSel) Color.White else PastelTokens.DeepIndigoText,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -2871,19 +3195,18 @@ fun TeacherVocabularyManagementList(
                     text = "Vocabulary Entries (${filteredWords.size})",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = PastelTokens.DeepIndigoText
                 )
             }
         }
 
         // Vocabulary List
         items(filteredWords) { word ->
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                modifier = Modifier.fillMaxWidth().testTag("vocab_word_${word.id}")
+            PastelGlassCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("vocab_word_${word.id}"),
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -2898,6 +3221,7 @@ fun TeacherVocabularyManagementList(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -2905,47 +3229,44 @@ fun TeacherVocabularyManagementList(
                                 text = word.word,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp,
-                                color = RoyalBlue
+                                color = PastelTokens.DeepIndigoText
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = PurpleAccent.copy(alpha = 0.15f)
+                                color = PastelTokens.TintLavenderBg
                             ) {
                                 Text(
                                     text = word.phonetic,
-                                    fontSize = 12.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = PurpleAccent,
+                                    color = PastelTokens.RoyalPurple,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
+                                color = PastelTokens.BgSoftLavender
                             ) {
                                 Text(
                                     text = word.partOfSpeech,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = PastelTokens.MidVioletText,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
 
-                        IconButton(
-                            onClick = { onDelete(word) },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                        IconButton(onClick = { onDelete(word) }) {
+                            Icon(Icons.Filled.DeleteOutline, contentDescription = "Delete", tint = DestructiveRed, modifier = Modifier.size(18.dp))
                         }
                     }
 
-                    // Assamese Meaning Box
+                    // Assamese Meaning Box (Warm pastel peach surface with crisp dark ink)
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF1E1B4B).copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.4f))
+                        shape = RoundedCornerShape(12.dp),
+                        color = PastelTokens.TintPeachBg,
+                        border = BorderStroke(1.dp, PastelTokens.SunnyGold)
                     ) {
                         Row(
                             modifier = Modifier
@@ -2954,7 +3275,7 @@ fun TeacherVocabularyManagementList(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("অসমীয়া অৰ্থ:", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = AmberGold)
+                            Text("অসমীয়া অৰ্থ:", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = WarningDeep)
                             val displayAssamese = when {
                                 word.assameseMeaning.isBlank() -> "অসমীয়া অনুবাদ উপলভ্য"
                                 word.assameseTransliteration.isBlank() -> word.assameseMeaning
@@ -2965,7 +3286,7 @@ fun TeacherVocabularyManagementList(
                                 text = displayAssamese,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = PastelTokens.DeepIndigoText
                             )
                         }
                     }
@@ -2975,13 +3296,13 @@ fun TeacherVocabularyManagementList(
                         Text(
                             text = word.meaning,
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = PastelTokens.DeepIndigoText
                         )
                         if (word.exampleSentence.isNotBlank()) {
                             Text(
                                 text = "\"${word.exampleSentence}\"",
                                 fontSize = 11.sp,
-                                color = MutedGray,
+                                color = PastelTokens.MidVioletText,
                                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                             )
                         }
@@ -2995,24 +3316,36 @@ fun TeacherVocabularyManagementList(
                     ) {
                         FilledTonalButton(
                             onClick = { onSpeakAudio(word.word, true) },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Speed, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
-                            Text("0.7x Slow", fontSize = 11.sp)
+                            Text("0.7x Slow", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                         }
 
                         Button(
                             onClick = { onSpeakAudio(word.word, false) },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.weight(1f)
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.RoyalPurple,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.VolumeUp, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                             Spacer(Modifier.width(4.dp))
-                            Text("Normal Audio", fontSize = 11.sp)
+                            Text("Normal Audio", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -3051,30 +3384,36 @@ fun CreateTeacherVocabularyWordDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("📖", fontSize = 20.sp)
-                Text("Add Word with Assamese Meaning", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Add Word with Assamese Meaning", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = PastelTokens.DeepIndigoText)
             }
         },
         text = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Quick Excel / CSV Sheet Import Banner Option
                 if (onOpenExcelImport != null) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = EmeraldSuccess.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(14.dp),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.dp, PastelTokens.MintGreen),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { onOpenExcelImport() }
                             .testTag("dialog_open_excel_import_banner")
                     ) {
@@ -3089,8 +3428,8 @@ fun CreateTeacherVocabularyWordDialog(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = EmeraldSuccess,
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = PastelTokens.MintGreenDeep,
                                     modifier = Modifier.size(34.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -3102,12 +3441,12 @@ fun CreateTeacherVocabularyWordDialog(
                                         text = "Import from Excel / CSV Sheet",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp,
-                                        color = EmeraldSuccess
+                                        color = SuccessDeep
                                     )
                                     Text(
                                         text = "Bulk upload English-to-Assamese words table (.xlsx / .csv)",
                                         fontSize = 10.5.sp,
-                                        color = MutedGray,
+                                        color = PastelTokens.MidVioletText,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -3116,7 +3455,7 @@ fun CreateTeacherVocabularyWordDialog(
                             Icon(
                                 imageVector = Icons.Filled.ChevronRight,
                                 contentDescription = null,
-                                tint = EmeraldSuccess,
+                                tint = SuccessDeep,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -3148,6 +3487,8 @@ fun CreateTeacherVocabularyWordDialog(
                         },
                         label = { Text("English Word *") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("teacher_vocab_word_input")
                     )
@@ -3166,9 +3507,14 @@ fun CreateTeacherVocabularyWordDialog(
                             }
                         },
                         shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = PastelTokens.TintLavenderBg,
+                            contentColor = PastelTokens.RoyalPurple
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("✨ Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("✨ Auto", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                     }
                 }
 
@@ -3179,6 +3525,8 @@ fun CreateTeacherVocabularyWordDialog(
                     label = { Text("অসমীয়া অৰ্থ (Assamese Meaning) *") },
                     placeholder = { Text("e.g. আৰামদায়ক / ধুনীয়া") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("teacher_vocab_assamese_input")
                 )
@@ -3190,6 +3538,8 @@ fun CreateTeacherVocabularyWordDialog(
                     label = { Text("Assamese Transliteration (Pronunciation in English)") },
                     placeholder = { Text("e.g. Aaramdayok / Dhuniya") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3205,6 +3555,8 @@ fun CreateTeacherVocabularyWordDialog(
                         label = { Text("IPA Phonetic") },
                         placeholder = { Text("e.g. /ˈkʌmftəbl/") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3215,6 +3567,8 @@ fun CreateTeacherVocabularyWordDialog(
                         label = { Text("Syllables") },
                         placeholder = { Text("e.g. com · fort · a · ble") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3231,6 +3585,8 @@ fun CreateTeacherVocabularyWordDialog(
                         label = { Text("Part of Speech") },
                         placeholder = { Text("noun, verb, adj") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3241,6 +3597,8 @@ fun CreateTeacherVocabularyWordDialog(
                         label = { Text("Category") },
                         placeholder = { Text("Academic, General") },
                         shape = RoundedCornerShape(12.dp),
+                        textStyle = speakingFieldTextStyle,
+                        colors = speakingPastelFieldColors(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3253,6 +3611,8 @@ fun CreateTeacherVocabularyWordDialog(
                     label = { Text("Example Sentence") },
                     placeholder = { Text("e.g. We use this word in daily conversations.") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3264,6 +3624,8 @@ fun CreateTeacherVocabularyWordDialog(
                     label = { Text("Speech Coach Pronunciation Tip") },
                     placeholder = { Text("e.g. Stress the first syllable clearly.") },
                     shape = RoundedCornerShape(12.dp),
+                    textStyle = speakingFieldTextStyle,
+                    colors = speakingPastelFieldColors(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3288,13 +3650,22 @@ fun CreateTeacherVocabularyWordDialog(
                     }
                 },
                 enabled = word.isNotBlank() && assameseMeaning.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = AmberGold)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.RoyalPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save to Dictionary", fontWeight = FontWeight.Bold, color = Color.Black)
+                Text("Save to Dictionary", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
         }
     )
 }
@@ -3352,6 +3723,10 @@ fun ImportAssameseWordsExcelDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("import_assamese_excel_dialog"),
@@ -3362,14 +3737,15 @@ fun ImportAssameseWordsExcelDialog(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(EmeraldSuccess),
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(PastelTokens.MintGreenDeep),
                         contentAlignment = Alignment.Center
                     ) {
                         Text("📊", fontSize = 18.sp)
@@ -3379,18 +3755,18 @@ fun ImportAssameseWordsExcelDialog(
                             text = "Import Excel Sheet",
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = PastelTokens.DeepIndigoText
                         )
                         Text(
                             text = "English to Assamese Vocabulary",
                             fontSize = 11.sp,
-                            color = EmeraldSuccess,
+                            color = SuccessDeep,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close", modifier = Modifier.size(18.dp))
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close", tint = PastelTokens.MidVioletText, modifier = Modifier.size(18.dp))
                 }
             }
         },
@@ -3398,25 +3774,38 @@ fun ImportAssameseWordsExcelDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 // Tab Selection: Upload File vs Paste Rows
                 TabRow(
                     selectedTabIndex = selectedTab,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                    contentColor = EmeraldSuccess,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                    containerColor = PastelTokens.BgSoftLavender,
+                    contentColor = PastelTokens.RoyalPurple,
+                    indicator = { tabPositions ->
+                        if (selectedTab < tabPositions.size) {
+                            TabRowDefaults.SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                color = PastelTokens.RoyalPurple
+                            )
+                        }
+                    },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 ) {
                     Tab(
                         selected = selectedTab == 0,
                         onClick = { selectedTab = 0 },
-                        text = { Text("📁 File (.xlsx / .csv)", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        selectedContentColor = PastelTokens.RoyalPurple,
+                        unselectedContentColor = PastelTokens.MidVioletText,
+                        text = { Text("📁 File (.xlsx / .csv)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
-                        text = { Text("📋 Paste Rows", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        selectedContentColor = PastelTokens.RoyalPurple,
+                        unselectedContentColor = PastelTokens.MidVioletText,
+                        text = { Text("📋 Paste Rows", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
                     )
                 }
 
@@ -3424,10 +3813,11 @@ fun ImportAssameseWordsExcelDialog(
                     // Option 1: File Picker Card
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                        color = PastelTokens.TintGreenBg,
+                        border = BorderStroke(1.2.dp, PastelTokens.MintGreen),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 documentPickerLauncher.launch(
                                     arrayOf(
@@ -3453,13 +3843,13 @@ fun ImportAssameseWordsExcelDialog(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(EmeraldSuccess.copy(alpha = 0.15f)),
+                                    .background(Color.White),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.UploadFile,
                                     contentDescription = null,
-                                    tint = EmeraldSuccess,
+                                    tint = PastelTokens.MintGreenDeep,
                                     modifier = Modifier.size(26.dp)
                                 )
                             }
@@ -3467,14 +3857,15 @@ fun ImportAssameseWordsExcelDialog(
                                 text = selectedFileName ?: "Tap to select .xlsx or .csv file",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = if (selectedFileName != null) EmeraldSuccess else MaterialTheme.colorScheme.onSurface,
+                                color = if (selectedFileName != null) SuccessDeep else PastelTokens.DeepIndigoText,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "Supports Excel sheets with English Word & Assamese Meaning columns",
                                 fontSize = 10.5.sp,
-                                color = MutedGray
+                                color = PastelTokens.MidVioletText,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -3493,16 +3884,24 @@ fun ImportAssameseWordsExcelDialog(
                                 errorMessage = null
                             },
                             shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.testTag("load_sample_excel_template_btn")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("load_sample_excel_template_btn")
                         ) {
-                            Text("✨ Load Sample Excel Words", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("✨ Load Sample Words", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                         }
 
+                        Spacer(Modifier.width(6.dp))
+
                         Text(
-                            text = "Auto-fills IPA & coaching tips",
+                            text = "Auto-fills IPA & tips",
                             fontSize = 10.sp,
-                            color = MutedGray
+                            color = PastelTokens.MidVioletText
                         )
                     }
                 } else {
@@ -3512,7 +3911,7 @@ fun ImportAssameseWordsExcelDialog(
                             text = "Paste spreadsheet rows (CSV or Tab-separated):",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MutedGray
+                            color = PastelTokens.MidVioletText
                         )
                         OutlinedTextField(
                             value = rawInputText,
@@ -3537,6 +3936,8 @@ fun ImportAssameseWordsExcelDialog(
                                 )
                             },
                             shape = RoundedCornerShape(12.dp),
+                            textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 12.sp),
+                            colors = speakingPastelFieldColors(),
                             minLines = 4,
                             maxLines = 6,
                             modifier = Modifier
@@ -3554,14 +3955,18 @@ fun ImportAssameseWordsExcelDialog(
                                     rawInputText = com.example.util.ExcelWordSheetParser.getSampleExcelTemplateCsv()
                                     parsedWords = com.example.util.ExcelWordSheetParser.parseRawText(rawInputText)
                                     errorMessage = null
-                                }
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Paste Sample Template", fontSize = 11.sp, color = RoyalBlue)
+                                Text("Paste Sample Template", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
                             }
 
                             if (rawInputText.isNotBlank()) {
-                                TextButton(onClick = { rawInputText = ""; parsedWords = emptyList() }) {
-                                    Text("Clear", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                                TextButton(
+                                    onClick = { rawInputText = ""; parsedWords = emptyList() },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("Clear", fontSize = 11.sp, color = DestructiveRed, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -3571,15 +3976,17 @@ fun ImportAssameseWordsExcelDialog(
                 // Error Message if any
                 errorMessage?.let { err ->
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                        shape = RoundedCornerShape(10.dp),
+                        color = DestructiveBg,
+                        border = BorderStroke(1.dp, PastelTokens.SoftCoral),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = err,
-                            color = MaterialTheme.colorScheme.error,
+                            color = DestructiveRed,
                             fontSize = 11.sp,
-                            modifier = Modifier.padding(8.dp)
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(10.dp)
                         )
                     }
                 }
@@ -3599,17 +4006,18 @@ fun ImportAssameseWordsExcelDialog(
                                 text = "Preview Words (${parsedWords.size})",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp,
-                                color = EmeraldSuccess
+                                color = SuccessDeep
                             )
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = EmeraldSuccess.copy(alpha = 0.15f)
+                                color = PastelTokens.TintGreenBg,
+                                border = BorderStroke(0.8.dp, PastelTokens.MintGreen)
                             ) {
                                 Text(
                                     text = "Ready to Import",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess,
+                                    color = SuccessDeep,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -3617,8 +4025,8 @@ fun ImportAssameseWordsExcelDialog(
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                            color = PastelTokens.BgSoftLavender.copy(alpha = 0.6f),
+                            border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 180.dp)
@@ -3633,9 +4041,10 @@ fun ImportAssameseWordsExcelDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.surface)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color.White)
+                                            .border(0.8.dp, PastelTokens.CardBorder, RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -3648,13 +4057,13 @@ fun ImportAssameseWordsExcelDialog(
                                                     text = row.englishWord,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 13.sp,
-                                                    color = RoyalBlue
+                                                    color = PastelTokens.DeepIndigoText
                                                 )
                                                 if (row.ipa.isNotBlank()) {
                                                     Text(
                                                         text = row.ipa,
                                                         fontSize = 10.sp,
-                                                        color = PurpleAccent
+                                                        color = PastelTokens.RoyalPurple
                                                     )
                                                 }
                                             }
@@ -3666,13 +4075,13 @@ fun ImportAssameseWordsExcelDialog(
                                                     text = row.assameseMeaning,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = AmberGold
+                                                    color = WarningDeep
                                                 )
                                                 if (row.assameseTransliteration.isNotBlank()) {
                                                     Text(
                                                         text = "(${row.assameseTransliteration})",
                                                         fontSize = 10.sp,
-                                                        color = MutedGray
+                                                        color = PastelTokens.MidVioletText
                                                     )
                                                 }
                                             }
@@ -3680,13 +4089,13 @@ fun ImportAssameseWordsExcelDialog(
 
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
-                                            color = RoyalBlue.copy(alpha = 0.1f)
+                                            color = PastelTokens.TintLavenderBg
                                         ) {
                                             Text(
                                                 text = row.category,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = RoyalBlue,
+                                                color = PastelTokens.RoyalPurple,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -3706,19 +4115,26 @@ fun ImportAssameseWordsExcelDialog(
                     }
                 },
                 enabled = parsedWords.isNotEmpty() && !isParsing,
-                colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess),
-                modifier = Modifier.testTag("confirm_import_excel_words_btn")
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = PastelTokens.MintGreenDeep,
+                    contentColor = Color.White,
+                    disabledContainerColor = PastelTokens.BgSoftLavender,
+                    disabledContentColor = PastelTokens.MutedLavenderText
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("confirm_import_excel_words_btn")
             ) {
                 Text(
                     text = if (parsedWords.isEmpty()) "Import 0 Words" else "Import ${parsedWords.size} Words",
-                    fontWeight = FontWeight.Bold,
-                    color = Color.Black
+                    fontWeight = FontWeight.Bold
                 )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
             }
         }
     )
