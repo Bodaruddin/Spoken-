@@ -1929,7 +1929,7 @@ fun CreateSpeakingPromptDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Topic Title * (e.g. Dream Travel)") },
+                    label = { Text("Topic Title * (e.g. Dream Travel)", color = if (title.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -1939,7 +1939,7 @@ fun CreateSpeakingPromptDialog(
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category (e.g. Travel, Career, Tech)") },
+                    label = { Text("Category (e.g. Travel, Career, Tech)", color = if (category.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -1949,7 +1949,7 @@ fun CreateSpeakingPromptDialog(
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it },
-                    label = { Text("Starter Question for Nova AI *") },
+                    label = { Text("Starter Question for Nova AI *", color = if (question.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -1960,7 +1960,7 @@ fun CreateSpeakingPromptDialog(
                 OutlinedTextField(
                     value = keywordsInput,
                     onValueChange = { keywordsInput = it },
-                    label = { Text("Keywords to Encourage (comma separated)") },
+                    label = { Text("Keywords to Encourage (comma separated)", color = if (keywordsInput.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -1970,7 +1970,7 @@ fun CreateSpeakingPromptDialog(
                 OutlinedTextField(
                     value = tip,
                     onValueChange = { tip = it },
-                    label = { Text("Follow-up Coaching Tip for Student") },
+                    label = { Text("Follow-up Coaching Tip for Student", color = if (tip.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2028,7 +2028,11 @@ fun CreateSpeakingPromptDialog(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Publish Topic", fontWeight = FontWeight.Bold)
+                Text(
+                    "Publish Topic",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.isNotBlank() && question.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -2168,7 +2172,7 @@ fun EditSpeakingPromptDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Topic Title") },
+                    label = { Text("Topic Title", color = if (title.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2177,7 +2181,7 @@ fun EditSpeakingPromptDialog(
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category") },
+                    label = { Text("Category", color = if (category.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2186,7 +2190,7 @@ fun EditSpeakingPromptDialog(
                 OutlinedTextField(
                     value = question,
                     onValueChange = { question = it },
-                    label = { Text("Speaking Question / Starter") },
+                    label = { Text("Speaking Question / Starter", color = if (question.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2196,7 +2200,7 @@ fun EditSpeakingPromptDialog(
                 OutlinedTextField(
                     value = keywordsInput,
                     onValueChange = { keywordsInput = it },
-                    label = { Text("Keywords (comma separated)") },
+                    label = { Text("Keywords (comma separated)", color = if (keywordsInput.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2205,7 +2209,7 @@ fun EditSpeakingPromptDialog(
                 OutlinedTextField(
                     value = tip,
                     onValueChange = { tip = it },
-                    label = { Text("Coaching Tip") },
+                    label = { Text("Coaching Tip", color = if (tip.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2406,7 +2410,7 @@ fun CreateOrEditSpeakingWeekDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Week Challenge Title *") },
+                    label = { Text("Week Challenge Title *", color = if (title.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2416,7 +2420,7 @@ fun CreateOrEditSpeakingWeekDialog(
                 OutlinedTextField(
                     value = sectionLabel,
                     onValueChange = { sectionLabel = it },
-                    label = { Text("Section Badge (e.g. SECTION $weekNumber)") },
+                    label = { Text("Section Badge (e.g. SECTION $weekNumber)", color = if (sectionLabel.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2426,7 +2430,7 @@ fun CreateOrEditSpeakingWeekDialog(
                 OutlinedTextField(
                     value = subtitle,
                     onValueChange = { subtitle = it },
-                    label = { Text("Banner Subtitle") },
+                    label = { Text("Banner Subtitle", color = if (subtitle.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2451,7 +2455,11 @@ fun CreateOrEditSpeakingWeekDialog(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(if (isEditing) "Save Week" else "Create Week", fontWeight = FontWeight.Bold)
+                Text(
+                    if (isEditing) "Save Week" else "Create Week",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -2504,7 +2512,7 @@ fun CreatePhoneticDrillDialog(
                     OutlinedTextField(
                         value = word,
                         onValueChange = { word = it },
-                        label = { Text("Target Word / Sentence *") },
+                        label = { Text("Target Word / Sentence *", color = if (word.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -2535,14 +2543,19 @@ fun CreatePhoneticDrillDialog(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("✨ Auto-Fill", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            "✨ Auto-Fill",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (word.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                        )
                     }
                 }
 
                 OutlinedTextField(
                     value = ipa,
                     onValueChange = { ipa = it },
-                    label = { Text("IPA Phonetic Notation (e.g. /ˈkʌmftəbl/)") },
+                    label = { Text("IPA Phonetic Notation (e.g. /ˈkʌmftəbl/)", color = if (ipa.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2552,7 +2565,7 @@ fun CreatePhoneticDrillDialog(
                 OutlinedTextField(
                     value = audioFocus,
                     onValueChange = { audioFocus = it },
-                    label = { Text("Sound Focus (e.g. 'Silent letters', 'Th-sound')") },
+                    label = { Text("Sound Focus (e.g. 'Silent letters', 'Th-sound')", color = if (audioFocus.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2590,7 +2603,7 @@ fun CreatePhoneticDrillDialog(
                 OutlinedTextField(
                     value = tips,
                     onValueChange = { tips = it },
-                    label = { Text("Pronunciation Coaching Tip") },
+                    label = { Text("Pronunciation Coaching Tip", color = if (tips.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2634,7 +2647,11 @@ fun CreatePhoneticDrillDialog(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Create Drill", fontWeight = FontWeight.Bold)
+                Text(
+                    "Create Drill",
+                    fontWeight = FontWeight.Bold,
+                    color = if (word.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -2675,7 +2692,7 @@ fun EditPhoneticDrillDialog(
                 OutlinedTextField(
                     value = word,
                     onValueChange = { word = it },
-                    label = { Text("Word / Sentence") },
+                    label = { Text("Word / Sentence", color = if (word.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2684,7 +2701,7 @@ fun EditPhoneticDrillDialog(
                 OutlinedTextField(
                     value = ipa,
                     onValueChange = { ipa = it },
-                    label = { Text("IPA Phonetic") },
+                    label = { Text("IPA Phonetic", color = if (ipa.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2693,7 +2710,7 @@ fun EditPhoneticDrillDialog(
                 OutlinedTextField(
                     value = audioFocus,
                     onValueChange = { audioFocus = it },
-                    label = { Text("Sound Focus") },
+                    label = { Text("Sound Focus", color = if (audioFocus.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2702,7 +2719,7 @@ fun EditPhoneticDrillDialog(
                 OutlinedTextField(
                     value = tips,
                     onValueChange = { tips = it },
-                    label = { Text("Coaching Tip") },
+                    label = { Text("Coaching Tip", color = if (tips.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2766,7 +2783,7 @@ fun CreateRoleplayScenarioDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title *") },
+                    label = { Text("Title *", color = if (title.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2775,7 +2792,7 @@ fun CreateRoleplayScenarioDialog(
                 OutlinedTextField(
                     value = situation,
                     onValueChange = { situation = it },
-                    label = { Text("Context & Situation *") },
+                    label = { Text("Context & Situation *", color = if (situation.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -2785,7 +2802,7 @@ fun CreateRoleplayScenarioDialog(
                     OutlinedTextField(
                         value = partnerRole,
                         onValueChange = { partnerRole = it },
-                        label = { Text("AI Partner Role") },
+                        label = { Text("AI Partner Role", color = if (partnerRole.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -2794,7 +2811,7 @@ fun CreateRoleplayScenarioDialog(
                     OutlinedTextField(
                         value = userRole,
                         onValueChange = { userRole = it },
-                        label = { Text("User Role") },
+                        label = { Text("User Role", color = if (userRole.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -2805,7 +2822,7 @@ fun CreateRoleplayScenarioDialog(
                     OutlinedTextField(
                         value = emoji,
                         onValueChange = { emoji = it },
-                        label = { Text("Emoji") },
+                        label = { Text("Emoji", color = if (emoji.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -2814,7 +2831,7 @@ fun CreateRoleplayScenarioDialog(
                     OutlinedTextField(
                         value = difficulty,
                         onValueChange = { difficulty = it },
-                        label = { Text("Level") },
+                        label = { Text("Level", color = if (difficulty.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -2846,7 +2863,11 @@ fun CreateRoleplayScenarioDialog(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Create", fontWeight = FontWeight.Bold)
+                Text(
+                    "Create",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.isNotBlank() && situation.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -3485,7 +3506,7 @@ fun CreateTeacherVocabularyWordDialog(
                                 }
                             }
                         },
-                        label = { Text("English Word *") },
+                        label = { Text("English Word *", color = if (word.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -3522,8 +3543,8 @@ fun CreateTeacherVocabularyWordDialog(
                 OutlinedTextField(
                     value = assameseMeaning,
                     onValueChange = { assameseMeaning = it },
-                    label = { Text("অসমীয়া অৰ্থ (Assamese Meaning) *") },
-                    placeholder = { Text("e.g. আৰামদায়ক / ধুনীয়া") },
+                    label = { Text("অসমীয়া অৰ্থ (Assamese Meaning) *", color = if (assameseMeaning.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. আৰামদায়ক / ধুনীয়া", color = PastelTokens.MutedLavenderText) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -3535,8 +3556,8 @@ fun CreateTeacherVocabularyWordDialog(
                 OutlinedTextField(
                     value = assameseTransliteration,
                     onValueChange = { assameseTransliteration = it },
-                    label = { Text("Assamese Transliteration (Pronunciation in English)") },
-                    placeholder = { Text("e.g. Aaramdayok / Dhuniya") },
+                    label = { Text("Assamese Transliteration (Pronunciation in English)", color = if (assameseTransliteration.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. Aaramdayok / Dhuniya", color = PastelTokens.MutedLavenderText) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -3552,8 +3573,8 @@ fun CreateTeacherVocabularyWordDialog(
                     OutlinedTextField(
                         value = phonetic,
                         onValueChange = { phonetic = it },
-                        label = { Text("IPA Phonetic") },
-                        placeholder = { Text("e.g. /ˈkʌmftəbl/") },
+                        label = { Text("IPA Phonetic", color = if (phonetic.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                        placeholder = { Text("e.g. /ˈkʌmftəbl/", color = PastelTokens.MutedLavenderText) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -3564,8 +3585,8 @@ fun CreateTeacherVocabularyWordDialog(
                     OutlinedTextField(
                         value = syllables,
                         onValueChange = { syllables = it },
-                        label = { Text("Syllables") },
-                        placeholder = { Text("e.g. com · fort · a · ble") },
+                        label = { Text("Syllables", color = if (syllables.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                        placeholder = { Text("e.g. com · fort · a · ble", color = PastelTokens.MutedLavenderText) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -3582,8 +3603,8 @@ fun CreateTeacherVocabularyWordDialog(
                     OutlinedTextField(
                         value = partOfSpeech,
                         onValueChange = { partOfSpeech = it },
-                        label = { Text("Part of Speech") },
-                        placeholder = { Text("noun, verb, adj") },
+                        label = { Text("Part of Speech", color = if (partOfSpeech.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                        placeholder = { Text("noun, verb, adj", color = PastelTokens.MutedLavenderText) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -3594,8 +3615,8 @@ fun CreateTeacherVocabularyWordDialog(
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
-                        label = { Text("Category") },
-                        placeholder = { Text("Academic, General") },
+                        label = { Text("Category", color = if (category.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                        placeholder = { Text("Academic, General", color = PastelTokens.MutedLavenderText) },
                         shape = RoundedCornerShape(12.dp),
                         textStyle = speakingFieldTextStyle,
                         colors = speakingPastelFieldColors(),
@@ -3608,8 +3629,8 @@ fun CreateTeacherVocabularyWordDialog(
                 OutlinedTextField(
                     value = exampleSentence,
                     onValueChange = { exampleSentence = it },
-                    label = { Text("Example Sentence") },
-                    placeholder = { Text("e.g. We use this word in daily conversations.") },
+                    label = { Text("Example Sentence", color = if (exampleSentence.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. We use this word in daily conversations.", color = PastelTokens.MutedLavenderText) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -3621,8 +3642,8 @@ fun CreateTeacherVocabularyWordDialog(
                 OutlinedTextField(
                     value = coachingTip,
                     onValueChange = { coachingTip = it },
-                    label = { Text("Speech Coach Pronunciation Tip") },
-                    placeholder = { Text("e.g. Stress the first syllable clearly.") },
+                    label = { Text("Speech Coach Pronunciation Tip", color = if (coachingTip.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. Stress the first syllable clearly.", color = PastelTokens.MutedLavenderText) },
                     shape = RoundedCornerShape(12.dp),
                     textStyle = speakingFieldTextStyle,
                     colors = speakingPastelFieldColors(),
@@ -3659,7 +3680,11 @@ fun CreateTeacherVocabularyWordDialog(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Save to Dictionary", fontWeight = FontWeight.Bold)
+                Text(
+                    "Save to Dictionary",
+                    fontWeight = FontWeight.Bold,
+                    color = if (word.isNotBlank() && assameseMeaning.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {

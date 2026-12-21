@@ -315,6 +315,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun flushPendingExamSubmissionSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pendingIds = appPreferences.getPendingExamSubmissionSyncIds()
+        if (pendingIds.isEmpty()) return
+        val byId = repository.examSubmissions.value.associateBy { it.id }
+        for (id in pendingIds) {
+            val item = byId[id]
+            if (item == null) {
+                appPreferences.removePendingExamSubmissionSyncId(id)
+            } else if (supabaseService.saveExamSubmission(item)) {
+                appPreferences.removePendingExamSubmissionSyncId(id)
+            }
+        }
+    }
+
     private suspend fun flushPendingSpeakingPromptSyncs() {
         if (!supabaseService.isConfigured()) return
         val pendingIds = appPreferences.getPendingSpeakingPromptSyncIds()
@@ -372,6 +387,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try { flushPendingStudentSyncs() } catch (_: Exception) { }
             try { flushPendingAssignmentSyncs() } catch (_: Exception) { }
             try { flushPendingExamSyncs() } catch (_: Exception) { }
+            try { flushPendingExamSubmissionSyncs() } catch (_: Exception) { }
             try { flushPendingSpeakingPromptSyncs() } catch (_: Exception) { }
             try { flushPendingDrillSyncs() } catch (_: Exception) { }
             try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
@@ -557,16 +573,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val remoteExams = supabaseService.fetchExams()
                 if (remoteExams.isNotEmpty()) {
+                    val protectedExamIds = appPreferences.getPendingExamSyncIds()
                     withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExams(remoteExams)
+                        repository.mergeRemoteExams(remoteExams, protectedExamIds)
                     }
                 }
             } catch (_: Exception) { }
             try {
                 val remoteSubmissions = supabaseService.fetchExamSubmissions()
                 if (remoteSubmissions.isNotEmpty()) {
+                    val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
                     withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExamSubmissions(remoteSubmissions)
+                        repository.mergeRemoteExamSubmissions(remoteSubmissions, protectedSubmissionIds)
                     }
                 }
             } catch (_: Exception) { }
@@ -613,19 +631,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (_: Exception) {}
+            try { flushPendingExamSyncs() } catch (_: Exception) {}
+            try { flushPendingExamSubmissionSyncs() } catch (_: Exception) {}
             try {
                 val remoteExams = supabaseService.fetchExams()
                 if (remoteExams.isNotEmpty()) {
+                    val protectedExamIds = appPreferences.getPendingExamSyncIds()
                     withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExams(remoteExams)
+                        repository.mergeRemoteExams(remoteExams, protectedExamIds)
                     }
                 }
             } catch (_: Exception) {}
             try {
                 val remoteSubmissions = supabaseService.fetchExamSubmissions()
                 if (remoteSubmissions.isNotEmpty()) {
+                    val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
                     withContext(Dispatchers.Main) {
-                        repository.mergeRemoteExamSubmissions(remoteSubmissions)
+                        repository.mergeRemoteExamSubmissions(remoteSubmissions, protectedSubmissionIds)
                     }
                 }
             } catch (_: Exception) {}
@@ -1029,11 +1051,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setExamResultsDeclared(examId: String, declared: Boolean): Exam? {
         val updated = repository.setExamResultsDeclared(examId, declared)
-        if (updated != null && supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    supabaseService.saveExam(updated)
-                } catch (_: Exception) {}
+        if (updated != null) {
+            appPreferences.enqueuePendingExamSyncId(updated.id)
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val ok = supabaseService.saveExam(updated)
+                        if (ok) appPreferences.removePendingExamSyncId(updated.id)
+                    } catch (_: Exception) {}
+                }
             }
         }
         return updated
@@ -1041,11 +1067,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setExamResultDeclarationMode(examId: String, autoDeclareResults: Boolean): Exam? {
         val updated = repository.setExamResultDeclarationMode(examId, autoDeclareResults)
-        if (updated != null && supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    supabaseService.saveExam(updated)
-                } catch (_: Exception) {}
+        if (updated != null) {
+            appPreferences.enqueuePendingExamSyncId(updated.id)
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val ok = supabaseService.saveExam(updated)
+                        if (ok) appPreferences.removePendingExamSyncId(updated.id)
+                    } catch (_: Exception) {}
+                }
             }
         }
         return updated
@@ -1080,10 +1110,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             timeTakenSeconds = timeTakenSeconds,
             writtenAnswers = writtenAnswers
         )
+        appPreferences.enqueuePendingExamSubmissionSyncId(submission.id)
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    supabaseService.saveExamSubmission(submission)
+                    val ok = supabaseService.saveExamSubmission(submission)
+                    if (ok) appPreferences.removePendingExamSubmissionSyncId(submission.id)
                 } catch (_: Exception) {}
             }
         }
@@ -1100,11 +1132,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             longAnswerScores = longAnswerScores,
             teacherFeedback = teacherFeedback
         )
-        if (graded != null && supabaseService.isConfigured()) {
-            viewModelScope.launch(Dispatchers.IO) {
-                try {
-                    supabaseService.saveExamSubmission(graded)
-                } catch (_: Exception) {}
+        if (graded != null) {
+            appPreferences.enqueuePendingExamSubmissionSyncId(graded.id)
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val ok = supabaseService.saveExamSubmission(graded)
+                        if (ok) appPreferences.removePendingExamSubmissionSyncId(graded.id)
+                    } catch (_: Exception) {}
+                }
             }
         }
         return graded
@@ -4181,7 +4217,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         "Topic: ${activeTopic.title} (Category: ${activeTopic.category}, Level: ${activeTopic.difficultyLevel})\nTarget Keywords: ${activeTopic.recommendedKeywords.joinToString(", ")}\nFollow-up Coaching Tip: ${activeTopic.followUpTip}"
                     } else null
 
-                    val aiResult = kotlinx.coroutines.withTimeoutOrNull(16000L) {
+                    val aiResult = kotlinx.coroutines.withTimeoutOrNull(7500L) {
                         if (_aiProviderType.value == "CUSTOM_ENDPOINT") {
                             GeminiSpeechEvaluator.evaluateSpeechCustomEndpoint(
                                 endpointUrl = _customEndpointUrl.value,
@@ -4218,7 +4254,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 isVoiceInput = isVoiceInput
                             )
                         }
-                    } ?: Result.failure(Exception("Evaluation timed out, using fast local engine"))
+                    } ?: Result.failure(Exception("Cloud AI took too long, replied instantly on-device"))
 
                     if (aiResult.isSuccess) {
                         val rawAiEval = aiResult.getOrThrow()

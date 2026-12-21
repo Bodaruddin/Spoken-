@@ -93,6 +93,7 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_TEACHER_SYNCS = "key_pending_teacher_syncs"
         private const val KEY_PENDING_ASSIGNMENT_SYNCS = "key_pending_assignment_syncs"
         private const val KEY_PENDING_EXAM_SYNCS = "key_pending_exam_syncs"
+        private const val KEY_PENDING_EXAM_SUBMISSION_SYNCS = "key_pending_exam_submission_syncs"
         private const val KEY_PENDING_SPEAKING_PROMPT_SYNCS = "key_pending_speaking_prompt_syncs"
         private const val KEY_PENDING_DRILL_SYNCS = "key_pending_drill_syncs"
     }
@@ -422,7 +423,7 @@ class AppPreferences(context: Context) {
             for (sub in submissions) {
                 array.put(submissionToJson(sub))
             }
-            prefs.edit().putString(KEY_EXAM_SUBMISSIONS, array.toString()).apply()
+            prefs.edit().putString(KEY_EXAM_SUBMISSIONS, array.toString()).commit()
         } catch (_: Exception) {}
     }
 
@@ -432,7 +433,9 @@ class AppPreferences(context: Context) {
             val array = JSONArray(raw)
             val list = mutableListOf<ExamSubmission>()
             for (i in 0 until array.length()) {
-                list.add(jsonToSubmission(array.getJSONObject(i)))
+                try {
+                    list.add(jsonToSubmission(array.getJSONObject(i)))
+                } catch (_: Exception) {}
             }
             list
         } catch (_: Exception) {
@@ -2888,6 +2891,10 @@ class AppPreferences(context: Context) {
     fun removePendingExamSyncId(id: String) = removePendingId(KEY_PENDING_EXAM_SYNCS, id)
     fun getPendingExamSyncIds(): Set<String> = getPendingIds(KEY_PENDING_EXAM_SYNCS)
 
+    fun enqueuePendingExamSubmissionSyncId(id: String) = enqueuePendingId(KEY_PENDING_EXAM_SUBMISSION_SYNCS, id)
+    fun removePendingExamSubmissionSyncId(id: String) = removePendingId(KEY_PENDING_EXAM_SUBMISSION_SYNCS, id)
+    fun getPendingExamSubmissionSyncIds(): Set<String> = getPendingIds(KEY_PENDING_EXAM_SUBMISSION_SYNCS)
+
     fun enqueuePendingSpeakingPromptSyncId(id: String) = enqueuePendingId(KEY_PENDING_SPEAKING_PROMPT_SYNCS, id)
     fun removePendingSpeakingPromptSyncId(id: String) = removePendingId(KEY_PENDING_SPEAKING_PROMPT_SYNCS, id)
     fun getPendingSpeakingPromptSyncIds(): Set<String> = getPendingIds(KEY_PENDING_SPEAKING_PROMPT_SYNCS)
@@ -2901,7 +2908,7 @@ class AppPreferences(context: Context) {
         if (clean.isBlank()) return
         val updated = getPendingIds(key).toMutableSet()
         updated.add(clean)
-        prefs.edit().putStringSet(key, updated).apply()
+        prefs.edit().putStringSet(key, updated).commit()
     }
 
     private fun removePendingId(key: String, id: String) {
@@ -2909,7 +2916,7 @@ class AppPreferences(context: Context) {
         if (clean.isBlank()) return
         val updated = getPendingIds(key).toMutableSet()
         if (updated.remove(clean)) {
-            prefs.edit().putStringSet(key, updated).apply()
+            prefs.edit().putStringSet(key, updated).commit()
         }
     }
 

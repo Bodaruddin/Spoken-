@@ -6048,8 +6048,8 @@ private fun TeacherCreateOrEditExamDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Exam Title") },
-                    placeholder = { Text("e.g. Class 10 Mid-Term Grammar & Phonetics") },
+                    label = { Text("Exam Title", color = if (title.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. Class 10 Mid-Term Grammar & Phonetics", color = PastelTokens.MutedLavenderText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -6063,8 +6063,8 @@ private fun TeacherCreateOrEditExamDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Instructions / Description") },
-                    placeholder = { Text("e.g. Answer all multiple choice questions before time runs out.") },
+                    label = { Text("Instructions / Description", color = if (description.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
+                    placeholder = { Text("e.g. Answer all multiple choice questions before time runs out.", color = PastelTokens.MutedLavenderText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -6080,10 +6080,18 @@ private fun TeacherCreateOrEditExamDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         (listOf("All Classes") + academicClasses).forEach { cls ->
+                            val isSel = selectedClass == cls
                             FilterChip(
-                                selected = selectedClass == cls,
+                                selected = isSel,
                                 onClick = { selectedClass = cls },
-                                label = { Text(cls, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                label = {
+                                    Text(
+                                        cls,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
                                 colors = chipColors
                             )
                         }
@@ -6103,10 +6111,18 @@ private fun TeacherCreateOrEditExamDialog(
                             "Vocabulary & Idioms",
                             "Spoken English & Fluency"
                         ).forEach { cat ->
+                            val isSel = selectedCategory == cat
                             FilterChip(
-                                selected = selectedCategory == cat,
+                                selected = isSel,
                                 onClick = { selectedCategory = cat },
-                                label = { Text(cat, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                label = {
+                                    Text(
+                                        cat,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
                                 colors = chipColors
                             )
                         }
@@ -6134,10 +6150,18 @@ private fun TeacherCreateOrEditExamDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(5, 10, 15, 20, 30, 45, 60).forEach { mins ->
+                            val isSel = selectedDurationMinutes == mins
                             FilterChip(
-                                selected = selectedDurationMinutes == mins,
+                                selected = isSel,
                                 onClick = { selectedDurationMinutes = mins },
-                                label = { Text("$mins Mins", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                label = {
+                                    Text(
+                                        "$mins Mins",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
                                 colors = chipColors
                             )
                         }
@@ -6223,14 +6247,22 @@ private fun TeacherCreateOrEditExamDialog(
                                         1440 to "24 Hours"
                                     ).forEach { (mins, label) ->
                                         val diffMins = ((windowEndMillis - windowStartMillis) / 60_000L).toInt()
+                                        val isSel = diffMins == mins
                                         FilterChip(
-                                            selected = diffMins == mins,
+                                            selected = isSel,
                                             onClick = {
                                                 val now = System.currentTimeMillis()
                                                 windowStartMillis = now
                                                 windowEndMillis = now + mins * 60_000L
                                             },
-                                            label = { Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) },
+                                            label = {
+                                                Text(
+                                                    label,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                                )
+                                            },
                                             colors = chipColors
                                         )
                                     }
@@ -6675,7 +6707,8 @@ private fun TeacherCreateOrEditExamDialog(
                                         Text(
                                             "MCQ (Options)",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (currentQuestionType == ExamQuestionType.MCQ) Color.White else PastelTokens.DeepIndigoText
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -6698,7 +6731,8 @@ private fun TeacherCreateOrEditExamDialog(
                                         Text(
                                             "Long Answer (Box)",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (currentQuestionType == ExamQuestionType.LONG_ANSWER) Color.White else PastelTokens.DeepIndigoText
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -6724,7 +6758,8 @@ private fun TeacherCreateOrEditExamDialog(
                                     } else {
                                         "Enter question prompt..."
                                     },
-                                    fontSize = 12.sp
+                                    fontSize = 12.sp,
+                                    color = PastelTokens.MutedLavenderText
                                 )
                             },
                             textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
@@ -6740,7 +6775,7 @@ private fun TeacherCreateOrEditExamDialog(
                             OutlinedTextField(
                                 value = optA,
                                 onValueChange = { optA = it },
-                                label = { Text("Option A") },
+                                label = { Text("Option A", color = if (optA.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -6750,7 +6785,7 @@ private fun TeacherCreateOrEditExamDialog(
                             OutlinedTextField(
                                 value = optB,
                                 onValueChange = { optB = it },
-                                label = { Text("Option B") },
+                                label = { Text("Option B", color = if (optB.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -6760,7 +6795,7 @@ private fun TeacherCreateOrEditExamDialog(
                             OutlinedTextField(
                                 value = optC,
                                 onValueChange = { optC = it },
-                                label = { Text("Option C") },
+                                label = { Text("Option C", color = if (optC.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -6770,7 +6805,7 @@ private fun TeacherCreateOrEditExamDialog(
                             OutlinedTextField(
                                 value = optD,
                                 onValueChange = { optD = it },
-                                label = { Text("Option D") },
+                                label = { Text("Option D", color = if (optD.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -6786,10 +6821,18 @@ private fun TeacherCreateOrEditExamDialog(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     listOf("A", "B", "C", "D").forEachIndexed { idx, label ->
+                                        val isSel = correctOptIndex == idx
                                         FilterChip(
-                                            selected = correctOptIndex == idx,
+                                            selected = isSel,
                                             onClick = { correctOptIndex = idx },
-                                            label = { Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                            label = {
+                                                Text(
+                                                    label,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                                )
+                                            },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 containerColor = Color.White,
                                                 labelColor = PastelTokens.DeepIndigoText,
@@ -6820,11 +6863,12 @@ private fun TeacherCreateOrEditExamDialog(
                             OutlinedTextField(
                                 value = expectedLongAnswer,
                                 onValueChange = { expectedLongAnswer = it },
-                                label = { Text("Model / Expected Answer (Optional)") },
+                                label = { Text("Model / Expected Answer (Optional)", color = if (expectedLongAnswer.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple) },
                                 placeholder = {
                                     Text(
                                         "Key points or sample answer for grading & student review...",
-                                        fontSize = 11.sp
+                                        fontSize = 11.sp,
+                                        color = PastelTokens.MutedLavenderText
                                     )
                                 },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
@@ -6851,10 +6895,18 @@ private fun TeacherCreateOrEditExamDialog(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 markOptions.forEach { m ->
+                                    val isSel = marksForQuestion == m
                                     FilterChip(
-                                        selected = marksForQuestion == m,
+                                        selected = isSel,
                                         onClick = { marksForQuestion = m },
-                                        label = { Text("$m pts", fontSize = 10.sp, fontWeight = FontWeight.SemiBold) },
+                                        label = {
+                                            Text(
+                                                "$m pts",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                            )
+                                        },
                                         colors = chipColors
                                     )
                                 }
@@ -6870,10 +6922,11 @@ private fun TeacherCreateOrEditExamDialog(
                                         "Grading Note / Tip (Optional)"
                                     } else {
                                         "Explanation (Optional)"
-                                    }
+                                    },
+                                    color = if (questionExplanation.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple
                                 )
                             },
-                            placeholder = { Text("Rationale displayed in review", fontSize = 11.sp) },
+                            placeholder = { Text("Rationale displayed in review", fontSize = 11.sp, color = PastelTokens.MutedLavenderText) },
                             textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -6945,7 +6998,12 @@ private fun TeacherCreateOrEditExamDialog(
                                 .heightIn(min = 48.dp)
                                 .testTag("add_exam_question_btn")
                         ) {
-                            Icon(if (editingQuestionIndex != null) Icons.Rounded.Check else Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (editingQuestionIndex != null) Icons.Rounded.Check else Icons.Filled.Add,
+                                contentDescription = null,
+                                tint = if (canAddQuestion) Color.White else PastelTokens.MutedLavenderText,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = when {
@@ -6954,7 +7012,8 @@ private fun TeacherCreateOrEditExamDialog(
                                     else -> "Add MCQ Question to Exam"
                                 },
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
+                                fontSize = 12.sp,
+                                color = if (canAddQuestion) Color.White else PastelTokens.MutedLavenderText
                             )
                         }
                     }
@@ -7023,7 +7082,8 @@ private fun TeacherCreateOrEditExamDialog(
             ) {
                 Text(
                     text = if (isEditing) "Save Changes ✓" else "Publish Exam 🚀",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.isNotBlank() && !isWindowInvalid) Color.White else PastelTokens.MutedLavenderText
                 )
             }
         },

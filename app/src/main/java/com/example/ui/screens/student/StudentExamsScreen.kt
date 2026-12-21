@@ -95,15 +95,19 @@ fun StudentExamsScreen(
 
     val studentClass = currentUser.studentClass
 
-    // Map of completed submissions for this student keyed by examId
+    // Map of completed submissions for this student keyed by examId (first/newest wins)
     val studentSubmissionsMap = remember(examSubmissions, currentUser) {
         val normId = currentUser.id.trim()
         val normName = currentUser.name.trim()
-        examSubmissions.filter { sub ->
-            val idMatch = normId.isNotEmpty() && sub.studentId.trim().equals(normId, ignoreCase = true)
-            val nameMatch = normName.isNotEmpty() && sub.studentName.trim().equals(normName, ignoreCase = true)
-            idMatch || nameMatch
-        }.associateBy { it.examId }
+        buildMap {
+            for (sub in examSubmissions) {
+                val idMatch = normId.isNotEmpty() && sub.studentId.trim().equals(normId, ignoreCase = true)
+                val nameMatch = normName.isNotEmpty() && sub.studentName.trim().equals(normName, ignoreCase = true)
+                if (idMatch || nameMatch) {
+                    putIfAbsent(sub.examId, sub)
+                }
+            }
+        }
     }
 
     // Class-eligible published exams for this student
@@ -1813,203 +1817,422 @@ internal fun ExamReviewDialog(
     ExamScreenshotProtectionEffect(enabled = true)
     BackHandler { onDismiss() }
 
-    Surface(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF060919)),
-        color = Color(0xFF060919)
+            .studentPastelBackground(strongTopPurple = true)
     ) {
-            Column(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Glossy purple gradient Top Header Bar
+            val headerShape = RoundedCornerShape(24.dp)
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = headerShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.30f),
+                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.30f)
+                    )
+                    .clip(headerShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF7B2FF7),
+                                Color(0xFF6B21E8),
+                                Color(0xFF9333EA)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 1.6.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.85f),
+                                Color(0xFFC4B5FD).copy(alpha = 0.5f)
+                            )
+                        ),
+                        shape = headerShape
+                    )
             ) {
-                // Top Header
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
+                            )
+                        )
+                )
+
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFA78BFA).copy(alpha = 0.8f), Color(0xFF6D28D9))
+                                    )
+                                )
+                                .border(1.3.dp, Color.White.copy(alpha = 0.78f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                    Text("Exam Answers Review", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+
+                    Text(
+                        text = "Exam Answers Review",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 16.5.sp,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+
                     if (submission.isPassed) {
-                        TextButton(onClick = onViewCertificate) {
-                            Text("Certificate 🏆", color = AmberGold, fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .padding(end = 6.dp)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(onClick = onViewCertificate),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .shadow(4.dp, RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFFFC83D), Color(0xFFFF8C1A))
+                                        )
+                                    )
+                                    .border(1.2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = Color(0xFF3B157A),
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "Cert",
+                                    color = Color(0xFF3B157A),
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     } else {
                         Spacer(Modifier.width(48.dp))
                     }
                 }
+            }
 
-                val isPendingReview = submission.gradingStatus == "PENDING_REVIEW"
+            val isPendingReview = submission.gradingStatus == "PENDING_REVIEW"
 
-                // Score Banner + Questions List in a single scrollable LazyColumn
-                LazyColumn(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .testTag("exam_review_lazy_column"),
-                    contentPadding = PaddingValues(bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(key = "review_score_banner") {
-                        // Review Score Banner
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = CyberNavySurface),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth()
+            // Score Banner + Questions List in a single scrollable LazyColumn
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("exam_review_lazy_column"),
+                contentPadding = PaddingValues(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(key = "review_score_banner") {
+                    val bannerShape = RoundedCornerShape(22.dp)
+                    Surface(
+                        shape = bannerShape,
+                        color = Color.Transparent,
+                        border = BorderStroke(
+                            1.8.dp,
+                            Brush.verticalGradient(listOf(Color.White, Color(0xFFCBB2FF)))
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = bannerShape,
+                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.18f),
+                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.18f)
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFFFFFFF), Color(0xFFF1E8FF))
+                                    )
+                                )
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .shadow(6.dp, CircleShape)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    isPendingReview -> Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF0284C7)))
+                                                    submission.isPassed -> Brush.verticalGradient(listOf(Color(0xFF34E2A7), Color(0xFF059669)))
+                                                    else -> Brush.verticalGradient(listOf(Color(0xFFFB7185), Color(0xFFDC2626)))
+                                                }
+                                            )
+                                            .border(1.5.dp, Color.White, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = when {
+                                                isPendingReview -> Icons.Rounded.HourglassTop
+                                                submission.isPassed -> Icons.Rounded.EmojiEvents
+                                                else -> Icons.Rounded.Refresh
+                                            },
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(exam.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
                                         Text(
-                                            if (isPendingReview) {
-                                                "Written answers submitted • Current score: ${submission.scoreObtained}/${submission.totalMarks}"
+                                            text = exam.title,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 15.sp,
+                                            color = PastelTokens.DeepIndigoText,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (isPendingReview) {
+                                                "Written answers submitted • Current: ${submission.scoreObtained}/${submission.totalMarks}"
                                             } else {
                                                 "Score: ${submission.scoreObtained}/${submission.totalMarks} (${submission.percentage}%) • Grade ${submission.displayGrade}"
                                             },
-                                            fontSize = 12.sp,
-                                            color = Color(0xFF38BDF8)
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = when {
-                                            isPendingReview -> Color(0xFF0284C7)
-                                            submission.isPassed -> EmeraldSuccess
-                                            else -> CoralAccent
-                                        }
-                                    ) {
-                                        Text(
-                                            text = when {
-                                                isPendingReview -> "PENDING"
-                                                submission.isPassed -> "PASSED"
-                                                else -> "RETAKE"
-                                            },
+                                            fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            color = PastelTokens.RoyalPurple
                                         )
                                     }
                                 }
 
-                                if (submission.teacherFeedback.isNotBlank()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF0F172A),
-                                        border = BorderStroke(1.dp, Color(0xFF334155)),
-                                        modifier = Modifier.fillMaxWidth()
+                                Spacer(Modifier.width(8.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .shadow(4.dp, RoundedCornerShape(50))
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            when {
+                                                isPendingReview -> Brush.horizontalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF2563EB)))
+                                                submission.isPassed -> Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669)))
+                                                else -> Brush.horizontalGradient(listOf(Color(0xFFF43F5E), Color(0xFFDC2626)))
+                                            }
+                                        )
+                                        .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(50))
+                                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isPendingReview -> "PENDING"
+                                            submission.isPassed -> "PASSED"
+                                            else -> "RETAKE"
+                                        },
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+
+                            if (submission.teacherFeedback.isNotBlank()) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFFFFF8E6),
+                                    border = BorderStroke(1.2.dp, Color(0xFFFBBF24).copy(alpha = 0.65f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.Top,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.RateReview,
+                                            contentDescription = null,
+                                            tint = Color(0xFFB45309),
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                         Text(
-                                            text = "👩‍🏫 Teacher Feedback: ${submission.teacherFeedback}",
-                                            fontSize = 11.5.sp,
-                                            color = Color(0xFFFDE68A),
-                                            modifier = Modifier.padding(10.dp)
+                                            text = "Teacher Feedback: ${submission.teacherFeedback}",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF78350F),
+                                            lineHeight = 18.sp
                                         )
                                     }
                                 }
                             }
                         }
                     }
+                }
 
-                    items(
-                        count = exam.questions.size,
-                        key = { qIdx -> exam.questions[qIdx].id.ifBlank { "review_q_$qIdx" } }
-                    ) { qIdx ->
-                        val q = exam.questions[qIdx]
+                items(
+                    count = exam.questions.size,
+                    key = { qIdx -> exam.questions[qIdx].id.ifBlank { "review_q_$qIdx" } }
+                ) { qIdx ->
+                    val q = exam.questions[qIdx]
+                    val qCardShape = RoundedCornerShape(20.dp)
 
-                        if (q.questionType == ExamQuestionType.LONG_ANSWER) {
-                            val studentAnswer = submission.writtenAnswers[q.id].orEmpty()
-                            val awardedScore = submission.longAnswerScores[q.id]
+                    if (q.questionType == ExamQuestionType.LONG_ANSWER) {
+                        val studentAnswer = submission.writtenAnswers[q.id].orEmpty()
+                        val awardedScore = submission.longAnswerScores[q.id]
 
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B132B)),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            Surface(
+                                shape = qCardShape,
+                                color = Color.Transparent,
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isPendingReview) Color(0xFF8B5CF6).copy(alpha = 0.55f)
-                                    else EmeraldSuccess.copy(alpha = 0.45f)
+                                    1.6.dp,
+                                    if (isPendingReview) PastelTokens.SoftViolet
+                                    else PastelTokens.MintGreenDeep.copy(alpha = 0.65f)
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 11.dp)
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = qCardShape,
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f)
+                                    )
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                            )
+                                        )
+                                        .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.End,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "Question ${qIdx + 1} • Written (${q.marks} Marks)",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            color = Color(0xFFC4B5FD)
-                                        )
-                                        Text(
-                                            text = if (isPendingReview || awardedScore == null) {
-                                                "⏳ Pending Review"
-                                            } else {
-                                                "Scored: $awardedScore / ${q.marks}"
-                                            },
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            color = if (isPendingReview || awardedScore == null) Color(0xFF7DD3FC) else EmeraldSuccess
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (isPendingReview || awardedScore == null) PastelTokens.TintBlueBg else PastelTokens.TintGreenBg,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isPendingReview || awardedScore == null) PastelTokens.SkyBlue.copy(alpha = 0.6f)
+                                                else PastelTokens.MintGreenDeep.copy(alpha = 0.6f)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = if (isPendingReview || awardedScore == null) {
+                                                    "⏳ Pending Review"
+                                                } else {
+                                                    "Scored: $awardedScore / ${q.marks}"
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = if (isPendingReview || awardedScore == null) PastelTokens.SkyBlueDeep else Color(0xFF065F46),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
                                     }
 
-                                    Text(q.question, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
+                                    Text(
+                                        text = q.question,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 20.sp
+                                    )
 
                                     Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF090D26),
-                                        border = BorderStroke(1.dp, Color(0xFF334155)),
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = PastelTokens.BgSoftLavender,
+                                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(10.dp),
+                                            modifier = Modifier.padding(12.dp),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(
-                                                "Your Written Answer:",
-                                                fontSize = 11.sp,
+                                                text = "Your Written Answer:",
+                                                fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF93C5FD)
+                                                color = PastelTokens.RoyalPurple
                                             )
                                             Text(
                                                 text = studentAnswer.ifBlank { "(No answer submitted)" },
-                                                fontSize = 12.5.sp,
-                                                color = if (studentAnswer.isBlank()) Color(0xFF64748B) else Color.White
+                                                fontSize = 13.sp,
+                                                color = if (studentAnswer.isBlank()) PastelTokens.MutedLavenderText else PastelTokens.DeepIndigoText,
+                                                lineHeight = 19.sp
                                             )
                                         }
                                     }
 
                                     if (q.expectedAnswer.isNotBlank()) {
                                         Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = Color(0xFF06281E),
-                                            border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.4f)),
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = PastelTokens.TintGreenBg.copy(alpha = 0.85f),
+                                            border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.45f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                text = "📘 Model Answer: ${q.expectedAnswer}",
-                                                fontSize = 11.5.sp,
-                                                color = Color(0xFFA7F3D0),
+                                                text = "Model Answer: ${q.expectedAnswer}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFF065F46),
+                                                lineHeight = 18.sp,
                                                 modifier = Modifier.padding(10.dp)
                                             )
                                         }
@@ -2017,110 +2240,186 @@ internal fun ExamReviewDialog(
 
                                     if (q.explanation.isNotBlank()) {
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0xFF0F172A),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = PastelTokens.TintBlueBg.copy(alpha = 0.85f),
+                                            border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.45f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                text = "💡 Note: ${q.explanation}",
-                                                fontSize = 11.5.sp,
-                                                color = Color(0xFF38BDF8),
-                                                modifier = Modifier.padding(8.dp)
+                                                text = "Note: ${q.explanation}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFF0C4A6E),
+                                                modifier = Modifier.padding(10.dp)
                                             )
                                         }
                                     }
                                 }
                             }
-                        } else {
-                            val selectedOptIdx = submission.selectedAnswers[q.id]
-                            val isCorrect = selectedOptIdx != null && selectedOptIdx == q.correctOptionIndex
 
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B132B)),
+                            // Overlapping top-left Question pill badge
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 14.dp)
+                                    .shadow(4.dp, RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF5B21B6)))
+                                    )
+                                    .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "Q${qIdx + 1} • Written (${q.marks}m)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    } else {
+                        val selectedOptIdx = submission.selectedAnswers[q.id]
+                        val isCorrect = selectedOptIdx != null && selectedOptIdx == q.correctOptionIndex
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        ) {
+                            Surface(
+                                shape = qCardShape,
+                                color = Color.Transparent,
                                 border = BorderStroke(
-                                    1.dp,
-                                    if (isCorrect) EmeraldSuccess.copy(alpha = 0.4f) else CoralAccent.copy(alpha = 0.4f)
+                                    1.6.dp,
+                                    if (isCorrect) PastelTokens.MintGreenDeep.copy(alpha = 0.65f)
+                                    else PastelTokens.SoftCoral.copy(alpha = 0.85f)
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 11.dp)
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = qCardShape,
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f)
+                                    )
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                            )
+                                        )
+                                        .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        horizontalArrangement = Arrangement.End,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            "Question ${qIdx + 1} (${q.marks} Marks)",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.sp,
-                                            color = Color(0xFF93C5FD)
-                                        )
-                                        Text(
-                                            text = if (isCorrect) "✓ Correct (+${q.marks})" else "✗ Incorrect (0)",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            color = if (isCorrect) EmeraldSuccess else CoralAccent
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (isCorrect) PastelTokens.TintGreenBg else PastelTokens.TintPinkBg,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isCorrect) PastelTokens.MintGreenDeep.copy(alpha = 0.6f)
+                                                else PastelTokens.SoftRed.copy(alpha = 0.6f)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = if (isCorrect) "✓ Correct (+${q.marks})" else "✗ Incorrect (0)",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp,
+                                                color = if (isCorrect) Color(0xFF065F46) else Color(0xFFB91C1C),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
                                     }
 
-                                    Text(q.question, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Color.White)
+                                    Text(
+                                        text = q.question,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.5.sp,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 20.sp
+                                    )
 
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         val letters = listOf("A", "B", "C", "D")
                                         q.options.forEachIndexed { optIdx, optText ->
                                             val isChosen = selectedOptIdx == optIdx
                                             val isTheCorrectOne = q.correctOptionIndex == optIdx
 
                                             Surface(
-                                                shape = RoundedCornerShape(8.dp),
+                                                shape = RoundedCornerShape(12.dp),
                                                 color = when {
-                                                    isTheCorrectOne -> EmeraldSuccess.copy(alpha = 0.2f)
-                                                    isChosen && !isTheCorrectOne -> CoralAccent.copy(alpha = 0.2f)
-                                                    else -> Color.Transparent
+                                                    isTheCorrectOne -> PastelTokens.TintGreenBg.copy(alpha = 0.85f)
+                                                    isChosen && !isTheCorrectOne -> PastelTokens.TintPinkBg.copy(alpha = 0.90f)
+                                                    else -> Color.White.copy(alpha = 0.85f)
                                                 },
                                                 border = BorderStroke(
-                                                    1.dp,
-                                                    when {
-                                                        isTheCorrectOne -> EmeraldSuccess
-                                                        isChosen && !isTheCorrectOne -> CoralAccent
-                                                        else -> Color(0xFF1E293B)
+                                                    width = if (isTheCorrectOne || isChosen) 1.4.dp else 1.dp,
+                                                    color = when {
+                                                        isTheCorrectOne -> PastelTokens.MintGreenDeep
+                                                        isChosen && !isTheCorrectOne -> PastelTokens.SoftRed
+                                                        else -> PastelTokens.CardBorder
                                                     }
                                                 ),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(8.dp),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(24.dp)
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                when {
+                                                                    isTheCorrectOne -> PastelTokens.MintGreenDeep
+                                                                    isChosen && !isTheCorrectOne -> PastelTokens.SoftRed
+                                                                    else -> PastelTokens.TintLavenderBg
+                                                                }
+                                                            ),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = letters.getOrElse(optIdx) { "" },
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            fontSize = 11.5.sp,
+                                                            color = if (isTheCorrectOne || isChosen) Color.White else PastelTokens.RoyalPurple
+                                                        )
+                                                    }
                                                     Text(
-                                                        "${letters.getOrElse(optIdx) { "" }}.",
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 12.sp,
+                                                        text = optText,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = if (isTheCorrectOne || isChosen) FontWeight.Bold else FontWeight.Medium,
                                                         color = when {
-                                                            isTheCorrectOne -> EmeraldSuccess
-                                                            isChosen && !isTheCorrectOne -> CoralAccent
-                                                            else -> Color(0xFF94A3B8)
-                                                        }
-                                                    )
-                                                    Text(
-                                                        optText,
-                                                        fontSize = 12.5.sp,
-                                                        color = when {
-                                                            isTheCorrectOne -> Color.White
-                                                            isChosen && !isTheCorrectOne -> Color(0xFFFCA5A5)
-                                                            else -> Color(0xFF94A3B8)
+                                                            isTheCorrectOne -> Color(0xFF065F46)
+                                                            isChosen && !isTheCorrectOne -> Color(0xFF991B1B)
+                                                            else -> PastelTokens.DeepIndigoText
                                                         },
                                                         modifier = Modifier.weight(1f)
                                                     )
                                                     if (isTheCorrectOne) {
-                                                        Text("✓ Correct Answer", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess)
+                                                        Text(
+                                                            text = "✓ Correct",
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color(0xFF065F46)
+                                                        )
                                                     } else if (isChosen) {
-                                                        Text("Your Choice", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = CoralAccent)
+                                                        Text(
+                                                            text = "Your Choice",
+                                                            fontSize = 10.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color(0xFFB91C1C)
+                                                        )
                                                     }
                                                 }
                                             }
@@ -2129,38 +2428,119 @@ internal fun ExamReviewDialog(
 
                                     if (q.explanation.isNotBlank()) {
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = Color(0xFF0F172A),
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = PastelTokens.TintBlueBg.copy(alpha = 0.85f),
+                                            border = BorderStroke(1.dp, PastelTokens.SkyBlue.copy(alpha = 0.45f)),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
-                                                text = "💡 Explanation: ${q.explanation}",
-                                                fontSize = 11.5.sp,
-                                                color = Color(0xFF38BDF8),
-                                                modifier = Modifier.padding(8.dp)
+                                                text = "Explanation: ${q.explanation}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = Color(0xFF0C4A6E),
+                                                lineHeight = 18.sp,
+                                                modifier = Modifier.padding(10.dp)
                                             )
                                         }
                                     }
                                 }
                             }
+
+                            // Overlapping top-left Question pill badge
+                            Box(
+                                modifier = Modifier
+                                    .padding(start = 14.dp)
+                                    .shadow(4.dp, RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (isCorrect) Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF059669)))
+                                        else Brush.horizontalGradient(listOf(Color(0xFF7C3AED), Color(0xFF5B21B6)))
+                                    )
+                                    .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp, vertical = 3.dp)
+                            ) {
+                                Text(
+                                    text = "Question ${qIdx + 1} (${q.marks} Marks)",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
                 }
+            }
 
-                // Done Button
-                Button(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+            // Glossy magenta-purple-to-sky-blue Close Review pill button
+            val closeBtnShape = RoundedCornerShape(50)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = closeBtnShape,
+                        ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.40f),
+                        spotColor = Color(0xFF29A9FF).copy(alpha = 0.35f)
+                    )
+                    .clip(closeBtnShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFFD926A9),
+                                Color(0xFF8B3BFF),
+                                Color(0xFF29A9FF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 1.5.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.85f),
+                                Color(0xFF93C5FD).copy(alpha = 0.85f)
+                            )
+                        ),
+                        shape = closeBtnShape
+                    )
+                    .clickable(onClick = onDismiss)
+                    .testTag("exam_review_close_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("exam_review_close_button")
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.25f),
+                                    Color.Transparent,
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Close Review", color = Color.White, fontWeight = FontWeight.Bold)
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Close Review",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
                 }
             }
         }
+    }
 }
 
 internal fun isExamForStudentClass(
@@ -2258,4 +2638,609 @@ internal fun filterAndSortStudentExams(
                 if (!studentSubmissionsMap.containsKey(exam.id) && !exam.isOpenForStudentAt(currentTimeMillis)) 1 else 0
             }
         )
+}
+
+// -------------------------------------------------------------
+// GLOSSY EXAM SUBMITTED POPUP (Matches provided reference design)
+// -------------------------------------------------------------
+@Composable
+internal fun ExamSubmittedPendingDialog(
+    examTitle: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .widthIn(max = 420.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            // Purple crown arch + golden rays drawn behind top edge of card
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .align(Alignment.TopCenter)
+            ) {
+                val cx = size.width / 2f
+                val archRadius = 86.dp.toPx()
+
+                // Soft glowing violet halo around top badge
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFC084FC).copy(alpha = 0.65f),
+                            Color(0xFF7C3AED).copy(alpha = 0.25f),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, 48.dp.toPx()),
+                        radius = 78.dp.toPx()
+                    ),
+                    radius = 78.dp.toPx(),
+                    center = Offset(cx, 48.dp.toPx())
+                )
+
+                // Concentric royal-purple semicircular crown arch
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0xFF9333EA), Color(0xFF5B21B6))
+                    ),
+                    radius = archRadius,
+                    center = Offset(cx, 96.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFFA855F7).copy(alpha = 0.55f),
+                    radius = archRadius - 14.dp.toPx(),
+                    center = Offset(cx, 96.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFF6D28D9),
+                    radius = archRadius - 26.dp.toPx(),
+                    center = Offset(cx, 96.dp.toPx())
+                )
+
+                // Golden burst rays on upper-left & upper-right
+                val rayColor = Color(0xFFFFD43B)
+                val rayOutline = Color(0xFFF59E0B)
+                fun drawRay(x1: Float, y1: Float, x2: Float, y2: Float, widthPx: Float) {
+                    drawLine(
+                        color = rayOutline,
+                        start = Offset(x1, y1),
+                        end = Offset(x2, y2),
+                        strokeWidth = widthPx + 2.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = rayColor,
+                        start = Offset(x1, y1),
+                        end = Offset(x2, y2),
+                        strokeWidth = widthPx,
+                        cap = StrokeCap.Round
+                    )
+                }
+                // Left rays
+                drawRay(cx - 50.dp.toPx(), 18.dp.toPx(), cx - 61.dp.toPx(), 5.dp.toPx(), 6.dp.toPx())
+                drawRay(cx - 60.dp.toPx(), 29.dp.toPx(), cx - 74.dp.toPx(), 22.dp.toPx(), 5.dp.toPx())
+                // Right rays
+                drawRay(cx + 50.dp.toPx(), 18.dp.toPx(), cx + 61.dp.toPx(), 5.dp.toPx(), 6.dp.toPx())
+                drawRay(cx + 60.dp.toPx(), 29.dp.toPx(), cx + 74.dp.toPx(), 22.dp.toPx(), 5.dp.toPx())
+
+                // Four-point golden sparkle stars
+                fun drawStar(sx: Float, sy: Float, r: Float, color: Color) {
+                    val path = Path().apply {
+                        moveTo(sx, sy - r)
+                        quadraticTo(sx + r * 0.22f, sy - r * 0.22f, sx + r, sy)
+                        quadraticTo(sx + r * 0.22f, sy + r * 0.22f, sx, sy + r)
+                        quadraticTo(sx - r * 0.22f, sy + r * 0.22f, sx - r, sy)
+                        quadraticTo(sx - r * 0.22f, sy - r * 0.22f, sx, sy - r)
+                        close()
+                    }
+                    drawPath(path, color = color)
+                }
+                drawStar(cx - 102.dp.toPx(), 48.dp.toPx(), 9.dp.toPx(), Color(0xFFFFD84D))
+                drawStar(cx - 122.dp.toPx(), 66.dp.toPx(), 5.dp.toPx(), Color(0xFFF472B6))
+                drawStar(cx + 100.dp.toPx(), 44.dp.toPx(), 10.dp.toPx(), Color(0xFFFFD84D))
+                drawStar(cx + 126.dp.toPx(), 62.dp.toPx(), 5.dp.toPx(), Color(0xFFFDE047))
+            }
+
+            // Main glossy frosted lavender-white glass card
+            val cardShape = RoundedCornerShape(30.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 56.dp)
+                    .shadow(
+                        elevation = 24.dp,
+                        shape = cardShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.42f),
+                        spotColor = Color(0xFF2563EB).copy(alpha = 0.30f)
+                    )
+                    .clip(cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF7F1FF),
+                                Color(0xFFEBE0FF),
+                                Color(0xFFE2CCFF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White,
+                                Color(0xFF3B82F6).copy(alpha = 0.72f),
+                                Color(0xFF8B5CF6).copy(alpha = 0.90f),
+                                Color.White
+                            )
+                        ),
+                        shape = cardShape
+                    )
+            ) {
+                // Soft curved wave ribbons inside the card backdrop
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val bottomWave = Path().apply {
+                        moveTo(0f, h * 0.78f)
+                        quadraticTo(w * 0.28f, h * 0.94f, w * 0.56f, h * 0.85f)
+                        quadraticTo(w * 0.82f, h * 0.76f, w, h * 0.90f)
+                        lineTo(w, h)
+                        lineTo(0f, h)
+                        close()
+                    }
+                    drawPath(
+                        bottomWave,
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF9333EA).copy(alpha = 0.35f),
+                                Color(0xFF7C3AED).copy(alpha = 0.20f),
+                                Color(0xFF6366F1).copy(alpha = 0.35f)
+                            )
+                        )
+                    )
+                    // Subtle top shimmer highlight
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color.White.copy(alpha = 0.75f), Color.Transparent),
+                            center = Offset(w * 0.5f, 0f),
+                            radius = w * 0.45f
+                        ),
+                        radius = w * 0.45f,
+                        center = Offset(w * 0.5f, 0f)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 46.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    // Glossy purple-to-electric-blue "Exam Submitted" pill banner
+                    val bannerShape = RoundedCornerShape(50)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 10.dp,
+                                shape = bannerShape,
+                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.42f),
+                                spotColor = Color(0xFF0A6BE6).copy(alpha = 0.35f)
+                            )
+                            .clip(bannerShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF8B1EF6),
+                                        Color(0xFF6B21E8),
+                                        Color(0xFF0A6BFF),
+                                        Color(0xFF0095FF)
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 1.6.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.90f),
+                                        Color(0xFF93C5FD).copy(alpha = 0.75f)
+                                    )
+                                ),
+                                shape = bannerShape
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(26.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
+                                    )
+                                )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = PastelTokens.RoyalPurple,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(1.4.dp)
+                                    .height(26.dp)
+                                    .background(Color.White.copy(alpha = 0.65f))
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = "Exam Submitted",
+                                color = Color.White,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    // Frosted soft white inner message panel
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White.copy(alpha = 0.88f),
+                        border = BorderStroke(1.2.dp, Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = PastelTokens.DeepIndigoText, fontWeight = FontWeight.Bold)) {
+                                        append("Your exam ")
+                                    }
+                                    withStyle(SpanStyle(color = PastelTokens.RoyalPurple, fontWeight = FontWeight.ExtraBold)) {
+                                        append("“$examTitle”")
+                                    }
+                                    withStyle(SpanStyle(color = PastelTokens.DeepIndigoText, fontWeight = FontWeight.Bold)) {
+                                        append(" has been submitted successfully.")
+                                    }
+                                },
+                                fontSize = 15.5.sp,
+                                lineHeight = 22.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            // Divider line with centered purple-and-gold graduation cap
+                            Row(
+                                modifier = Modifier.fillMaxWidth(0.9f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(1.4.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color.Transparent, PastelTokens.SoftViolet)
+                                            )
+                                        )
+                                )
+                                Canvas(modifier = Modifier.size(30.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val top = Path().apply {
+                                        moveTo(w * 0.50f, h * 0.16f)
+                                        lineTo(w * 0.94f, h * 0.36f)
+                                        lineTo(w * 0.50f, h * 0.56f)
+                                        lineTo(w * 0.06f, h * 0.36f)
+                                        close()
+                                    }
+                                    drawPath(
+                                        top,
+                                        brush = Brush.linearGradient(
+                                            listOf(Color(0xFF7C3AED), Color(0xFF3B0764))
+                                        )
+                                    )
+                                    val band = Path().apply {
+                                        moveTo(w * 0.24f, h * 0.48f)
+                                        lineTo(w * 0.50f, h * 0.60f)
+                                        lineTo(w * 0.76f, h * 0.48f)
+                                        lineTo(w * 0.76f, h * 0.70f)
+                                        quadraticTo(w * 0.50f, h * 0.84f, w * 0.24f, h * 0.70f)
+                                        close()
+                                    }
+                                    drawPath(band, color = Color(0xFF4C1D95))
+                                    drawLine(
+                                        color = Color(0xFFFFC83D),
+                                        start = Offset(w * 0.86f, h * 0.40f),
+                                        end = Offset(w * 0.86f, h * 0.78f),
+                                        strokeWidth = 2.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                    drawCircle(
+                                        color = Color(0xFFFFB703),
+                                        radius = 2.6.dp.toPx(),
+                                        center = Offset(w * 0.86f, h * 0.80f)
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(1.4.dp)
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(PastelTokens.SoftViolet, Color.Transparent)
+                                            )
+                                        )
+                                )
+                            }
+
+                            Text(
+                                text = "Results are set to manual declaration. Your score, answer review, and certificate will appear once your teacher or admin declares the results.",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = PastelTokens.DeepIndigoText,
+                                lineHeight = 20.5.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    // Bottom action row with decorative book stack & certificate scroll
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Left decorative stacked books + cap
+                        Canvas(modifier = Modifier.size(width = 58.dp, height = 52.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(listOf(Color(0xFF2563EB), Color(0xFF38BDF8))),
+                                topLeft = Offset(w * 0.04f, h * 0.64f),
+                                size = androidx.compose.ui.geometry.Size(w * 0.90f, h * 0.24f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            )
+                            drawRect(
+                                color = Color(0xFFF8FAFC),
+                                topLeft = Offset(w * 0.12f, h * 0.72f),
+                                size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.10f)
+                            )
+                            drawRoundRect(
+                                brush = Brush.horizontalGradient(listOf(Color(0xFFF97316), Color(0xFFFACC15))),
+                                topLeft = Offset(w * 0.10f, h * 0.44f),
+                                size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.22f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                            )
+                            drawRect(
+                                color = Color(0xFFFFFBEB),
+                                topLeft = Offset(w * 0.16f, h * 0.51f),
+                                size = androidx.compose.ui.geometry.Size(w * 0.68f, h * 0.09f)
+                            )
+                            val cap = Path().apply {
+                                moveTo(w * 0.48f, h * 0.12f)
+                                lineTo(w * 0.88f, h * 0.28f)
+                                lineTo(w * 0.48f, h * 0.44f)
+                                lineTo(w * 0.10f, h * 0.28f)
+                                close()
+                            }
+                            drawPath(cap, color = Color(0xFF4C1D95))
+                            drawLine(
+                                color = Color(0xFFFFC83D),
+                                start = Offset(w * 0.18f, h * 0.30f),
+                                end = Offset(w * 0.18f, h * 0.54f),
+                                strokeWidth = 1.8.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+
+                        // Glossy magenta-purple-to-sky-blue OK pill button
+                        val okShape = RoundedCornerShape(50)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp)
+                                .heightIn(min = 52.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = okShape,
+                                    ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.45f),
+                                    spotColor = Color(0xFF29A9FF).copy(alpha = 0.35f)
+                                )
+                                .clip(okShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFFC026D3),
+                                            Color(0xFF8B3BFF),
+                                            Color(0xFF0EA5E9)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.6.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.90f),
+                                            Color(0xFFBAE6FD).copy(alpha = 0.80f)
+                                        )
+                                    ),
+                                    shape = okShape
+                                )
+                                .clickable(onClick = onDismiss)
+                                .testTag("exam_submitted_pending_ok_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.28f),
+                                                Color.Transparent,
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .border(2.dp, Color.White, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "OK",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp
+                                )
+                            }
+                        }
+
+                        // Right decorative rolled certificate scroll with red ribbon
+                        Canvas(modifier = Modifier.size(width = 58.dp, height = 52.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val scroll = Path().apply {
+                                moveTo(w * 0.14f, h * 0.66f)
+                                lineTo(w * 0.72f, h * 0.30f)
+                                lineTo(w * 0.88f, h * 0.50f)
+                                lineTo(w * 0.30f, h * 0.86f)
+                                close()
+                            }
+                            drawPath(
+                                scroll,
+                                brush = Brush.linearGradient(
+                                    listOf(Color(0xFFFFF3C4), Color(0xFFFDE68A), Color(0xFFF59E0B))
+                                )
+                            )
+                            drawCircle(
+                                color = Color(0xFFFEF3C7),
+                                radius = 7.dp.toPx(),
+                                center = Offset(w * 0.22f, h * 0.76f)
+                            )
+                            drawCircle(
+                                color = Color(0xFFB45309).copy(alpha = 0.6f),
+                                radius = 4.dp.toPx(),
+                                center = Offset(w * 0.22f, h * 0.76f)
+                            )
+                            val ribbon = Path().apply {
+                                moveTo(w * 0.40f, h * 0.48f)
+                                lineTo(w * 0.52f, h * 0.40f)
+                                lineTo(w * 0.68f, h * 0.60f)
+                                lineTo(w * 0.56f, h * 0.68f)
+                                close()
+                            }
+                            drawPath(ribbon, color = Color(0xFFEF4444))
+                            val tail1 = Path().apply {
+                                moveTo(w * 0.56f, h * 0.62f)
+                                lineTo(w * 0.48f, h * 0.88f)
+                                lineTo(w * 0.58f, h * 0.76f)
+                                close()
+                            }
+                            val tail2 = Path().apply {
+                                moveTo(w * 0.62f, h * 0.60f)
+                                lineTo(w * 0.78f, h * 0.82f)
+                                lineTo(w * 0.64f, h * 0.74f)
+                                close()
+                            }
+                            drawPath(tail1, color = Color(0xFFDC2626))
+                            drawPath(tail2, color = Color(0xFFEF4444))
+                            drawCircle(
+                                color = Color(0xFFDC2626),
+                                radius = 4.5.dp.toPx(),
+                                center = Offset(w * 0.57f, h * 0.56f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Large glossy emerald green checkmark badge overlapping top center
+            Box(
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .size(82.dp)
+                    .shadow(
+                        elevation = 14.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0xFF10B981).copy(alpha = 0.55f),
+                        spotColor = Color(0xFF10B981).copy(alpha = 0.55f)
+                    )
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF3E8FF),
+                                Color(0xFFFFFFFF)
+                            )
+                        )
+                    )
+                    .padding(4.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF4ADE80),
+                                Color(0xFF16A34A),
+                                Color(0xFF059669)
+                            )
+                        )
+                    )
+                    .border(2.5.dp, Color.White.copy(alpha = 0.92f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = "Submitted Successfully",
+                    tint = Color.White,
+                    modifier = Modifier.size(48.dp)
+                )
+            }
+        }
+    }
 }

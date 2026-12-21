@@ -32,11 +32,12 @@ object GeminiSpeechEvaluator {
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    // Dedicated snappy client for real-time Nova speaking dialogue so turns never stall for 60s
+    // Dedicated snappy client for real-time Nova speaking dialogue so turns never stall
     private val speechHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(5500, TimeUnit.MILLISECONDS)
+        .writeTimeout(4, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
         .build()
 
     @Volatile
@@ -46,6 +47,7 @@ object GeminiSpeechEvaluator {
     private var lastWorkingSpeechModel: String? = null
 
     private val overloadedModelsUntilMs = ConcurrentHashMap<String, Long>()
+    private val modelsWithoutThinkingConfig = ConcurrentHashMap.newKeySet<String>()
     private val discoveredModelsCache = ConcurrentHashMap<String, Pair<Long, List<String>>>()
 
     private val NOVA_FALLBACK_MODELS = listOf(
@@ -63,12 +65,12 @@ object GeminiSpeechEvaluator {
     private val SPEECH_FALLBACK_MODELS = listOf(
         "gemini-2.5-flash-lite",
         "gemini-2.5-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-flash-latest",
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
-        "gemini-3.8-flash",
-        "gemini-flash-latest",
-        "gemini-2.0-flash-lite",
-        "gemini-2.0-flash"
+        "gemini-3.8-flash"
     )
 
     fun clearModelCache() {
@@ -468,6 +470,10 @@ object GeminiSpeechEvaluator {
             if (!cached.isNullOrBlank() && !isModelCoolingDown(cached)) {
                 add(cached)
             }
+            // Prefer ultra-fast flash-lite first for real-time speaking dialogue turns
+            if (!contains("gemini-2.5-flash-lite")) {
+                add("gemini-2.5-flash-lite")
+            }
             if (cleanPreferred.isNotBlank() && !contains(cleanPreferred)) {
                 add(cleanPreferred)
             }
@@ -512,8 +518,11 @@ object GeminiSpeechEvaluator {
         }
 
         val modelsToTry = buildFastSpeechModelOrder(model)
+        val startedAtMs = System.currentTimeMillis()
+        val maxBudgetMs = 6_500L
         var lastError: Exception? = null
         var stoppedByAuth = false
+        var sawModelUnavailable = false
         val triedModels = linkedSetOf<String>()
 
         suspend fun tryEvaluateModel(activeModel: String): Result<SpeakingEvaluation>? {
@@ -552,8 +561,12 @@ object GeminiSpeechEvaluator {
                     ) {
                         stoppedByAuth = true
                     } else if (isModelUnavailableError(0, msg)) {
+                        sawModelUnavailable = true
                         markModelTemporarilyOverloaded(activeModel, 600_000L)
-                    } else if (isTransientOverloadError(0, msg)) {
+                    } else if (isTransientOverloadError(0, msg) ||
+                        err is java.net.SocketTimeoutException ||
+                        err is java.io.InterruptedIOException
+                    ) {
                         markModelTemporarilyOverloaded(activeModel, 90_000L)
                     }
                     null
@@ -562,19 +575,25 @@ object GeminiSpeechEvaluator {
                 throw ce
             } catch (e: Exception) {
                 lastError = e
+                if (e is java.net.SocketTimeoutException || e is java.io.InterruptedIOException) {
+                    markModelTemporarilyOverloaded(activeModel, 60_000L)
+                }
                 null
             }
         }
 
         for (activeModel in modelsToTry) {
+            if (triedModels.size >= 3) break
+            if (triedModels.isNotEmpty() && (System.currentTimeMillis() - startedAtMs) >= maxBudgetMs) break
             val res = tryEvaluateModel(activeModel)
             if (res != null) return@withContext res
             if (stoppedByAuth) break
         }
 
-        if (!stoppedByAuth) {
-            val discovered = discoverLiveGenerateModels(cleanKey).filter { it !in triedModels }
+        if (!stoppedByAuth && sawModelUnavailable && (System.currentTimeMillis() - startedAtMs) < (maxBudgetMs - 2_000L)) {
+            val discovered = discoverLiveGenerateModels(cleanKey).filter { it !in triedModels }.take(2)
             for (activeModel in discovered) {
+                if ((System.currentTimeMillis() - startedAtMs) >= maxBudgetMs) break
                 val res = tryEvaluateModel(activeModel)
                 if (res != null) return@withContext res
                 if (stoppedByAuth) break
@@ -1359,7 +1378,7 @@ object GeminiSpeechEvaluator {
         )
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"
         val priorHistory = stripTrailingDuplicateStudentTurn(conversationHistory, cleanSpoken)
-        val recentHistory = priorHistory.takeLast(10)
+        val recentHistory = priorHistory.takeLast(6)
         val previouslyAsked = collectPreviouslyAskedQuestions(priorHistory, previousNovaQuestion)
 
         val currentTurnPrompt = buildUnifiedSpeechUserPrompt(
@@ -1388,7 +1407,7 @@ object GeminiSpeechEvaluator {
             for (msg in recentHistory) {
                 val role = if (msg.isNova) "model" else "user"
                 val raw = msg.text.trim().ifBlank { msg.audioPrompt.trim() }
-                val text = if (raw.length > 360) raw.take(360) + "…" else raw
+                val text = if (raw.length > 240) raw.take(240) + "…" else raw
                 if (text.isNotBlank()) {
                     if (role == lastRole) {
                         val lastObj = contents.getJSONObject(contents.length() - 1)
@@ -1426,7 +1445,9 @@ object GeminiSpeechEvaluator {
             })
         }
 
-        val supportsThinking = model.contains("2.5") || model.contains("3.") || model.contains("flash-latest")
+        val isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns
+        val supportsThinking = model !in modelsWithoutThinkingConfig &&
+            (model.contains("2.5") || model.contains("3.") || model.contains("flash-latest"))
         val thinkingModes = if (supportsThinking) listOf(true, false) else listOf(false)
         var lastError: Exception? = null
 
@@ -1441,7 +1462,7 @@ object GeminiSpeechEvaluator {
                     put("contents", contents)
                     put("generationConfig", JSONObject().apply {
                         put("temperature", 0.25)
-                        put("maxOutputTokens", 768)
+                        put("maxOutputTokens", if (isClosingTurn) 640 else 480)
                         put("responseMimeType", "application/json")
                         if (includeThinkingZero) {
                             put("thinkingConfig", JSONObject().apply {
@@ -1468,6 +1489,7 @@ object GeminiSpeechEvaluator {
                             "Gemini API HTTP ${response.code}"
                         }
                         if (includeThinkingZero && response.code == 400 && errorMsg.contains("thinking", ignoreCase = true)) {
+                            modelsWithoutThinkingConfig.add(model)
                             lastError = Exception(errorMsg)
                             return@use
                         }
@@ -1491,13 +1513,14 @@ object GeminiSpeechEvaluator {
                         cleanSpoken = cleanSpoken,
                         targetPhrase = targetPhrase,
                         model = model,
-                        isClosingTurn = !topicTitle.isNullOrBlank() && currentTurn >= targetTurns,
+                        isClosingTurn = isClosingTurn,
                         grammarEval = verifiedGrammar
                     )
                 }
             } catch (e: Exception) {
+                // Never retry the same model with thinking enabled after a timeout or network failure
                 lastError = e
-                if (!includeThinkingZero) break
+                break
             }
         }
         return Result.failure(lastError ?: Exception("Gemini speech evaluation failed."))

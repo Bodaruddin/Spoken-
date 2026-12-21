@@ -1596,8 +1596,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         )
 
         // Replace any existing submission for this student on this exam, or prepend
+        val normStudentId = studentId.trim()
+        val normStudentName = studentName.trim()
         _examSubmissions.value = listOf(submission) + _examSubmissions.value.filterNot {
-            it.examId == examId && (it.studentId == studentId || it.studentName.equals(studentName, ignoreCase = true))
+            it.examId == exam.id && (
+                (normStudentId.isNotEmpty() && it.studentId.trim().equals(normStudentId, ignoreCase = true)) ||
+                    (normStudentName.isNotEmpty() && it.studentName.trim().equals(normStudentName, ignoreCase = true))
+                )
         }
         appPreferences?.saveExamSubmissions(_examSubmissions.value)
 
@@ -6565,16 +6570,24 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
     }
 
-    fun mergeRemoteExams(remoteExams: List<Exam>) {
+    fun mergeRemoteExams(
+        remoteExams: List<Exam>,
+        protectedExamIds: Set<String> = emptySet()
+    ) {
         if (remoteExams.isEmpty()) return
         val current = _exams.value.toMutableList()
         var changed = false
         for (item in remoteExams) {
             if (isTombstoned(DeletedEntityKeys.exam(item.id))) continue
-            val idx = current.indexOfFirst { it.id == item.id || it.title.equals(item.title, ignoreCase = true) }
+            // Match strictly by exam ID so distinct exams with similar/same titles (e.g. "grammer" vs "Grammer")
+            // never overwrite each other's ID and orphan existing student submissions.
+            val idx = current.indexOfFirst { it.id == item.id }
             if (idx >= 0) {
-                current[idx] = item
-                changed = true
+                if (item.id in protectedExamIds) continue
+                if (current[idx] != item) {
+                    current[idx] = item
+                    changed = true
+                }
             } else {
                 current.add(item)
                 changed = true
@@ -6586,7 +6599,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
     }
 
-    fun mergeRemoteExamSubmissions(remoteSubmissions: List<ExamSubmission>) {
+    fun mergeRemoteExamSubmissions(
+        remoteSubmissions: List<ExamSubmission>,
+        protectedSubmissionIds: Set<String> = emptySet()
+    ) {
         if (remoteSubmissions.isEmpty()) return
         val suppressedIds = appPreferences?.getSuppressedDefaultSubmissionIds() ?: emptySet()
         val current = _examSubmissions.value.toMutableList()
@@ -6594,13 +6610,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         for (item in remoteSubmissions) {
             if (item.id in suppressedIds) continue
             if (isTombstoned(DeletedEntityKeys.exam(item.examId)) || isTombstoned(DeletedEntityKeys.student(item.studentId))) continue
+            if (item.id in protectedSubmissionIds) continue
             val idx = current.indexOfFirst { it.id == item.id }
             if (idx >= 0) {
-                current[idx] = item
-                changed = true
+                if (current[idx] != item) {
+                    current[idx] = item
+                    changed = true
+                }
             } else {
-                current.add(item)
-                changed = true
+                val supersededByProtectedLocal = current.any { local ->
+                    local.id in protectedSubmissionIds &&
+                        local.examId == item.examId && (
+                            (local.studentId.isNotBlank() && local.studentId.trim().equals(item.studentId.trim(), ignoreCase = true)) ||
+                                (local.studentName.isNotBlank() && local.studentName.trim().equals(item.studentName.trim(), ignoreCase = true))
+                            )
+                }
+                if (!supersededByProtectedLocal) {
+                    current.add(item)
+                    changed = true
+                }
             }
         }
         if (changed) {

@@ -267,33 +267,9 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
             }
 
             examSubmittedPendingNotice?.let { notice ->
-                AlertDialog(
-                    onDismissRequest = { viewModel.dismissExamSubmittedPendingNotice() },
-                    title = {
-                        Text(
-                            text = "✅ Exam Submitted",
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
-                        )
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Your exam \"${notice.exam.title}\" has been submitted successfully.",
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Results are set to manual declaration. Your score, answer review, and certificate will appear once your teacher or admin declares the results."
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { viewModel.dismissExamSubmittedPendingNotice() },
-                            modifier = Modifier.testTag("exam_submitted_pending_ok_btn")
-                        ) {
-                            Text("OK")
-                        }
-                    }
+                ExamSubmittedPendingDialog(
+                    examTitle = notice.exam.title,
+                    onDismiss = { viewModel.dismissExamSubmittedPendingNotice() }
                 )
             }
 

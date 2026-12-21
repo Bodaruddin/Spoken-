@@ -41,8 +41,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1057,96 +1060,426 @@ fun NovaAiChatScreen(
             onDismissRequest = { showHintDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1B133B),
-                border = BorderStroke(1.5.dp, Color(0xFFA855F7)),
+            val hintCardShape = RoundedCornerShape(28.dp)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp)
-                    .heightIn(max = 620.dp)
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+                    .heightIn(max = 640.dp)
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = hintCardShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                    )
+                    .clip(hintCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF6F0FF),
+                                Color(0xFFEBE1FF),
+                                Color(0xFFF4ECFF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.95f),
+                                Color(0xFFA855F7).copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.90f)
+                            )
+                        ),
+                        shape = hintCardShape
+                    )
+                    .testTag("nova_hint_dialog")
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("💡", fontSize = 22.sp)
-                            Text(
-                                "Speaking & Grammar Hint",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        IconButton(
-                            onClick = { showHintDialog = false },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .testTag("close_hint_dialog_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close Hint",
-                                tint = Color(0xFFCBD5E1),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Column(
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Glossy purple gradient header bar
+                    Box(
                         modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7B2FF7),
+                                        Color(0xFF6B21E8),
+                                        Color(0xFF9333EA)
+                                    )
+                                )
+                            )
                     ) {
-                        Text(
-                            text = currentHint.ifBlank { currentTopic.followUpTip.ifBlank { "Express your thoughts clearly using complete sentences and natural pronunciation." } },
-                            fontSize = 14.sp,
-                            color = Color(0xFFDDD6FE),
-                            lineHeight = 20.sp
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.24f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
                         )
 
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF281A54),
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    "Target Vocabulary / Phrases:",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF67E8F9)
+                            // Glowing golden lightbulb icon with sparkles
+                            Canvas(modifier = Modifier.size(36.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                // Soft golden halo
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFFDE047).copy(alpha = 0.65f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(w * 0.50f, h * 0.42f),
+                                        radius = w * 0.48f
+                                    ),
+                                    radius = w * 0.48f,
+                                    center = Offset(w * 0.50f, h * 0.42f)
                                 )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    currentTopic.recommendedKeywords.joinToString(" • "),
-                                    fontSize = 13.sp,
-                                    color = Color.White
+                                // Bulb glass
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFFFFBEB),
+                                            Color(0xFFFDE047),
+                                            Color(0xFFF59E0B)
+                                        ),
+                                        center = Offset(w * 0.42f, h * 0.34f),
+                                        radius = w * 0.34f
+                                    ),
+                                    radius = w * 0.26f,
+                                    center = Offset(w * 0.50f, h * 0.42f)
                                 )
+                                // Bulb base
+                                drawRoundRect(
+                                    color = Color(0xFFE2E8F0),
+                                    topLeft = Offset(w * 0.38f, h * 0.66f),
+                                    size = androidx.compose.ui.geometry.Size(w * 0.24f, h * 0.14f),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                )
+                                drawRoundRect(
+                                    color = Color(0xFF94A3B8),
+                                    topLeft = Offset(w * 0.41f, h * 0.80f),
+                                    size = androidx.compose.ui.geometry.Size(w * 0.18f, h * 0.08f),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                )
+                                // Sparkle rays
+                                val rayColor = Color(0xFFFFF7B2)
+                                drawLine(rayColor, Offset(w * 0.50f, h * 0.06f), Offset(w * 0.50f, h * 0.13f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(rayColor, Offset(w * 0.16f, h * 0.34f), Offset(w * 0.22f, h * 0.36f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                                drawLine(rayColor, Offset(w * 0.84f, h * 0.34f), Offset(w * 0.78f, h * 0.36f), strokeWidth = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                                drawCircle(Color(0xFFFFD84D), radius = 2.dp.toPx(), center = Offset(w * 0.18f, h * 0.18f))
+                                drawCircle(Color(0xFFFDE047), radius = 1.8.dp.toPx(), center = Offset(w * 0.84f, h * 0.18f))
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+
+                            Text(
+                                text = "Speaking & Grammar Hint",
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            IconButton(
+                                onClick = { showHintDialog = false },
+                                modifier = Modifier.testTag("close_hint_dialog_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9))
+                                            )
+                                        )
+                                        .border(1.3.dp, Color.White.copy(alpha = 0.75f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close Hint",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Button(
-                        onClick = { showHintDialog = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    // Body content
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text("Got it!", color = Color.White, fontWeight = FontWeight.Bold)
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            // Two-part glossy Coaching Tip card
+                            val tipCardShape = RoundedCornerShape(18.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = tipCardShape,
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f)
+                                    )
+                                    .clip(tipCardShape)
+                                    .background(Color.White.copy(alpha = 0.92f))
+                                    .border(
+                                        1.4.dp,
+                                        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBB2FF))),
+                                        tipCardShape
+                                    )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Color(0xFF7B3DF5),
+                                                    Color(0xFF9F6CFF),
+                                                    Color(0xFFC4B5FD)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFF5B21B6), Color(0xFF3B157A))
+                                                )
+                                            )
+                                            .border(1.2.dp, Color(0xFFFFD166).copy(alpha = 0.9f), CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lightbulb,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFFD84D),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Coaching Tip:",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                            )
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                                ) {
+                                    Text(
+                                        text = currentHint.ifBlank {
+                                            currentTopic.followUpTip.ifBlank {
+                                                "Express your thoughts clearly using complete sentences and natural pronunciation."
+                                            }
+                                        },
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 21.sp
+                                    )
+                                }
+                            }
+
+                            // Target Vocabulary / Phrases card with overlapping pill badge
+                            if (currentTopic.recommendedKeywords.isNotEmpty()) {
+                                val vocabCardShape = RoundedCornerShape(18.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
+                                    Surface(
+                                        shape = vocabCardShape,
+                                        color = Color.Transparent,
+                                        border = BorderStroke(
+                                            1.5.dp,
+                                            Brush.verticalGradient(listOf(Color.White, Color(0xFFD8C6FF)))
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 11.dp)
+                                            .shadow(
+                                                elevation = 8.dp,
+                                                shape = vocabCardShape,
+                                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f),
+                                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f)
+                                            )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                                    )
+                                                )
+                                                .padding(start = 14.dp, end = 14.dp, top = 20.dp, bottom = 14.dp)
+                                        ) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                currentTopic.recommendedKeywords.forEach { keyword ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(50),
+                                                        color = PastelTokens.TintLavenderBg,
+                                                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong)
+                                                    ) {
+                                                        Text(
+                                                            text = keyword,
+                                                            fontSize = 13.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = PastelTokens.DeepIndigoText,
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Overlapping top-left pill badge
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 14.dp)
+                                            .shadow(
+                                                elevation = 4.dp,
+                                                shape = RoundedCornerShape(50),
+                                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                                            )
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
+                                                )
+                                            )
+                                            .border(
+                                                1.dp,
+                                                Color.White.copy(alpha = 0.55f),
+                                                RoundedCornerShape(50)
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "Target Vocabulary / Phrases:",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Glossy magenta-purple-to-sky-blue Got it! pill button
+                        val gotItShape = RoundedCornerShape(50)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = gotItShape,
+                                    ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.40f),
+                                    spotColor = Color(0xFF29A9FF).copy(alpha = 0.35f)
+                                )
+                                .clip(gotItShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFFD926A9),
+                                            Color(0xFF8B3BFF),
+                                            Color(0xFF29A9FF)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.85f),
+                                            Color(0xFF93C5FD).copy(alpha = 0.85f)
+                                        )
+                                    ),
+                                    shape = gotItShape
+                                )
+                                .clickable { showHintDialog = false },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Got it!",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1259,294 +1592,831 @@ fun NovaAiChatScreen(
                 label = "examples_shimmer_alpha"
             )
 
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1B133B),
-                border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+            val cardShape = RoundedCornerShape(28.dp)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp)
-                    .heightIn(max = 640.dp)
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+                    .heightIn(max = 660.dp)
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = cardShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                    )
+                    .clip(cardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF6F0FF),
+                                Color(0xFFEBE1FF),
+                                Color(0xFFF4ECFF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.95f),
+                                Color(0xFFA855F7).copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.9f)
+                            )
+                        ),
+                        shape = cardShape
+                    )
                     .testTag("nova_examples_dialog")
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Glossy purple gradient header bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7B2FF7),
+                                        Color(0xFF6B21E8),
+                                        Color(0xFF9333EA)
+                                    )
+                                )
+                            )
                     ) {
+                        // Subtle top specular gloss sheen
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.24f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
                         Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("📖", fontSize = 22.sp)
+                            // Stylized open book icon with sparkle accents
+                            Canvas(modifier = Modifier.size(36.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                // Left & right blue covers
+                                val leftCover = Path().apply {
+                                    moveTo(w * 0.10f, h * 0.40f)
+                                    lineTo(w * 0.48f, h * 0.30f)
+                                    lineTo(w * 0.50f, h * 0.80f)
+                                    lineTo(w * 0.15f, h * 0.86f)
+                                    close()
+                                }
+                                val rightCover = Path().apply {
+                                    moveTo(w * 0.90f, h * 0.40f)
+                                    lineTo(w * 0.52f, h * 0.30f)
+                                    lineTo(w * 0.50f, h * 0.80f)
+                                    lineTo(w * 0.85f, h * 0.86f)
+                                    close()
+                                }
+                                drawPath(
+                                    leftCover,
+                                    brush = Brush.linearGradient(
+                                        listOf(Color(0xFF38BDF8), Color(0xFF6366F1))
+                                    )
+                                )
+                                drawPath(
+                                    rightCover,
+                                    brush = Brush.linearGradient(
+                                        listOf(Color(0xFF6366F1), Color(0xFF2563EB))
+                                    )
+                                )
+                                // Crisp white pages
+                                val leftPage = Path().apply {
+                                    moveTo(w * 0.15f, h * 0.36f)
+                                    quadraticTo(w * 0.33f, h * 0.25f, w * 0.49f, h * 0.34f)
+                                    lineTo(w * 0.49f, h * 0.74f)
+                                    quadraticTo(w * 0.33f, h * 0.66f, w * 0.18f, h * 0.76f)
+                                    close()
+                                }
+                                val rightPage = Path().apply {
+                                    moveTo(w * 0.85f, h * 0.36f)
+                                    quadraticTo(w * 0.67f, h * 0.25f, w * 0.51f, h * 0.34f)
+                                    lineTo(w * 0.51f, h * 0.74f)
+                                    quadraticTo(w * 0.67f, h * 0.66f, w * 0.82f, h * 0.76f)
+                                    close()
+                                }
+                                drawPath(leftPage, color = Color.White)
+                                drawPath(rightPage, color = Color(0xFFEEF2FF))
+                                // Page text hint lines
+                                val lineColor = Color(0xFFA5B4FC)
+                                drawLine(
+                                    color = lineColor,
+                                    start = Offset(w * 0.23f, h * 0.44f),
+                                    end = Offset(w * 0.43f, h * 0.40f),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = lineColor,
+                                    start = Offset(w * 0.24f, h * 0.56f),
+                                    end = Offset(w * 0.43f, h * 0.52f),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = lineColor,
+                                    start = Offset(w * 0.57f, h * 0.40f),
+                                    end = Offset(w * 0.77f, h * 0.44f),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = lineColor,
+                                    start = Offset(w * 0.57f, h * 0.52f),
+                                    end = Offset(w * 0.76f, h * 0.56f),
+                                    strokeWidth = 1.6.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                // Gold sparkles
+                                drawCircle(
+                                    color = Color(0xFFFFD84D),
+                                    radius = 2.6.dp.toPx(),
+                                    center = Offset(w * 0.14f, h * 0.18f)
+                                )
+                                drawCircle(
+                                    color = Color(0xFFFDE047),
+                                    radius = 2.0.dp.toPx(),
+                                    center = Offset(w * 0.86f, h * 0.20f)
+                                )
+                                drawCircle(
+                                    color = Color(0xFFFFC83D),
+                                    radius = 1.6.dp.toPx(),
+                                    center = Offset(w * 0.08f, h * 0.56f)
+                                )
+                            }
+
+                            Spacer(Modifier.width(8.dp))
+
                             Text(
-                                "Example Model Answers",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = "Example Model Answers",
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = Color.White,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                        if (isExamplesAiLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .testTag("examples_header_loader"),
-                                color = Color(0xFF38BDF8),
-                                strokeWidth = 2.dp
-                            )
-                        } else if (isGeminiConfigured) {
-                            IconButton(
-                                onClick = { refreshCounter++ },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .testTag("refresh_examples_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Load New Examples",
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { showExamplesDialog = false },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .testTag("close_examples_x_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close Examples",
-                                tint = Color(0xFFCBD5E1),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF281A54),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(
-                                    "Question:",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFC4B5FD)
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    cleanQuestion,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        if (isExamplesAiLoading) {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF24184E),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("examples_loading_card")
-                            ) {
-                                Column(
+                            if (isExamplesAiLoading) {
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        .size(48.dp)
+                                        .testTag("examples_header_loader"),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    CircularProgressIndicator(
-                                        color = Color(0xFF38BDF8),
-                                        strokeWidth = 2.8.dp,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    Text(
-                                        text = if (refreshCounter > 0) "Loading fresh AI examples..." else "Loading example answers...",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFFE0F2FE)
-                                    )
-                                    Text(
-                                        text = "Preparing natural responses for this question",
-                                        fontSize = 11.5.sp,
-                                        color = Color(0xFFA5B4FC)
-                                    )
-                                }
-                            }
-
-                            repeat(2) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF24184E).copy(alpha = shimmerAlpha),
-                                    border = BorderStroke(1.dp, Color(0xFF4C3080).copy(alpha = shimmerAlpha)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.22f))
+                                            .border(1.2.dp, Color.White.copy(alpha = 0.65f), CircleShape),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(80.dp)
-                                                .height(10.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Color(0xFF38BDF8).copy(alpha = 0.35f * shimmerAlpha))
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            color = Color.White,
+                                            strokeWidth = 2.2.dp
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(12.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Color.White.copy(alpha = 0.2f * shimmerAlpha))
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(0.75f)
-                                                .height(12.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(Color.White.copy(alpha = 0.16f * shimmerAlpha))
+                                    }
+                                }
+                            } else if (isGeminiConfigured) {
+                                IconButton(
+                                    onClick = { refreshCounter++ },
+                                    modifier = Modifier.testTag("refresh_examples_btn")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFFA78BFA).copy(alpha = 0.9f),
+                                                        Color(0xFF7C3AED).copy(alpha = 0.95f)
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                1.3.dp,
+                                                Color.White.copy(alpha = 0.75f),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = "Load New Examples",
+                                            tint = Color(0xFF7DD3FC),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                             }
-                        } else {
-                            Text(
-                                "Here are native conversational responses you can speak:",
-                                fontSize = 12.5.sp,
-                                color = Color(0xFFCBD5E1)
-                            )
 
-                            modelExamples.forEachIndexed { idx, ex ->
-                                val isThisLoadingAudio = activeListeningIndex == idx && isTtsPlaying
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFF24184E),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isThisLoadingAudio) Color(0xFF38BDF8) else Color(0xFF4C3080)
-                                    ),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                "Example ${idx + 1}:",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF38BDF8)
+                            IconButton(
+                                onClick = { showExamplesDialog = false },
+                                modifier = Modifier.testTag("close_examples_x_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(
+                                                    Color(0xFF8B5CF6),
+                                                    Color(0xFF6D28D9)
+                                                )
                                             )
-                                            Spacer(Modifier.height(2.dp))
-                                            Text(
-                                                "“$ex”",
-                                                fontSize = 13.5.sp,
-                                                color = Color.White
+                                        )
+                                        .border(
+                                            1.3.dp,
+                                            Color.White.copy(alpha = 0.75f),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close Examples",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Body content
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            // Two-part glossy Question card
+                            val questionCardShape = RoundedCornerShape(18.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = questionCardShape,
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f)
+                                    )
+                                    .clip(questionCardShape)
+                                    .background(Color.White.copy(alpha = 0.92f))
+                                    .border(
+                                        1.4.dp,
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White,
+                                                Color(0xFFCBB2FF)
+                                            )
+                                        ),
+                                        questionCardShape
+                                    )
+                            ) {
+                                // Top lavender-purple Question label strip
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Color(0xFF7B3DF5),
+                                                    Color(0xFF9F6CFF),
+                                                    Color(0xFFC4B5FD)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        Color(0xFF5B21B6),
+                                                        Color(0xFF3B157A)
+                                                    )
+                                                )
+                                            )
+                                            .border(
+                                                1.2.dp,
+                                                Color(0xFFFFD166).copy(alpha = 0.9f),
+                                                CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "?",
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFFFC83D)
+                                        )
+                                    }
+                                    Text(
+                                        text = "Question:",
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+
+                                // Frosted white question body
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color(0xFFFFFFFF),
+                                                    Color(0xFFF3ECFF)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        text = cleanQuestion,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 20.sp
+                                    )
+                                }
+                            }
+
+                            if (isExamplesAiLoading) {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = Color.White.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.4.dp, PastelTokens.CardBorderStrong),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .shadow(
+                                            elevation = 6.dp,
+                                            shape = RoundedCornerShape(18.dp),
+                                            ambientColor = PastelTokens.ShadowViolet,
+                                            spotColor = PastelTokens.ShadowViolet
+                                        )
+                                        .testTag("examples_loading_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(18.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            color = PastelTokens.RoyalPurple,
+                                            strokeWidth = 2.8.dp,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                        Text(
+                                            text = if (refreshCounter > 0) "Loading fresh AI examples..." else "Loading example answers...",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = PastelTokens.DeepIndigoText
+                                        )
+                                        Text(
+                                            text = "Preparing natural responses for this question",
+                                            fontSize = 11.5.sp,
+                                            color = PastelTokens.MidVioletText
+                                        )
+                                    }
+                                }
+
+                                repeat(2) {
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = Color.White.copy(alpha = 0.72f * shimmerAlpha + 0.2f),
+                                        border = BorderStroke(
+                                            1.2.dp,
+                                            PastelTokens.CardBorderStrong.copy(alpha = shimmerAlpha)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(88.dp)
+                                                    .height(14.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(PastelTokens.VibrantViolet.copy(alpha = 0.28f * shimmerAlpha))
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(12.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(PastelTokens.SoftViolet.copy(alpha = 0.25f * shimmerAlpha))
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(0.72f)
+                                                    .height(12.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(PastelTokens.SoftViolet.copy(alpha = 0.20f * shimmerAlpha))
                                             )
                                         }
+                                    }
+                                }
+                            } else {
+                                // Subheading row with glossy blue chat bubble icon
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Canvas(modifier = Modifier.size(32.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        // Back bubble shadow tint
+                                        drawRoundRect(
+                                            color = Color(0xFF0A6BE6),
+                                            topLeft = Offset(w * 0.14f, h * 0.12f),
+                                            size = androidx.compose.ui.geometry.Size(w * 0.78f, h * 0.58f),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                                        )
+                                        // Front glossy sky-blue bubble
+                                        drawRoundRect(
+                                            brush = Brush.verticalGradient(
+                                                listOf(Color(0xFF38BDF8), Color(0xFF1D4ED8))
+                                            ),
+                                            topLeft = Offset(w * 0.06f, h * 0.20f),
+                                            size = androidx.compose.ui.geometry.Size(w * 0.80f, h * 0.58f),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                                        )
+                                        // Bubble tail
+                                        val tail = Path().apply {
+                                            moveTo(w * 0.22f, h * 0.76f)
+                                            lineTo(w * 0.12f, h * 0.94f)
+                                            lineTo(w * 0.40f, h * 0.76f)
+                                            close()
+                                        }
+                                        drawPath(tail, color = Color(0xFF1D4ED8))
+                                        // Three white dots
+                                        val dotY = h * 0.49f
+                                        drawCircle(Color.White, radius = 2.2.dp.toPx(), center = Offset(w * 0.29f, dotY))
+                                        drawCircle(Color.White, radius = 2.2.dp.toPx(), center = Offset(w * 0.46f, dotY))
+                                        drawCircle(Color.White, radius = 2.2.dp.toPx(), center = Offset(w * 0.63f, dotY))
+                                    }
 
-                                        IconButton(
-                                            onClick = {
-                                                activeListeningIndex = idx
-                                                viewModel.speakAudio(ex)
-                                            },
-                                            modifier = Modifier.size(36.dp)
-                                        ) {
-                                            if (isThisLoadingAudio) {
-                                                CircularProgressIndicator(
-                                                    color = Color(0xFF67E8F9),
-                                                    strokeWidth = 2.dp,
-                                                    modifier = Modifier.size(18.dp)
+                                    Text(
+                                        text = "Here are native conversational responses you can speak:",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 18.sp,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                // Example answer cards with overlapping top-left purple pill badge
+                                modelExamples.forEachIndexed { idx, ex ->
+                                    val isThisLoadingAudio = activeListeningIndex == idx && isTtsPlaying
+                                    val exampleCardShape = RoundedCornerShape(18.dp)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp)
+                                    ) {
+                                        // Frosted white/lavender card
+                                        Surface(
+                                            shape = exampleCardShape,
+                                            color = Color.Transparent,
+                                            border = BorderStroke(
+                                                width = if (isThisLoadingAudio) 1.8.dp else 1.5.dp,
+                                                brush = if (isThisLoadingAudio) {
+                                                    Brush.horizontalGradient(
+                                                        listOf(PastelTokens.SkyBlue, PastelTokens.VibrantViolet)
+                                                    )
+                                                } else {
+                                                    Brush.verticalGradient(
+                                                        listOf(Color.White, Color(0xFFD8C6FF))
+                                                    )
+                                                }
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 11.dp)
+                                                .shadow(
+                                                    elevation = 8.dp,
+                                                    shape = exampleCardShape,
+                                                    ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f),
+                                                    spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f)
                                                 )
-                                            } else {
-                                                Icon(
-                                                    imageVector = Icons.Rounded.VolumeUp,
-                                                    contentDescription = "Listen Example",
-                                                    tint = Color(0xFF67E8F9),
-                                                    modifier = Modifier.size(20.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            colors = listOf(
+                                                                Color(0xFFFFFFFF),
+                                                                Color(0xFFF3ECFF)
+                                                            )
+                                                        )
+                                                    )
+                                                    .padding(start = 6.dp, end = 14.dp, top = 16.dp, bottom = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                // Glossy circular purple speaker button (48dp touch target)
+                                                IconButton(
+                                                    onClick = {
+                                                        activeListeningIndex = idx
+                                                        viewModel.speakAudio(ex)
+                                                    }
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(40.dp)
+                                                            .shadow(
+                                                                elevation = 6.dp,
+                                                                shape = CircleShape,
+                                                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.4f),
+                                                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.4f)
+                                                            )
+                                                            .clip(CircleShape)
+                                                            .background(
+                                                                Brush.verticalGradient(
+                                                                    colors = listOf(
+                                                                        Color(0xFFB366FF),
+                                                                        Color(0xFF7B2FF7),
+                                                                        Color(0xFF5B21B6)
+                                                                    )
+                                                                )
+                                                            )
+                                                            .border(
+                                                                width = 1.6.dp,
+                                                                color = Color.White,
+                                                                shape = CircleShape
+                                                            ),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (isThisLoadingAudio) {
+                                                            CircularProgressIndicator(
+                                                                color = Color.White,
+                                                                strokeWidth = 2.dp,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.VolumeUp,
+                                                                contentDescription = "Listen Example",
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(21.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                // Thin vertical lavender divider
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(horizontal = 6.dp)
+                                                        .width(1.5.dp)
+                                                        .height(34.dp)
+                                                        .clip(RoundedCornerShape(1.dp))
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                listOf(
+                                                                    PastelTokens.SoftViolet.copy(alpha = 0.25f),
+                                                                    PastelTokens.SoftViolet.copy(alpha = 0.85f),
+                                                                    PastelTokens.SoftViolet.copy(alpha = 0.25f)
+                                                                )
+                                                            )
+                                                        )
+                                                )
+
+                                                Text(
+                                                    text = "“$ex”",
+                                                    fontSize = 14.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = PastelTokens.DeepIndigoText,
+                                                    lineHeight = 20.sp,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(start = 6.dp)
                                                 )
                                             }
                                         }
+
+                                        // Overlapping top-left purple pill badge
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(start = 14.dp)
+                                                .shadow(
+                                                    elevation = 4.dp,
+                                                    shape = RoundedCornerShape(50),
+                                                    ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                                    spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                                                )
+                                                .clip(RoundedCornerShape(50))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(
+                                                            Color(0xFF7C3AED),
+                                                            Color(0xFF5B21B6)
+                                                        )
+                                                    )
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = Color.White.copy(alpha = 0.55f),
+                                                    shape = RoundedCornerShape(50)
+                                                )
+                                                .padding(horizontal = 14.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = "Example ${idx + 1}:",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (isGeminiConfigured) {
-                            OutlinedButton(
-                                onClick = { if (!isExamplesAiLoading) refreshCounter++ },
-                                enabled = !isExamplesAiLoading,
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                modifier = Modifier.testTag("load_more_examples_btn")
-                            ) {
-                                if (isExamplesAiLoading) {
-                                    CircularProgressIndicator(
-                                        color = Color(0xFF38BDF8),
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(14.dp)
+                        // Bottom glossy pill actions
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isGeminiConfigured) {
+                                val newPillShape = RoundedCornerShape(50)
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .shadow(
+                                            elevation = 8.dp,
+                                            shape = newPillShape,
+                                            ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                            spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                                        )
+                                        .clip(newPillShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color(0xFF6D28D9),
+                                                    Color(0xFF3E1586),
+                                                    Color(0xFF5B21B6)
+                                                )
+                                            )
+                                        )
+                                        .border(
+                                            width = 1.5.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.78f),
+                                                    Color(0xFFC084FC).copy(alpha = 0.85f)
+                                                )
+                                            ),
+                                            shape = newPillShape
+                                        )
+                                        .clickable(enabled = !isExamplesAiLoading) {
+                                            refreshCounter++
+                                        }
+                                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                                        .testTag("load_more_examples_btn"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (isExamplesAiLoading) {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Refresh,
+                                                contentDescription = "Load New",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (isExamplesAiLoading) "Loading..." else "New",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+
+                            val practicePillShape = RoundedCornerShape(50)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .shadow(
+                                        elevation = 10.dp,
+                                        shape = practicePillShape,
+                                        ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.40f),
+                                        spotColor = Color(0xFF29A9FF).copy(alpha = 0.35f)
                                     )
-                                } else {
+                                    .clip(practicePillShape)
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color(0xFFD926A9),
+                                                Color(0xFF8B3BFF),
+                                                Color(0xFF29A9FF)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        width = 1.5.dp,
+                                        brush = Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.85f),
+                                                Color(0xFF93C5FD).copy(alpha = 0.85f)
+                                            )
+                                        ),
+                                        shape = practicePillShape
+                                    )
+                                    .clickable { showExamplesDialog = false }
+                                    .testTag("close_examples_dialog_btn"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // Subtle glossy top sheen
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color.White.copy(alpha = 0.25f),
+                                                    Color.Transparent,
+                                                    Color.Transparent
+                                                )
+                                            )
+                                        )
+                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Load New",
-                                        tint = Color(0xFF38BDF8),
-                                        modifier = Modifier.size(16.dp)
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Practice Speaking This",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = if (isExamplesAiLoading) "Loading..." else "New",
-                                    color = Color(0xFF7DD3FC),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    maxLines = 1
-                                )
                             }
-                        }
-
-                        Button(
-                            onClick = { showExamplesDialog = false },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7)),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("close_examples_dialog_btn")
-                        ) {
-                            Text(
-                                "Practice Speaking This",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -1617,244 +2487,614 @@ fun NovaAiChatScreen(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1B133B),
-                border = BorderStroke(1.5.dp, Color(0xFFC084FC)),
+            val transCardShape = RoundedCornerShape(28.dp)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 20.dp)
-                    .heightIn(max = 640.dp)
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+                    .heightIn(max = 660.dp)
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = transCardShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                    )
+                    .clip(transCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF6F0FF),
+                                Color(0xFFEBE1FF),
+                                Color(0xFFF4ECFF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.95f),
+                                Color(0xFFA855F7).copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.90f)
+                            )
+                        ),
+                        shape = transCardShape
+                    )
                     .testTag("nova_translate_dialog")
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Glossy purple gradient header bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7B2FF7),
+                                        Color(0xFF6B21E8),
+                                        Color(0xFF9333EA)
+                                    )
+                                )
+                            )
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.24f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
                         Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("🔤", fontSize = 22.sp)
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                            // Stylized glossy blue/white translation tile icon
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .shadow(4.dp, RoundedCornerShape(11.dp))
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF38BDF8), Color(0xFF1D4ED8))
+                                        )
+                                    )
+                                    .border(1.3.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(11.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Translate,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+
+                            Spacer(Modifier.width(10.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Question Translation",
+                                    text = "Question Translation",
                                     fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    "অসমীয়া ভাষাত অৰ্থ আৰু উচ্চাৰণ",
+                                    text = "অসমীয়া ভাষাত অৰ্থ আৰু উচ্চাৰণ",
                                     fontSize = 11.sp,
-                                    color = Color(0xFFC4B5FD),
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFFE9D5FF),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                        if (isAiLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = Color(0xFF38BDF8),
-                                strokeWidth = 2.dp
-                            )
-                        } else if (isGeminiConfigured || translationResult.isFromAi) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF0284C7).copy(alpha = 0.3f),
-                                border = BorderStroke(1.dp, Color(0xFF38BDF8))
-                            ) {
-                                Text(
-                                    "✨ Gemini AI",
-                                    fontSize = 10.sp,
-                                    color = Color(0xFF7DD3FC),
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                                )
+
+                            if (isAiLoading) {
+                                Box(
+                                    modifier = Modifier.size(40.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.2.dp
+                                    )
+                                }
+                            } else if (isGeminiConfigured || translationResult.isFromAi) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color.White.copy(alpha = 0.22f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.65f)),
+                                    modifier = Modifier.padding(end = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "✨ AI",
+                                        fontSize = 10.5.sp,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
-                        }
-                        IconButton(
-                            onClick = { showTranslateDialog = false },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .testTag("close_translation_x_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close Translation",
-                                tint = Color(0xFFCBD5E1),
-                                modifier = Modifier.size(20.dp)
-                            )
+
+                            IconButton(
+                                onClick = { showTranslateDialog = false },
+                                modifier = Modifier.testTag("close_translation_x_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9))
+                                            )
+                                        )
+                                        .border(1.3.dp, Color.White.copy(alpha = 0.75f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close Translation",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
+                    // Body content
                     Column(
                         modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // English Question Prompt
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF281A54),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            // Two-part glossy English Question card
+                            val engCardShape = RoundedCornerShape(18.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = engCardShape,
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.16f)
+                                    )
+                                    .clip(engCardShape)
+                                    .background(Color.White.copy(alpha = 0.92f))
+                                    .border(
+                                        1.4.dp,
+                                        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBB2FF))),
+                                        engCardShape
+                                    )
+                            ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(
+                                                    Color(0xFF7B3DF5),
+                                                    Color(0xFF9F6CFF),
+                                                    Color(0xFFC4B5FD)
+                                                )
+                                            )
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("English Question / Prompt:", fontSize = 11.sp, color = Color(0xFFC4B5FD), fontWeight = FontWeight.SemiBold)
-                                    IconButton(
-                                        onClick = { viewModel.speakAudio(cleanQuestion) },
-                                        modifier = Modifier.size(24.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFF5B21B6), Color(0xFF3B157A))
+                                                )
+                                            )
+                                            .border(1.2.dp, Color(0xFFFFD166).copy(alpha = 0.9f), CircleShape),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.VolumeUp,
-                                            contentDescription = "Listen English",
-                                            tint = Color(0xFFC084FC),
-                                            modifier = Modifier.size(18.dp)
+                                        Text(
+                                            text = "?",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFFFC83D)
                                         )
                                     }
+                                    Text(
+                                        text = "English Question / Prompt:",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
                                 }
-                                Spacer(Modifier.height(2.dp))
-                                Text(cleanQuestion, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            }
-                        }
 
-                        // Assamese Translation Box
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF201347),
-                            border = BorderStroke(1.2.dp, Color(0xFF38BDF8)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                            )
+                                        )
+                                        .padding(start = 6.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("অসমীয়া (Assamese):", fontSize = 11.5.sp, color = Color(0xFF67E8F9), fontWeight = FontWeight.Bold)
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(translationResult.assameseText))
-                                                copiedNotification = true
-                                            },
-                                            modifier = Modifier.size(24.dp)
+                                    IconButton(onClick = { viewModel.speakAudio(cleanQuestion) }) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(38.dp)
+                                                .shadow(
+                                                    5.dp,
+                                                    CircleShape,
+                                                    ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                                    spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                                                )
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(Color(0xFFB366FF), Color(0xFF7B2FF7), Color(0xFF5B21B6))
+                                                    )
+                                                )
+                                                .border(1.5.dp, Color.White, CircleShape),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.ContentCopy,
-                                                contentDescription = "Copy Translation",
-                                                tint = Color(0xFF67E8F9),
-                                                modifier = Modifier.size(16.dp)
+                                                imageVector = Icons.Rounded.VolumeUp,
+                                                contentDescription = "Listen English",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                     }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                if (isAiLoading) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.padding(vertical = 8.dp)
-                                    ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = Color(0xFF38BDF8),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Text(
-                                            text = "Translating with Gemini AI...",
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = Color(0xFFBAE6FD)
-                                        )
-                                    }
-                                } else {
-                                    Text(
-                                        text = translationResult.assameseText,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White,
-                                        lineHeight = 22.sp
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(horizontal = 6.dp)
+                                            .width(1.5.dp)
+                                            .height(30.dp)
+                                            .clip(RoundedCornerShape(1.dp))
+                                            .background(PastelTokens.SoftViolet.copy(alpha = 0.65f))
                                     )
-                                    if (translationResult.transliteration.isNotBlank()) {
-                                        Spacer(Modifier.height(6.dp))
-                                        Text(
-                                            text = "উচ্চাৰণ: ${translationResult.transliteration}",
-                                            fontSize = 12.5.sp,
-                                            color = Color(0xFFA7F3D0),
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    }
-                                    if (copiedNotification) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Text("অনুবাদ কপি কৰা হ'ল (Copied!)", fontSize = 10.5.sp, color = Color(0xFF34D399))
-                                    }
+                                    Text(
+                                        text = cleanQuestion,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PastelTokens.DeepIndigoText,
+                                        lineHeight = 20.sp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(start = 4.dp)
+                                    )
                                 }
                             }
-                        }
 
-                        // Word breakdown if available
-                        if (!isAiLoading && translationResult.wordBreakdown.isNotEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF281A54),
-                                modifier = Modifier.fillMaxWidth()
+                            // Assamese Translation card with overlapping pill badge
+                            val assameseCardShape = RoundedCornerShape(18.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
                             ) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Text("শব্দাৰ্থ (Key Words Breakdown):", fontSize = 11.sp, color = Color(0xFFFDE68A), fontWeight = FontWeight.SemiBold)
-                                    Spacer(Modifier.height(6.dp))
-                                    FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        translationResult.wordBreakdown.take(6).forEach { (word, meaning) ->
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFF1E1038),
-                                                border = BorderStroke(1.dp, Color(0xFF818CF8).copy(alpha = 0.5f))
-                                            ) {
-                                                Text(
-                                                    text = "$word: $meaning",
-                                                    fontSize = 11.sp,
-                                                    color = Color(0xFFE2E8F0),
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                Surface(
+                                    shape = assameseCardShape,
+                                    color = Color.Transparent,
+                                    border = BorderStroke(
+                                        1.6.dp,
+                                        Brush.horizontalGradient(
+                                            listOf(PastelTokens.SkyBlue, PastelTokens.SoftViolet)
+                                        )
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 11.dp)
+                                        .shadow(
+                                            elevation = 8.dp,
+                                            shape = assameseCardShape,
+                                            ambientColor = PastelTokens.SkyBlueDeep.copy(alpha = 0.16f),
+                                            spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.14f)
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color(0xFFFFFFFF), Color(0xFFEDF6FF))
                                                 )
+                                            )
+                                            .padding(start = 14.dp, end = 6.dp, top = 18.dp, bottom = 14.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (isAiLoading) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                    modifier = Modifier.padding(vertical = 8.dp)
+                                                ) {
+                                                    CircularProgressIndicator(
+                                                        modifier = Modifier.size(18.dp),
+                                                        color = PastelTokens.RoyalPurple,
+                                                        strokeWidth = 2.2.dp
+                                                    )
+                                                    Text(
+                                                        text = "Translating with Gemini AI...",
+                                                        fontSize = 13.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = PastelTokens.DeepIndigoText
+                                                    )
+                                                }
+                                            } else {
+                                                Text(
+                                                    text = translationResult.assameseText,
+                                                    fontSize = 16.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = PastelTokens.DeepIndigoText,
+                                                    lineHeight = 24.sp
+                                                )
+                                                if (translationResult.transliteration.isNotBlank()) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        color = PastelTokens.TintGreenBg.copy(alpha = 0.85f),
+                                                        border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.35f))
+                                                    ) {
+                                                        Text(
+                                                            text = "উচ্চাৰণ: ${translationResult.transliteration}",
+                                                            fontSize = 12.5.sp,
+                                                            color = Color(0xFF065F46),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                }
+                                                if (copiedNotification) {
+                                                    Text(
+                                                        text = "✓ অনুবাদ কপি কৰা হ'ল (Copied!)",
+                                                        fontSize = 11.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color(0xFF059669)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        if (!isAiLoading) {
+                                            IconButton(
+                                                onClick = {
+                                                    clipboardManager.setText(
+                                                        androidx.compose.ui.text.AnnotatedString(translationResult.assameseText)
+                                                    )
+                                                    copiedNotification = true
+                                                }
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(36.dp)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            Brush.verticalGradient(
+                                                                listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
+                                                            )
+                                                        )
+                                                        .border(1.4.dp, Color.White, CircleShape),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.ContentCopy,
+                                                        contentDescription = "Copy Translation",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
+
+                                // Overlapping top-left Assamese pill badge
+                                Box(
+                                    modifier = Modifier
+                                        .padding(start = 14.dp)
+                                        .shadow(
+                                            elevation = 4.dp,
+                                            shape = RoundedCornerShape(50),
+                                            ambientColor = PastelTokens.SkyBlueDeep.copy(alpha = 0.3f),
+                                            spotColor = PastelTokens.SkyBlueDeep.copy(alpha = 0.3f)
+                                        )
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(Color(0xFF0EA5E9), Color(0xFF6D28D9))
+                                            )
+                                        )
+                                        .border(1.dp, Color.White.copy(alpha = 0.6f), RoundedCornerShape(50))
+                                        .padding(horizontal = 14.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = "অসমীয়া (Assamese):",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+
+                            // Word breakdown card with overlapping pill badge
+                            if (!isAiLoading && translationResult.wordBreakdown.isNotEmpty()) {
+                                val breakdownShape = RoundedCornerShape(18.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                ) {
+                                    Surface(
+                                        shape = breakdownShape,
+                                        color = Color.Transparent,
+                                        border = BorderStroke(
+                                            1.4.dp,
+                                            Brush.verticalGradient(listOf(Color.White, Color(0xFFD8C6FF)))
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 11.dp)
+                                            .shadow(
+                                                elevation = 6.dp,
+                                                shape = breakdownShape,
+                                                ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.12f),
+                                                spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.12f)
+                                            )
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(Color(0xFFFFFFFF), Color(0xFFF3ECFF))
+                                                    )
+                                                )
+                                                .padding(start = 12.dp, end = 12.dp, top = 19.dp, bottom = 12.dp)
+                                        ) {
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                translationResult.wordBreakdown.take(6).forEach { (word, meaning) ->
+                                                    Surface(
+                                                        shape = RoundedCornerShape(50),
+                                                        color = PastelTokens.TintLavenderBg,
+                                                        border = BorderStroke(1.dp, PastelTokens.CardBorderStrong)
+                                                    ) {
+                                                        Text(
+                                                            text = "$word: $meaning",
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = PastelTokens.DeepIndigoText,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(start = 14.dp)
+                                            .shadow(4.dp, RoundedCornerShape(50))
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                Brush.horizontalGradient(
+                                                    listOf(Color(0xFF7C3AED), Color(0xFF5B21B6))
+                                                )
+                                            )
+                                            .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                            .padding(horizontal = 14.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = "শব্দাৰ্থ (Key Words):",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
                             }
                         }
-                    }
 
-                    Button(
-                        onClick = { showTranslateDialog = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9333EA)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("close_translation_dialog_btn")
-                    ) {
-                        Text("বুজি পালোঁ (Close)", color = Color.White, fontWeight = FontWeight.Bold)
+                        // Glossy bottom Close button
+                        val closeTransShape = RoundedCornerShape(50)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = closeTransShape,
+                                    ambientColor = Color(0xFF8B3BFF).copy(alpha = 0.40f),
+                                    spotColor = Color(0xFF29A9FF).copy(alpha = 0.35f)
+                                )
+                                .clip(closeTransShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color(0xFFD926A9),
+                                            Color(0xFF8B3BFF),
+                                            Color(0xFF29A9FF)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    brush = Brush.verticalGradient(
+                                        listOf(
+                                            Color.White.copy(alpha = 0.85f),
+                                            Color(0xFF93C5FD).copy(alpha = 0.85f)
+                                        )
+                                    ),
+                                    shape = closeTransShape
+                                )
+                                .clickable { showTranslateDialog = false }
+                                .testTag("close_translation_dialog_btn"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                                Color.Transparent
+                                            )
+                                        )
+                                    )
+                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "বুজি পালোঁ (Close)",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1863,38 +3103,277 @@ fun NovaAiChatScreen(
 
     // 3.5 Restart Conversation Confirmation Dialog
     if (showRestartConfirmDialog) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showRestartConfirmDialog = false },
-            title = {
-                Text("Restart Conversation?", color = Color.White, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Text(
-                    "This will clear the current dialogue history for “${currentTopic.title}” and start fresh with Nova. Your profile XP and coins remain saved.",
-                    color = Color(0xFFDDD6FE),
-                    fontSize = 14.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showRestartConfirmDialog = false
-                        viewModel.restartNovaSession(currentTopic)
-                        Toast.makeText(context, "Conversation restarted with Nova", Toast.LENGTH_SHORT).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8B5CF6))
-                ) {
-                    Text("Restart", color = Color.White, fontWeight = FontWeight.Bold)
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            val restartCardShape = RoundedCornerShape(28.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .shadow(
+                        elevation = 22.dp,
+                        shape = restartCardShape,
+                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                    )
+                    .clip(restartCardShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFF8F3FF),
+                                Color(0xFFEDE3FF),
+                                Color(0xFFF5EDFF)
+                            )
+                        )
+                    )
+                    .border(
+                        width = 2.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.96f),
+                                Color(0xFFA855F7).copy(alpha = 0.85f),
+                                Color.White.copy(alpha = 0.92f)
+                            )
+                        ),
+                        shape = restartCardShape
+                    )
+                    .testTag("restart_conversation_dialog")
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Glossy purple gradient header bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFF7B2FF7),
+                                        Color(0xFF6B21E8),
+                                        Color(0xFF9333EA)
+                                    )
+                                )
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.25f),
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFFA855F7), Color(0xFF6366F1))
+                                        )
+                                    )
+                                    .border(1.5.dp, Color.White.copy(alpha = 0.88f), CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.RestartAlt,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+
+                            Text(
+                                text = "Restart Conversation?",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            IconButton(
+                                onClick = { showRestartConfirmDialog = false },
+                                modifier = Modifier.testTag("restart_conversation_close_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color(0xFF8B5CF6), Color(0xFF6D28D9))
+                                            )
+                                        )
+                                        .border(1.2.dp, Color.White.copy(alpha = 0.8f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Body Content
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = Color.White.copy(alpha = 0.90f),
+                            border = BorderStroke(1.2.dp, PastelTokens.CardBorderStrong),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = buildAnnotatedString {
+                                        append("This will clear the current dialogue history for ")
+                                        withStyle(
+                                            SpanStyle(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color(0xFF6D28D9)
+                                            )
+                                        ) {
+                                            append("“${currentTopic.title.trim()}”")
+                                        }
+                                        append(" and start fresh with Nova. Your profile XP and coins remain saved.")
+                                    },
+                                    color = PastelTokens.DeepIndigoText,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = Color(0xFFDCFCE7),
+                                    border = BorderStroke(1.dp, Color(0xFF86EFAC))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.VerifiedUser,
+                                            contentDescription = null,
+                                            tint = Color(0xFF047857),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "XP, coins & progress stay saved",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF065F46)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Action Buttons
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showRestartConfirmDialog = false },
+                                border = BorderStroke(1.4.dp, PastelTokens.CardBorderStrong),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color.White,
+                                    contentColor = PastelTokens.DeepIndigoText
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("restart_conversation_cancel_btn")
+                            ) {
+                                Text(
+                                    text = "Cancel",
+                                    color = PastelTokens.DeepIndigoText,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .shadow(
+                                        elevation = 8.dp,
+                                        shape = RoundedCornerShape(16.dp),
+                                        ambientColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f),
+                                        spotColor = PastelTokens.RoyalPurple.copy(alpha = 0.35f)
+                                    )
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color(0xFF7B2FF7),
+                                                Color(0xFF6B21E8),
+                                                Color(0xFF9333EA)
+                                            )
+                                        )
+                                    )
+                                    .border(1.4.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        showRestartConfirmDialog = false
+                                        viewModel.restartNovaSession(currentTopic)
+                                        Toast.makeText(context, "Conversation restarted with Nova", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .testTag("restart_conversation_confirm_btn")
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.RestartAlt,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = "Restart",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.5.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestartConfirmDialog = false }) {
-                    Text("Cancel", color = Color(0xFFC4B5FD))
-                }
-            },
-            containerColor = Color(0xFF1B133B),
-            shape = RoundedCornerShape(20.dp)
-        )
+            }
+        }
     }
 
     // 4. Topic Picker / Filter Modal
