@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.*
 import androidx.compose.material.icons.filled.*
@@ -48,6 +49,7 @@ import com.example.ui.components.SectionHeader
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -5990,6 +5992,8 @@ private fun TeacherCreateOrEditExamDialog(
     var correctOptIndex by remember { mutableIntStateOf(0) }
     var expectedLongAnswer by remember { mutableStateOf("") }
     var marksForQuestion by remember { mutableIntStateOf(5) }
+    var useCustomMarks by remember { mutableStateOf(false) }
+    var customMarksText by remember { mutableStateOf("") }
     var questionExplanation by remember { mutableStateOf("") }
 
     val totalCalculatedMarks = questionsList.sumOf { it.marks }
@@ -6630,6 +6634,18 @@ private fun TeacherCreateOrEditExamDialog(
                                         correctOptIndex = q.correctOptionIndex
                                         expectedLongAnswer = q.expectedAnswer
                                         marksForQuestion = q.marks
+                                        val presetsForType = if (q.questionType == ExamQuestionType.LONG_ANSWER) {
+                                            listOf(5, 10, 15, 20)
+                                        } else {
+                                            listOf(2, 5, 10)
+                                        }
+                                        if (q.marks in presetsForType) {
+                                            useCustomMarks = false
+                                            customMarksText = ""
+                                        } else {
+                                            useCustomMarks = true
+                                            customMarksText = q.marks.toString()
+                                        }
                                         questionExplanation = q.explanation
                                     }
                                 ) {
@@ -6701,7 +6717,7 @@ private fun TeacherCreateOrEditExamDialog(
                                     selected = currentQuestionType == ExamQuestionType.MCQ,
                                     onClick = {
                                         currentQuestionType = ExamQuestionType.MCQ
-                                        if (marksForQuestion > 10) marksForQuestion = 5
+                                        if (!useCustomMarks && marksForQuestion > 10) marksForQuestion = 5
                                     },
                                     label = {
                                         Text(
@@ -6725,7 +6741,7 @@ private fun TeacherCreateOrEditExamDialog(
                                     selected = currentQuestionType == ExamQuestionType.LONG_ANSWER,
                                     onClick = {
                                         currentQuestionType = ExamQuestionType.LONG_ANSWER
-                                        if (marksForQuestion < 5) marksForQuestion = 10
+                                        if (!useCustomMarks && marksForQuestion < 5) marksForQuestion = 10
                                     },
                                     label = {
                                         Text(
@@ -6882,34 +6898,128 @@ private fun TeacherCreateOrEditExamDialog(
                         }
 
                         // Marks for this question
-                        Row(
+                        val markOptions = if (currentQuestionType == ExamQuestionType.LONG_ANSWER) {
+                            listOf(5, 10, 15, 20)
+                        } else {
+                            listOf(2, 5, 10)
+                        }
+                        val parsedCustomMarks = customMarksText.toIntOrNull()
+                        val isCustomMarksValid = !useCustomMarks || (parsedCustomMarks != null && parsedCustomMarks in 1..999)
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Marks:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PastelTokens.DeepIndigoText)
-                            val markOptions = if (currentQuestionType == ExamQuestionType.LONG_ANSWER) {
-                                listOf(5, 10, 15, 20)
-                            } else {
-                                listOf(2, 5, 10)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Marks:", fontWeight = FontWeight.Bold, fontSize = 11.5.sp, color = PastelTokens.DeepIndigoText)
+                                Text(
+                                    text = if (isCustomMarksValid) "$marksForQuestion pts" else "Enter valid marks",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCustomMarksValid) PastelTokens.RoyalPurple else Color(0xFFBE123C)
+                                )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 markOptions.forEach { m ->
-                                    val isSel = marksForQuestion == m
+                                    val isSel = !useCustomMarks && marksForQuestion == m
                                     FilterChip(
                                         selected = isSel,
-                                        onClick = { marksForQuestion = m },
+                                        onClick = {
+                                            useCustomMarks = false
+                                            marksForQuestion = m
+                                        },
                                         label = {
                                             Text(
                                                 "$m pts",
-                                                fontSize = 10.sp,
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = if (isSel) Color.White else PastelTokens.DeepIndigoText
                                             )
                                         },
-                                        colors = chipColors
+                                        colors = chipColors,
+                                        modifier = Modifier.testTag("exam_marks_chip_$m")
                                     )
                                 }
+                                FilterChip(
+                                    selected = useCustomMarks,
+                                    onClick = {
+                                        useCustomMarks = true
+                                        if (customMarksText.isBlank()) {
+                                            customMarksText = marksForQuestion.toString()
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            if (useCustomMarks && parsedCustomMarks != null && parsedCustomMarks in 1..999) {
+                                                "Custom ($parsedCustomMarks)"
+                                            } else {
+                                                "Custom"
+                                            },
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (useCustomMarks) Color.White else PastelTokens.DeepIndigoText
+                                        )
+                                    },
+                                    colors = chipColors,
+                                    modifier = Modifier.testTag("custom_marks_chip")
+                                )
+                            }
+                            AnimatedVisibility(visible = useCustomMarks) {
+                                OutlinedTextField(
+                                    value = customMarksText,
+                                    onValueChange = { raw ->
+                                        val digitsOnly = raw.filter { it.isDigit() }.take(3)
+                                        customMarksText = digitsOnly
+                                        val parsed = digitsOnly.toIntOrNull()
+                                        if (parsed != null && parsed in 1..999) {
+                                            marksForQuestion = parsed
+                                        }
+                                    },
+                                    label = {
+                                        Text(
+                                            "Custom Marks (1–999)",
+                                            color = if (isCustomMarksValid) PastelTokens.RoyalPurple else Color(0xFFBE123C)
+                                        )
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            "e.g. 1, 3, 4, 7, 12",
+                                            fontSize = 11.sp,
+                                            color = PastelTokens.MutedLavenderText
+                                        )
+                                    },
+                                    supportingText = if (!isCustomMarksValid) {
+                                        {
+                                            Text(
+                                                "Enter marks from 1 to 999",
+                                                fontSize = 10.5.sp,
+                                                color = Color(0xFFBE123C)
+                                            )
+                                        }
+                                    } else null,
+                                    isError = !isCustomMarksValid,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    textStyle = TextStyle(
+                                        color = PastelTokens.DeepIndigoText,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    colors = fieldColors,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("custom_marks_input")
+                                )
                             }
                         }
 
@@ -6935,6 +7045,7 @@ private fun TeacherCreateOrEditExamDialog(
                         )
 
                         val canAddQuestion = currentQuestionText.isNotBlank() &&
+                            isCustomMarksValid &&
                             (currentQuestionType == ExamQuestionType.LONG_ANSWER ||
                                 (optA.isNotBlank() && optB.isNotBlank()))
 
