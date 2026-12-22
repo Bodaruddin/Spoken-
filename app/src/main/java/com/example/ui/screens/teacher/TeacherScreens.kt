@@ -6491,10 +6491,10 @@ private fun TeacherCreateOrEditExamDialog(
                         Text("$passingPercentage%", fontWeight = FontWeight.ExtraBold, color = PastelTokens.MintGreenDeep, fontSize = 12.sp)
                     }
                     Slider(
-                        value = passingPercentage.toFloat(),
-                        onValueChange = { passingPercentage = it.toInt() },
-                        valueRange = 40f..90f,
-                        steps = 4,
+                        value = passingPercentage.toFloat().coerceIn(30f, 90f),
+                        onValueChange = { passingPercentage = Math.round(it).coerceIn(30, 90) },
+                        valueRange = 30f..90f,
+                        steps = 5,
                         colors = SliderDefaults.colors(
                             thumbColor = PastelTokens.MintGreenDeep,
                             activeTrackColor = PastelTokens.MintGreenDeep,
