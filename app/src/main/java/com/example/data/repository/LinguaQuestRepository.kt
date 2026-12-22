@@ -1984,7 +1984,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // Admin & Teacher Managed Classes
     private val _academicClasses = MutableStateFlow(
-        appPreferences?.getClasses() ?: AcademicClasses.DEFAULT_CLASSES
+        AcademicClasses.sortClasses(appPreferences?.getClasses() ?: AcademicClasses.DEFAULT_CLASSES)
     )
     val academicClasses: StateFlow<List<String>> = _academicClasses.asStateFlow()
 
@@ -4533,11 +4533,11 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
 
     // --- ACADEMIC CLASS MANAGEMENT METHODS ---
     fun addClass(className: String): Boolean {
-        val clean = className.trim()
+        val clean = className.trim().replace(Regex("\\s+"), " ")
         if (clean.isBlank() || clean.equals("All Classes", ignoreCase = true)) return false
         if (_academicClasses.value.any { it.equals(clean, ignoreCase = true) }) return false
         clearDeletedTombstones(listOf(DeletedEntityKeys.academicClass(clean)))
-        _academicClasses.update { it + clean }
+        _academicClasses.update { AcademicClasses.sortClasses(it + clean) }
         appPreferences?.saveClasses(_academicClasses.value)
         return true
     }
@@ -4545,7 +4545,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     fun deleteClass(className: String): Boolean {
         val clean = className.trim()
         if (_academicClasses.value.none { it.equals(clean, ignoreCase = true) }) return false
-        _academicClasses.update { list -> list.filterNot { it.equals(clean, ignoreCase = true) } }
+        _academicClasses.update { list ->
+            AcademicClasses.sortClasses(list.filterNot { it.equals(clean, ignoreCase = true) })
+        }
         appPreferences?.saveClasses(_academicClasses.value)
         return true
     }
@@ -5941,9 +5943,10 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             }
         }
 
-        if (changed) {
-            _academicClasses.value = updated
-            appPreferences?.saveClasses(updated)
+        val sorted = AcademicClasses.sortClasses(updated)
+        if (changed || sorted != _academicClasses.value) {
+            _academicClasses.value = sorted
+            appPreferences?.saveClasses(sorted)
         }
     }
 

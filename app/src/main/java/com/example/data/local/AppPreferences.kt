@@ -284,8 +284,9 @@ class AppPreferences(context: Context) {
 
     fun saveClasses(classes: List<String>) {
         try {
+            val sorted = AcademicClasses.sortClasses(classes)
             val jsonArray = JSONArray()
-            for (cls in classes) {
+            for (cls in sorted) {
                 jsonArray.put(cls)
             }
             prefs.edit().putString(KEY_ACADEMIC_CLASSES, jsonArray.toString()).commit()
@@ -301,7 +302,8 @@ class AppPreferences(context: Context) {
             for (i in 0 until jsonArray.length()) {
                 list.add(jsonArray.getString(i))
             }
-            if (list.isNotEmpty()) list else null
+            val sorted = AcademicClasses.sortClasses(list)
+            if (sorted.isNotEmpty()) sorted else null
         } catch (_: Exception) {
             null
         }

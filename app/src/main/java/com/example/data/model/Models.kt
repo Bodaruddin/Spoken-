@@ -28,6 +28,48 @@ object AcademicClasses {
     val ALL_CLASSES: List<String> get() = DEFAULT_CLASSES
     val ASSIGNMENT_TARGETS: List<String> get() = listOf("All Classes") + DEFAULT_CLASSES
     const val DEFAULT_CLASS = "Class 10"
+
+    private val FIRST_NUMBER_REGEX = Regex("^(.*?)(\\d+)(.*)$")
+
+    /**
+     * Sorts academic classes serially in natural numeric order
+     * (e.g. "Class 5", "Class 6", "Class 7", "Class 8", "Class 10", "Class 10 A"),
+     * with unnumbered custom batch names sorted alphabetically after numbered classes.
+     */
+    fun sortClasses(classes: Collection<String>): List<String> {
+        val seenLower = mutableSetOf<String>()
+        val deduped = mutableListOf<String>()
+        for (raw in classes) {
+            val clean = raw.trim().replace(Regex("\\s+"), " ")
+            if (clean.isEmpty()) continue
+            val key = clean.lowercase()
+            if (seenLower.add(key)) {
+                deduped.add(clean)
+            }
+        }
+        return deduped.sortedWith(
+            Comparator { a, b ->
+                val ma = FIRST_NUMBER_REGEX.matchEntire(a)
+                val mb = FIRST_NUMBER_REGEX.matchEntire(b)
+                when {
+                    ma != null && mb != null -> {
+                        val prefixCmp = ma.groupValues[1].trim().lowercase()
+                            .compareTo(mb.groupValues[1].trim().lowercase())
+                        if (prefixCmp != 0) return@Comparator prefixCmp
+                        val numA = ma.groupValues[2].toLongOrNull() ?: Long.MAX_VALUE
+                        val numB = mb.groupValues[2].toLongOrNull() ?: Long.MAX_VALUE
+                        val numCmp = numA.compareTo(numB)
+                        if (numCmp != 0) return@Comparator numCmp
+                        ma.groupValues[3].trim().lowercase()
+                            .compareTo(mb.groupValues[3].trim().lowercase())
+                    }
+                    ma != null -> -1
+                    mb != null -> 1
+                    else -> a.lowercase().compareTo(b.lowercase())
+                }
+            }
+        )
+    }
 }
 
 data class User(

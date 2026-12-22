@@ -1544,7 +1544,7 @@ class SupabaseService {
                     }
                 }
             }
-            return result
+            return com.example.data.model.AcademicClasses.sortClasses(result)
         }
         try {
             val orderedReq = Request.Builder()
