@@ -56,6 +56,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,14 +104,27 @@ fun LoginScreen(
     var pinVisible by remember { mutableStateOf(false) }
     var loginError by remember { mutableStateOf<String?>(null) }
 
-    // Academic Classes from Repository
+    // Academic Classes from Repository (kept fresh from Supabase)
     val academicClasses by viewModel.academicClasses.collectAsState()
+    LaunchedEffect(Unit) {
+        viewModel.refreshAcademicClassesFromCloud(force = true)
+    }
+    LaunchedEffect(authMode) {
+        if (authMode == AuthMode.CREATE_ACCOUNT) {
+            viewModel.refreshAcademicClassesFromCloud()
+        }
+    }
 
     // Student Registration States
     var regName by remember { mutableStateOf("") }
     var regEmail by remember { mutableStateOf("") }
-    var regClass by remember(academicClasses) {
+    var regClass by remember {
         mutableStateOf(academicClasses.firstOrNull() ?: AcademicClasses.DEFAULT_CLASS)
+    }
+    LaunchedEffect(academicClasses) {
+        if (academicClasses.isNotEmpty() && academicClasses.none { it.equals(regClass, ignoreCase = true) }) {
+            regClass = academicClasses.first()
+        }
     }
     var regClassDropdownExpanded by remember { mutableStateOf(false) }
     var regPin by remember { mutableStateOf("") }
@@ -807,7 +821,11 @@ fun LoginScreen(
                                         ExposedDropdownMenuBox(
                                             expanded = regClassDropdownExpanded,
                                             onExpandedChange = {
-                                                regClassDropdownExpanded = !regClassDropdownExpanded
+                                                val next = !regClassDropdownExpanded
+                                                regClassDropdownExpanded = next
+                                                if (next) {
+                                                    viewModel.refreshAcademicClassesFromCloud()
+                                                }
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -838,7 +856,9 @@ fun LoginScreen(
                                             ExposedDropdownMenu(
                                                 expanded = regClassDropdownExpanded,
                                                 onDismissRequest = { regClassDropdownExpanded = false },
-                                                modifier = Modifier.background(Color.White)
+                                                modifier = Modifier
+                                                    .background(Color.White)
+                                                    .heightIn(max = 260.dp)
                                             ) {
                                                 academicClasses.forEach { className ->
                                                     val isSelected = regClass == className

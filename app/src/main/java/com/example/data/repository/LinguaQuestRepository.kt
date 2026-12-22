@@ -4534,8 +4534,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     // --- ACADEMIC CLASS MANAGEMENT METHODS ---
     fun addClass(className: String): Boolean {
         val clean = className.trim()
-        if (clean.isBlank()) return false
+        if (clean.isBlank() || clean.equals("All Classes", ignoreCase = true)) return false
         if (_academicClasses.value.any { it.equals(clean, ignoreCase = true) }) return false
+        clearDeletedTombstones(listOf(DeletedEntityKeys.academicClass(clean)))
         _academicClasses.update { it + clean }
         appPreferences?.saveClasses(_academicClasses.value)
         return true
@@ -5612,7 +5613,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     fun applyDeletedTombstones(
         remoteKeys: Set<String>,
         protectedSubmissionIds: Set<String> = emptySet(),
-        protectedStudentIds: Set<String> = emptySet()
+        protectedStudentIds: Set<String> = emptySet(),
+        protectedClassNames: Set<String> = emptySet()
     ) {
         if (remoteKeys.isNotEmpty()) {
             recordDeletedTombstones(remoteKeys)
@@ -5636,8 +5638,12 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
 
         // 3. Academic Classes
+        val protectedClassKeys = protectedClassNames
+            .map { DeletedEntityKeys.academicClass(it) }
+            .toSet()
         val filteredClasses = _academicClasses.value.filterNot {
-            DeletedEntityKeys.academicClass(it) in allDeleted
+            val key = DeletedEntityKeys.academicClass(it)
+            key in allDeleted && key !in protectedClassKeys
         }
         if (filteredClasses.size != _academicClasses.value.size) {
             _academicClasses.value = filteredClasses
@@ -5902,6 +5908,43 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             }
         }
         return activePanelResets
+    }
+
+    fun mergeRemoteClasses(
+        remoteClasses: List<String>,
+        deletedKeys: Set<String> = emptySet(),
+        protectedClassNames: Set<String> = emptySet()
+    ) {
+        val protectedClassKeys = protectedClassNames
+            .map { DeletedEntityKeys.academicClass(it) }
+            .toSet()
+        val allDeleted = getDeletedTombstones() + deletedKeys
+        val updated = _academicClasses.value.toMutableList()
+        var changed = false
+
+        // Remove classes deleted remotely (unless protected by a pending local add)
+        val removed = updated.removeAll { cls ->
+            val key = DeletedEntityKeys.academicClass(cls)
+            key in allDeleted && key !in protectedClassKeys
+        }
+        if (removed) changed = true
+
+        // Append any new classes fetched from Supabase (case-insensitive dedup)
+        for (raw in remoteClasses) {
+            val clean = raw.trim()
+            if (clean.isBlank() || clean.equals("All Classes", ignoreCase = true)) continue
+            val key = DeletedEntityKeys.academicClass(clean)
+            if (key in allDeleted && key !in protectedClassKeys) continue
+            if (updated.none { it.equals(clean, ignoreCase = true) }) {
+                updated.add(clean)
+                changed = true
+            }
+        }
+
+        if (changed) {
+            _academicClasses.value = updated
+            appPreferences?.saveClasses(updated)
+        }
     }
 
     fun mergeRemoteTeachers(remoteTeachers: List<User>) {

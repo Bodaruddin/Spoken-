@@ -403,6 +403,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
             } catch (_: Exception) { }
+            try { flushPendingClassSyncs() } catch (_: Exception) { }
             try { flushPendingTeacherSyncs() } catch (_: Exception) { }
             try { flushPendingStudentSyncs() } catch (_: Exception) { }
             try { flushPendingAssignmentSyncs() } catch (_: Exception) { }
@@ -412,9 +413,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try { flushPendingDrillSyncs() } catch (_: Exception) { }
             try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
             try { flushPendingVocabularySyncs() } catch (_: Exception) { }
+            val remoteClasses = try { supabaseService.fetchAcademicClasses() } catch (_: Exception) { emptyList() }
             val remoteTeachers = try { supabaseService.fetchTeachers() } catch (_: Exception) { emptyList() }
             val remoteStudents = try { supabaseService.fetchStudents() } catch (_: Exception) { emptyList() }
+            val pendingClassNames = appPreferences.getPendingClassSyncs()
             val staleEmailTombstones = mutableSetOf<String>()
+            var effectiveDeleted = remoteDeleted
             if (remoteDeleted.isNotEmpty()) {
                 remoteStudents.forEach { s ->
                     val idKey = DeletedEntityKeys.student(s.id)
@@ -430,7 +434,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         staleEmailTombstones.add(emailKey)
                     }
                 }
-                val effectiveDeleted = remoteDeleted - staleEmailTombstones
+                effectiveDeleted = remoteDeleted - staleEmailTombstones
                 val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
                 val protectedStdIds = protectedSubmissionStudentIds()
                 withContext(Dispatchers.Main) {
@@ -442,12 +446,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         repository.applyDeletedTombstones(
                             remoteKeys = effectiveDeleted,
                             protectedSubmissionIds = protectedSubIds,
-                            protectedStudentIds = protectedStdIds
+                            protectedStudentIds = protectedStdIds,
+                            protectedClassNames = pendingClassNames
                         )
                     }
                 }
                 if (staleEmailTombstones.isNotEmpty()) {
                     try { supabaseService.removeDeletedEntityTombstones(staleEmailTombstones) } catch (_: Exception) { }
+                }
+            }
+            if (remoteClasses.isNotEmpty() || effectiveDeleted.isNotEmpty()) {
+                withContext(Dispatchers.Main) {
+                    repository.mergeRemoteClasses(
+                        remoteClasses = remoteClasses,
+                        deletedKeys = effectiveDeleted,
+                        protectedClassNames = pendingClassNames
+                    )
+                }
+            }
+            if (hasStaffAuthority()) {
+                val remoteLower = remoteClasses.map { it.trim().lowercase(java.util.Locale.US) }.toSet()
+                val defaultsLower = AcademicClasses.DEFAULT_CLASSES.map { it.lowercase(java.util.Locale.US) }.toSet()
+                val localCustomToBackfill = repository.academicClasses.value.filter { cls ->
+                    val clean = cls.trim()
+                    val norm = clean.lowercase(java.util.Locale.US)
+                    val key = DeletedEntityKeys.academicClass(clean)
+                    clean.isNotBlank() &&
+                        norm !in defaultsLower &&
+                        norm !in remoteLower &&
+                        key !in effectiveDeleted
+                }
+                for (cls in localCustomToBackfill) {
+                    try {
+                        val saved = supabaseService.saveAcademicClass(cls)
+                        if (saved) appPreferences.removePendingClassSync(cls)
+                    } catch (_: Exception) { }
                 }
             }
             if (remoteTeachers.isNotEmpty()) {
@@ -786,20 +819,95 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Academic Class Management
+    private var lastClassRefreshMillis: Long = 0L
+
+    private suspend fun flushPendingClassSyncs() {
+        if (!supabaseService.isConfigured()) return
+        val pending = appPreferences.getPendingClassSyncs()
+        for (className in pending) {
+            val clean = className.trim()
+            if (clean.isBlank()) {
+                appPreferences.removePendingClassSync(className)
+                continue
+            }
+            val tombstoneKey = DeletedEntityKeys.academicClass(clean)
+            try { supabaseService.removeDeletedEntityTombstones(listOf(tombstoneKey)) } catch (_: Exception) { }
+            val ok = supabaseService.saveAcademicClass(clean)
+            if (ok) {
+                appPreferences.removePendingClassSync(clean)
+            }
+        }
+    }
+
+    fun refreshAcademicClassesFromCloud(force: Boolean = false) {
+        if (!supabaseService.isConfigured()) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastClassRefreshMillis < 3_000L) return
+        lastClassRefreshMillis = now
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                flushPendingClassSyncs()
+                val remoteDeleted = try {
+                    supabaseService.fetchDeletedEntityTombstones()
+                } catch (_: Exception) {
+                    emptySet()
+                }
+                val remoteClasses = try {
+                    supabaseService.fetchAcademicClasses()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val deletedClassKeys = remoteDeleted.filter {
+                    it.startsWith(DeletedEntityKeys.PREFIX_CLASS)
+                }.toSet()
+                val pendingClassNames = appPreferences.getPendingClassSyncs()
+                withContext(Dispatchers.Main) {
+                    repository.mergeRemoteClasses(
+                        remoteClasses = remoteClasses,
+                        deletedKeys = deletedClassKeys,
+                        protectedClassNames = pendingClassNames
+                    )
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
     fun addClass(className: String): Boolean {
-        if (!hasAdminAuthority()) return false
-        val added = repository.addClass(className)
+        if (!hasStaffAuthority()) return false
+        val clean = className.trim()
+        val added = repository.addClass(clean)
         if (added) {
-            clearDeletedTombstonesInCloud(listOf(DeletedEntityKeys.academicClass(className)))
+            val tombstoneKey = DeletedEntityKeys.academicClass(clean)
+            appPreferences.removePendingDeletedTombstones(listOf(tombstoneKey))
+            appPreferences.enqueuePendingClassSync(clean)
+            clearDeletedTombstonesInCloud(listOf(tombstoneKey))
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        supabaseService.removeDeletedEntityTombstones(listOf(tombstoneKey))
+                        val ok = supabaseService.saveAcademicClass(clean)
+                        if (ok) appPreferences.removePendingClassSync(clean)
+                    } catch (_: Exception) { }
+                }
+            }
         }
         return added
     }
 
     fun deleteClass(className: String): Boolean {
-        if (!hasAdminAuthority()) return false
-        val removed = repository.deleteClass(className)
+        if (!hasStaffAuthority()) return false
+        val clean = className.trim()
+        val removed = repository.deleteClass(clean)
         if (removed) {
-            persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.academicClass(className)))
+            appPreferences.removePendingClassSync(clean)
+            persistDeletedTombstonesToCloud(listOf(DeletedEntityKeys.academicClass(clean)))
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        supabaseService.deleteAcademicClass(clean)
+                    } catch (_: Exception) { }
+                }
+            }
         }
         return removed
     }

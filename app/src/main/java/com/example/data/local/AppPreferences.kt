@@ -99,6 +99,7 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_EXAM_SUBMISSION_SYNCS = "key_pending_exam_submission_syncs"
         private const val KEY_PENDING_SPEAKING_PROMPT_SYNCS = "key_pending_speaking_prompt_syncs"
         private const val KEY_PENDING_DRILL_SYNCS = "key_pending_drill_syncs"
+        private const val KEY_PENDING_CLASS_SYNCS = "key_pending_class_syncs"
     }
 
     data class PendingStudentSync(
@@ -287,7 +288,7 @@ class AppPreferences(context: Context) {
             for (cls in classes) {
                 jsonArray.put(cls)
             }
-            prefs.edit().putString(KEY_ACADEMIC_CLASSES, jsonArray.toString()).apply()
+            prefs.edit().putString(KEY_ACADEMIC_CLASSES, jsonArray.toString()).commit()
         } catch (_: Exception) {
         }
     }
@@ -2966,6 +2967,17 @@ class AppPreferences(context: Context) {
     fun enqueuePendingDrillSyncId(id: String) = enqueuePendingId(KEY_PENDING_DRILL_SYNCS, id)
     fun removePendingDrillSyncId(id: String) = removePendingId(KEY_PENDING_DRILL_SYNCS, id)
     fun getPendingDrillSyncIds(): Set<String> = getPendingIds(KEY_PENDING_DRILL_SYNCS)
+
+    fun enqueuePendingClassSync(className: String) = enqueuePendingId(KEY_PENDING_CLASS_SYNCS, className)
+    fun removePendingClassSync(className: String) {
+        val clean = className.trim()
+        if (clean.isBlank()) return
+        val updated = getPendingIds(KEY_PENDING_CLASS_SYNCS)
+            .filterNot { it.equals(clean, ignoreCase = true) }
+            .toSet()
+        prefs.edit().putStringSet(KEY_PENDING_CLASS_SYNCS, updated).commit()
+    }
+    fun getPendingClassSyncs(): Set<String> = getPendingIds(KEY_PENDING_CLASS_SYNCS)
 
     private fun enqueuePendingId(key: String, id: String) {
         val clean = id.trim()

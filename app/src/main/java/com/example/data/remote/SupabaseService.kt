@@ -1473,6 +1473,108 @@ class SupabaseService {
         ok
     }
 
+    // =========================================================================
+    // ACADEMIC CLASSES SYNC (Zero-migration via speaking_evaluations)
+    // =========================================================================
+
+    suspend fun saveAcademicClass(className: String): Boolean = withContext(Dispatchers.IO) {
+        val clean = className.trim()
+        if (!isConfigured() || clean.isBlank() || clean.equals("All Classes", ignoreCase = true)) {
+            return@withContext false
+        }
+        val key = com.example.util.DeletedEntityKeys.academicClass(clean)
+        try {
+            cleanSyncRowsBatch("ACADEMIC_CLASS_SYNC", listOf(key))
+            val payload = JSONArray().put(
+                JSONObject().apply {
+                    put("student_id", "ACADEMIC_CLASS_SYNC")
+                    put("target_phrase", key)
+                    put("spoken_text", clean)
+                    put("feedback", JSONObject().put("name", clean).toString())
+                    put("pronunciation_score", 0)
+                    put("fluency_score", 0)
+                    put("grammar_score", 0)
+                    put("vocabulary_score", 0)
+                    put("overall_score", 0)
+                }
+            )
+            val req = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    Log.w("SupabaseService", "saveAcademicClass HTTP ${resp.code}: ${resp.body?.string()?.take(180)}")
+                }
+                resp.isSuccessful
+            }
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "saveAcademicClass failed: ${e.message}")
+            false
+        }
+    }
+
+    suspend fun deleteAcademicClass(className: String): Boolean = withContext(Dispatchers.IO) {
+        val clean = className.trim()
+        if (!isConfigured() || clean.isBlank()) return@withContext false
+        cleanSyncRowsBatch("ACADEMIC_CLASS_SYNC", listOf(com.example.util.DeletedEntityKeys.academicClass(clean)))
+    }
+
+    suspend fun fetchAcademicClasses(): List<String> = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext emptyList()
+        fun parseRows(body: String): List<String> {
+            val result = mutableListOf<String>()
+            val seenLower = mutableSetOf<String>()
+            val arr = JSONArray(body.ifBlank { "[]" })
+            for (i in 0 until arr.length()) {
+                val row = arr.optJSONObject(i) ?: continue
+                val fromFeedback = try {
+                    val fb = row.optString("feedback", "")
+                    if (fb.isNotBlank()) JSONObject(fb).optString("name", "").trim() else ""
+                } catch (_: Exception) {
+                    ""
+                }
+                val name = fromFeedback.ifBlank { row.optString("spoken_text", "").trim() }
+                if (name.isNotBlank() && !name.equals("All Classes", ignoreCase = true)) {
+                    val norm = name.lowercase(java.util.Locale.US)
+                    if (seenLower.add(norm)) {
+                        result.add(name)
+                    }
+                }
+            }
+            return result
+        }
+        try {
+            val orderedReq = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.ACADEMIC_CLASS_SYNC&select=target_phrase,spoken_text,feedback&order=created_at.asc&limit=500")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+            client.newCall(orderedReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    return@withContext parseRows(resp.body?.string().orEmpty())
+                }
+            }
+            val fallbackReq = Request.Builder()
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.ACADEMIC_CLASS_SYNC&select=target_phrase,spoken_text,feedback&limit=500")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+            client.newCall(fallbackReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    return@withContext parseRows(resp.body?.string().orEmpty())
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("SupabaseService", "fetchAcademicClasses failed: ${e.message}")
+        }
+        emptyList()
+    }
+
     suspend fun syncStudentProgress(
         studentId: String,
         xp: Int,
