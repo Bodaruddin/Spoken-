@@ -29,6 +29,7 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.example.util.CertificatePdfGenerator
 import com.example.ui.components.SpeaklyCertificatePreviewDialog
+import com.example.util.ExcelExamSheetParser
 import com.example.util.ExcelWordSheetParser
 import com.example.util.ParsedMissingLetterRow
 import com.example.util.ParsedSentenceBuilderRow
@@ -5436,9 +5437,10 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                         }
                         val statusText = when {
                             isExpired -> "🔒 Time Over • Hidden from Student Panel (Ended ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)})"
-                            isBeforeStart -> "🕒 Scheduled • ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)} → ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)}"
+                            isBeforeStart && exam.availableUntilMillis > 0L -> "🕒 Scheduled • Auto-publishes ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)} → ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)}"
+                            isBeforeStart -> "🕒 Scheduled • Auto-publishes ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)} (in ${ExamTimeFormatter.formatCountdown(exam.availableFromMillis - currentTimeMillis)})"
                             exam.availableUntilMillis > 0L -> "🟢 Live Window • Closes in ${ExamTimeFormatter.formatCountdown(exam.availableUntilMillis - currentTimeMillis)} (${ExamTimeFormatter.formatTimeOnly(exam.availableUntilMillis)})"
-                            else -> "🟢 Open Since ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
+                            else -> "🟢 Live Since ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
                         }
                         val statusColor = when {
                             isExpired -> Color(0xFFBE123C)
@@ -5942,6 +5944,7 @@ private fun TeacherCreateOrEditExamDialog(
     onExamSaved: (Exam) -> Unit,
     viewModel: MainViewModel
 ) {
+    val context = LocalContext.current
     val isEditing = existingExam != null
     var title by remember(existingExam?.id) { mutableStateOf(existingExam?.title ?: "") }
     var description by remember(existingExam?.id) { mutableStateOf(existingExam?.description ?: "") }
@@ -5953,10 +5956,16 @@ private fun TeacherCreateOrEditExamDialog(
         mutableStateOf(existingExam?.autoDeclareResults ?: true)
     }
 
-    // Availability Window State (Students can take exam within selected time; auto-hides after End time)
+    // Availability Window State (Auto-publishes at Start Time; optionally auto-hides after End Time)
     val initialNow = remember { System.currentTimeMillis() }
     var useTimeWindow by remember(existingExam?.id) {
         mutableStateOf(existingExam?.hasTimeWindow == true)
+    }
+    var hasEndTime by remember(existingExam?.id) {
+        mutableStateOf(
+            if (existingExam != null && existingExam.hasTimeWindow) existingExam.availableUntilMillis > 0L
+            else true
+        )
     }
     var windowStartMillis by remember(existingExam?.id) {
         mutableLongStateOf(
@@ -5967,7 +5976,7 @@ private fun TeacherCreateOrEditExamDialog(
     var windowEndMillis by remember(existingExam?.id) {
         mutableLongStateOf(
             if (existingExam != null && existingExam.availableUntilMillis > 0L) existingExam.availableUntilMillis
-            else initialNow + 30 * 60_000L
+            else initialNow + 60 * 60_000L
         )
     }
     var activePickerTarget by remember { mutableStateOf<String?>(null) } // "START" or "END"
@@ -5980,6 +5989,12 @@ private fun TeacherCreateOrEditExamDialog(
             }
         }
     }
+
+    // Excel / CSV Question Import state
+    var showExcelImportPanel by remember { mutableStateOf(false) }
+    var excelPasteText by remember { mutableStateOf("") }
+    var excelImportNotice by remember { mutableStateOf<String?>(null) }
+    var excelImportError by remember { mutableStateOf<String?>(null) }
 
     // Form inputs for adding or editing a single question
     var editingQuestionIndex by remember { mutableStateOf<Int?>(null) }
@@ -5996,8 +6011,42 @@ private fun TeacherCreateOrEditExamDialog(
     var customMarksText by remember { mutableStateOf("") }
     var questionExplanation by remember { mutableStateOf("") }
 
+    val examExcelPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                var resolvedName = "exam_sheet.xlsx"
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (nameIdx >= 0) {
+                            resolvedName = cursor.getString(nameIdx)?.trim().orEmpty().ifBlank { resolvedName }
+                        }
+                    }
+                }
+                val result = ExcelExamSheetParser.parseFromUri(context, uri, resolvedName)
+                if (result.questions.isNotEmpty()) {
+                    questionsList.addAll(result.questions)
+                    editingQuestionIndex = null
+                    excelImportError = null
+                    val skippedSuffix = if (result.skippedRows > 0) " • ${result.skippedRows} skipped" else ""
+                    excelImportNotice = "Imported ${result.questions.size} questions (${result.mcqCount} MCQ, ${result.longCount} Written) from ${result.fileName}$skippedSuffix"
+                    Toast.makeText(context, "Imported ${result.questions.size} exam questions!", Toast.LENGTH_SHORT).show()
+                } else {
+                    excelImportNotice = null
+                    excelImportError = "No valid questions found in $resolvedName. Check columns: Question, Option A–D, Correct, Marks."
+                }
+            } catch (e: Exception) {
+                excelImportNotice = null
+                excelImportError = "Could not read file: ${e.message ?: "invalid Excel/CSV format"}"
+            }
+        }
+    }
+
     val totalCalculatedMarks = questionsList.sumOf { it.marks }
-    val isWindowInvalid = useTimeWindow && windowEndMillis <= windowStartMillis
+    val isWindowInvalid = useTimeWindow && hasEndTime && windowEndMillis <= windowStartMillis
+    val isScheduledForFuture = useTimeWindow && windowStartMillis > System.currentTimeMillis() + 5_000L
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -6193,46 +6242,90 @@ private fun TeacherCreateOrEditExamDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    "Student Access Time Window",
+                                    "Publish & Schedule",
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     color = PastelTokens.SkyBlueDeep
                                 )
                                 Text(
-                                    "Auto-hides from Student Panel after end time",
+                                    "Publish right away or auto-publish at a selected time",
                                     fontSize = 10.5.sp,
                                     color = PastelTokens.MidVioletText
                                 )
                             }
-                            Switch(
-                                checked = useTimeWindow,
-                                onCheckedChange = { enabled ->
-                                    useTimeWindow = enabled
-                                    if (enabled && windowEndMillis <= windowStartMillis) {
-                                        val now = System.currentTimeMillis()
-                                        windowStartMillis = now
-                                        windowEndMillis = now + 30 * 60_000L
+                        }
+
+                        // Explicit Publish Now vs Save & Schedule mode selector
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = !useTimeWindow,
+                                onClick = { useTimeWindow = false },
+                                label = {
+                                    Text(
+                                        "🚀 Publish Now",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (!useTimeWindow) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color.White,
+                                    labelColor = PastelTokens.DeepIndigoText,
+                                    selectedContainerColor = PastelTokens.MintGreenDeep,
+                                    selectedLabelColor = Color.White
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("exam_mode_publish_now")
+                            )
+                            FilterChip(
+                                selected = useTimeWindow,
+                                onClick = {
+                                    val now = System.currentTimeMillis()
+                                    useTimeWindow = true
+                                    if (windowStartMillis <= now + 60_000L) {
+                                        windowStartMillis = now + 60 * 60_000L
+                                        windowEndMillis = windowStartMillis + 60 * 60_000L
+                                    } else if (windowEndMillis <= windowStartMillis) {
+                                        windowEndMillis = windowStartMillis + 60 * 60_000L
                                     }
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = PastelTokens.RoyalPurple
+                                label = {
+                                    Text(
+                                        "🕒 Save & Schedule",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (useTimeWindow) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = Color.White,
+                                    labelColor = PastelTokens.DeepIndigoText,
+                                    selectedContainerColor = PastelTokens.RoyalPurple,
+                                    selectedLabelColor = Color.White
                                 ),
-                                modifier = Modifier.testTag("exam_time_window_switch")
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("exam_mode_save_schedule")
                             )
                         }
 
                         if (!useTimeWindow) {
                             Text(
-                                "Currently set to Always Open — students can take this exam anytime.",
+                                "Exam will publish immediately and stay open for students anytime.",
                                 fontSize = 11.sp,
                                 color = PastelTokens.MidVioletText
                             )
                         } else {
-                            // Quick Window Presets starting from Now
+                            // Quick Auto-Publish Start Time Presets
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    "Quick Window (Starts Now):",
+                                    "Quick Auto-Publish Time:",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = PastelTokens.DeepIndigoText
@@ -6241,23 +6334,28 @@ private fun TeacherCreateOrEditExamDialog(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    val tomorrow9Am = remember {
+                                        Calendar.getInstance().apply {
+                                            add(Calendar.DAY_OF_YEAR, 1)
+                                            set(Calendar.HOUR_OF_DAY, 9)
+                                            set(Calendar.MINUTE, 0)
+                                            set(Calendar.SECOND, 0)
+                                            set(Calendar.MILLISECOND, 0)
+                                        }.timeInMillis
+                                    }
                                     listOf(
-                                        2 to "2 Mins",
-                                        5 to "5 Mins",
-                                        15 to "15 Mins",
-                                        30 to "30 Mins",
-                                        60 to "1 Hour",
-                                        120 to "2 Hours",
-                                        1440 to "24 Hours"
-                                    ).forEach { (mins, label) ->
-                                        val diffMins = ((windowEndMillis - windowStartMillis) / 60_000L).toInt()
-                                        val isSel = diffMins == mins
+                                        "+15m" to (System.currentTimeMillis() + 15 * 60_000L),
+                                        "+1 Hour" to (System.currentTimeMillis() + 60 * 60_000L),
+                                        "+3 Hours" to (System.currentTimeMillis() + 3 * 60 * 60_000L),
+                                        "Tomorrow 9 AM" to tomorrow9Am
+                                    ).forEach { (label, startMs) ->
+                                        val isSel = kotlin.math.abs(windowStartMillis - startMs) < 90_000L
                                         FilterChip(
                                             selected = isSel,
                                             onClick = {
-                                                val now = System.currentTimeMillis()
-                                                windowStartMillis = now
-                                                windowEndMillis = now + mins * 60_000L
+                                                val prevDuration = (windowEndMillis - windowStartMillis).coerceAtLeast(30 * 60_000L)
+                                                windowStartMillis = startMs
+                                                windowEndMillis = startMs + prevDuration
                                             },
                                             label = {
                                                 Text(
@@ -6273,7 +6371,7 @@ private fun TeacherCreateOrEditExamDialog(
                                 }
                             }
 
-                            // Custom Start Time Selector
+                            // Custom Start Time Selector (Auto-Publish Time)
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
@@ -6288,7 +6386,7 @@ private fun TeacherCreateOrEditExamDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("Start Time", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
+                                        Text("Auto-Publish Date & Time", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
                                         Text(
                                             ExamTimeFormatter.formatShortDateTime(windowStartMillis),
                                             fontSize = 12.sp,
@@ -6322,37 +6420,74 @@ private fun TeacherCreateOrEditExamDialog(
                                 }
                             }
 
-                            // Custom End Time Selector
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, if (isWindowInvalid) Color(0xFFDC2626) else PastelTokens.CardBorderStrong),
-                                modifier = Modifier.fillMaxWidth()
+                            // Optional End Time toggle
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Set Closing Time (Auto-Hide)",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = PastelTokens.DeepIndigoText
+                                    )
+                                    Text(
+                                        if (hasEndTime) "Exam closes automatically after end time" else "Exam stays open after auto-publishing",
+                                        fontSize = 10.sp,
+                                        color = PastelTokens.MidVioletText
+                                    )
+                                }
+                                Switch(
+                                    checked = hasEndTime,
+                                    onCheckedChange = { enabled ->
+                                        hasEndTime = enabled
+                                        if (enabled && windowEndMillis <= windowStartMillis) {
+                                            windowEndMillis = windowStartMillis + 60 * 60_000L
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = PastelTokens.RoyalPurple
+                                    ),
+                                    modifier = Modifier.testTag("exam_end_time_switch")
+                                )
+                            }
+
+                            // Custom End Time Selector
+                            AnimatedVisibility(visible = hasEndTime) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, if (isWindowInvalid) Color(0xFFDC2626) else PastelTokens.CardBorderStrong),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("End Time (Auto-Hide)", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
-                                        Text(
-                                            ExamTimeFormatter.formatShortDateTime(windowEndMillis),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFB45309)
-                                        )
-                                    }
-                                    OutlinedButton(
-                                        onClick = { activePickerTarget = "END" },
-                                        shape = RoundedCornerShape(10.dp),
-                                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("Pick", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("End Time (Auto-Hide)", fontSize = 10.5.sp, color = PastelTokens.MutedLavenderText)
+                                            Text(
+                                                ExamTimeFormatter.formatShortDateTime(windowEndMillis),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFB45309)
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { activePickerTarget = "END" },
+                                            shape = RoundedCornerShape(10.dp),
+                                            border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                            modifier = Modifier.heightIn(min = 48.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("Pick", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
                             }
@@ -6364,6 +6499,21 @@ private fun TeacherCreateOrEditExamDialog(
                                     color = Color(0xFFBE123C),
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            } else if (isScheduledForFuture) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = PastelTokens.TintGreenBg,
+                                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.4f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "✓ Automatically publishes to students on ${ExamTimeFormatter.formatShortDateTime(windowStartMillis)}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFF065F46),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -6566,6 +6716,199 @@ private fun TeacherCreateOrEditExamDialog(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text("⚡ Load Sample MCQs", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                // --- Bulk Import Exam Questions via Excel (.xlsx) or CSV ---
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.TableChart,
+                                    contentDescription = null,
+                                    tint = Color(0xFF065F46),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        "Import via Excel / CSV",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF065F46)
+                                    )
+                                    Text(
+                                        "Bulk add MCQ & Long Answer questions",
+                                        fontSize = 10.sp,
+                                        color = PastelTokens.MidVioletText
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = { showExcelImportPanel = !showExcelImportPanel },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("exam_excel_template_btn"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    if (showExcelImportPanel) "Hide" else "Paste / Format",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = PastelTokens.RoyalPurple
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { examExcelPickerLauncher.launch("*/*") },
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PastelTokens.MintGreenDeep,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("exam_import_excel_btn")
+                        ) {
+                            Icon(
+                                Icons.Rounded.UploadFile,
+                                contentDescription = "Upload Excel or CSV file",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Upload Excel (.xlsx) / CSV Sheet",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+
+                        if (!excelImportNotice.isNullOrBlank()) {
+                            Text(
+                                text = "✓ $excelImportNotice",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF065F46)
+                            )
+                        }
+                        if (!excelImportError.isNullOrBlank()) {
+                            Text(
+                                text = "⚠️ $excelImportError",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFBE123C)
+                            )
+                        }
+
+                        AnimatedVisibility(visible = showExcelImportPanel) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "Columns: Type, Question, Option A, Option B, Option C, Option D, Correct (A-D), Marks, Explanation, Expected Answer",
+                                    fontSize = 10.sp,
+                                    color = PastelTokens.DeepIndigoText
+                                )
+                                OutlinedTextField(
+                                    value = excelPasteText,
+                                    onValueChange = { excelPasteText = it },
+                                    label = {
+                                        Text(
+                                            "Paste Excel / CSV Rows",
+                                            color = if (excelPasteText.isBlank()) PastelTokens.MidVioletText else PastelTokens.RoyalPurple
+                                        )
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            "Type,Question,Option A,Option B,...",
+                                            fontSize = 10.5.sp,
+                                            color = PastelTokens.MutedLavenderText
+                                        )
+                                    },
+                                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 11.5.sp),
+                                    colors = fieldColors,
+                                    shape = RoundedCornerShape(10.dp),
+                                    minLines = 3,
+                                    maxLines = 6,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("exam_excel_paste_input")
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            excelPasteText = ExcelExamSheetParser.getSampleExamCsv()
+                                            excelImportError = null
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, PastelTokens.SoftViolet),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Load Sample", fontSize = 11.sp, color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+                                    }
+                                    Button(
+                                        onClick = {
+                                            val result = ExcelExamSheetParser.parseFromText(excelPasteText)
+                                            if (result.questions.isNotEmpty()) {
+                                                questionsList.addAll(result.questions)
+                                                editingQuestionIndex = null
+                                                excelImportError = null
+                                                val skippedSuffix = if (result.skippedRows > 0) " • ${result.skippedRows} skipped" else ""
+                                                excelImportNotice = "Imported ${result.questions.size} questions (${result.mcqCount} MCQ, ${result.longCount} Written)$skippedSuffix"
+                                                excelPasteText = ""
+                                                showExcelImportPanel = false
+                                                Toast.makeText(context, "Imported ${result.questions.size} exam questions!", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                excelImportNotice = null
+                                                excelImportError = "No valid rows found. Tap 'Load Sample' to check format."
+                                            }
+                                        },
+                                        enabled = excelPasteText.isNotBlank(),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = PastelTokens.RoyalPurple,
+                                            contentColor = Color.White,
+                                            disabledContainerColor = PastelTokens.BgSoftLavender,
+                                            disabledContentColor = PastelTokens.MutedLavenderText
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("exam_excel_paste_import_btn")
+                                    ) {
+                                        Text(
+                                            "Import Rows",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (excelPasteText.isNotBlank()) Color.White else PastelTokens.MutedLavenderText
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -7148,8 +7491,12 @@ private fun TeacherCreateOrEditExamDialog(
                     }
 
                     val fromMillis = if (useTimeWindow) windowStartMillis else 0L
-                    val untilMillis = if (useTimeWindow) windowEndMillis else 0L
-                    val dueLabel = if (useTimeWindow) "Closes ${ExamTimeFormatter.formatShortDateTime(untilMillis)}" else "Always Open"
+                    val untilMillis = if (useTimeWindow && hasEndTime) windowEndMillis else 0L
+                    val dueLabel = when {
+                        isScheduledForFuture && untilMillis == 0L -> "Auto-publishes ${ExamTimeFormatter.formatShortDateTime(fromMillis)}"
+                        useTimeWindow && untilMillis > 0L -> "Closes ${ExamTimeFormatter.formatShortDateTime(untilMillis)}"
+                        else -> "Always Open"
+                    }
 
                     val saved = if (existingExam != null) {
                         viewModel.updateExam(
@@ -7181,20 +7528,41 @@ private fun TeacherCreateOrEditExamDialog(
                             autoDeclareResults = autoDeclareResults
                         )
                     }
+                    if (isScheduledForFuture) {
+                        Toast.makeText(
+                            context,
+                            "Saved & scheduled! Auto-publishes on ${ExamTimeFormatter.formatShortDateTime(fromMillis)}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     onExamSaved(saved)
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = PastelTokens.MintGreenDeep,
+                    containerColor = if (isScheduledForFuture) PastelTokens.RoyalPurple else PastelTokens.MintGreenDeep,
                     contentColor = Color.White,
                     disabledContainerColor = PastelTokens.BgSoftLavender,
                     disabledContentColor = PastelTokens.MutedLavenderText
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("exam_dialog_save_btn")
             ) {
+                val isBtnEnabled = title.isNotBlank() && !isWindowInvalid
+                if (isScheduledForFuture) {
+                    Icon(
+                        Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = if (isBtnEnabled) Color.White else PastelTokens.MutedLavenderText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(
-                    text = if (isEditing) "Save Changes ✓" else "Publish Exam 🚀",
+                    text = when {
+                        isScheduledForFuture -> "Save & Schedule"
+                        isEditing -> "Save Changes ✓"
+                        else -> "Publish Exam 🚀"
+                    },
                     fontWeight = FontWeight.Bold,
-                    color = if (title.isNotBlank() && !isWindowInvalid) Color.White else PastelTokens.MutedLavenderText
+                    color = if (isBtnEnabled) Color.White else PastelTokens.MutedLavenderText
                 )
             }
         },
@@ -7452,8 +7820,8 @@ private fun TeacherGradeWrittenExamDialog(
                 OutlinedTextField(
                     value = teacherFeedback,
                     onValueChange = { teacherFeedback = it },
-                    label = { Text("Teacher Feedback (Optional)") },
-                    placeholder = { Text("Great explanation and clear sentence structure!") },
+                    label = { Text("Teacher Feedback (Optional)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("Great explanation and clear sentence structure!", color = PastelTokens.MutedLavenderText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -7797,7 +8165,7 @@ fun StudentDetailDialog(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Full Name") },
+                        label = { Text("Full Name", color = PastelTokens.MidVioletText) },
                         textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                         colors = fieldColors,
                         shape = RoundedCornerShape(12.dp),
@@ -7809,7 +8177,7 @@ fun StudentDetailDialog(
                     OutlinedTextField(
                         value = email,
                         onValueChange = { email = it },
-                        label = { Text("Email Address") },
+                        label = { Text("Email Address", color = PastelTokens.MidVioletText) },
                         textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                         colors = fieldColors,
                         shape = RoundedCornerShape(12.dp),
@@ -7831,7 +8199,7 @@ fun StudentDetailDialog(
                                 value = batch,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Class") },
+                                label = { Text("Class", color = PastelTokens.MidVioletText) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                                 leadingIcon = { Icon(Icons.Rounded.School, contentDescription = null, tint = PastelTokens.RoyalPurple) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = classDropdownExpanded) },
@@ -7907,7 +8275,7 @@ fun StudentDetailDialog(
                     OutlinedTextField(
                         value = notes,
                         onValueChange = { notes = it },
-                        label = { Text("Teacher Evaluation Notes") },
+                        label = { Text("Teacher Evaluation Notes", color = PastelTokens.MidVioletText) },
                         textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                         colors = fieldColors,
                         shape = RoundedCornerShape(12.dp),
@@ -8059,7 +8427,7 @@ fun ManageMissingLettersCategoriesDialog(
                             OutlinedTextField(
                                 value = newCategoryInput,
                                 onValueChange = { newCategoryInput = it },
-                                placeholder = { Text("e.g. Science, Space, Food", fontSize = 12.sp) },
+                                placeholder = { Text("e.g. Science, Space, Food", fontSize = 12.sp, color = PastelTokens.MutedLavenderText) },
                                 textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                                 colors = fieldColors,
                                 singleLine = true,
@@ -9204,7 +9572,7 @@ fun SentencePackEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Challenge Name (e.g. Easy Challenge, Daily Verbs)") },
+                    label = { Text("Challenge Name (e.g. Easy Challenge, Daily Verbs)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9216,7 +9584,7 @@ fun SentencePackEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (e.g. Build simple and short sentences.)") },
+                    label = { Text("Description (e.g. Build simple and short sentences.)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9258,7 +9626,7 @@ fun SentencePackEditorDialog(
                 OutlinedTextField(
                     value = xpText,
                     onValueChange = { input -> xpText = input.filter { it.isDigit() } },
-                    label = { Text("XP Reward per Sentence (e.g. 40, 60, 100)") },
+                    label = { Text("XP Reward per Sentence (e.g. 40, 60, 100)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9361,7 +9729,7 @@ fun GrammarPackEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Challenge Title (e.g. Voice Challenge)") },
+                    label = { Text("Challenge Title (e.g. Voice Challenge)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9373,7 +9741,7 @@ fun GrammarPackEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (e.g. Practice Active and Passive Voice.)") },
+                    label = { Text("Description (e.g. Practice Active and Passive Voice.)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9406,7 +9774,7 @@ fun GrammarPackEditorDialog(
                 OutlinedTextField(
                     value = xpText,
                     onValueChange = { input -> xpText = input.filter { it.isDigit() } },
-                    label = { Text("Challenge XP Reward (e.g. 40, 60)") },
+                    label = { Text("Challenge XP Reward (e.g. 40, 60)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9535,7 +9903,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = questionText,
                     onValueChange = { questionText = it },
-                    label = { Text("Question Prompt (with ___ blank)") },
+                    label = { Text("Question Prompt (with ___ blank)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9547,7 +9915,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt1,
                     onValueChange = { opt1 = it },
-                    label = { Text("Option A") },
+                    label = { Text("Option A", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9557,7 +9925,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt2,
                     onValueChange = { opt2 = it },
-                    label = { Text("Option B") },
+                    label = { Text("Option B", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9567,7 +9935,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt3,
                     onValueChange = { opt3 = it },
-                    label = { Text("Option C (optional)") },
+                    label = { Text("Option C (optional)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9577,7 +9945,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt4,
                     onValueChange = { opt4 = it },
-                    label = { Text("Option D (optional)") },
+                    label = { Text("Option D (optional)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9612,7 +9980,7 @@ fun GrammarQuestionEditorDialog(
                 OutlinedTextField(
                     value = explanation,
                     onValueChange = { explanation = it },
-                    label = { Text("Grammar Explanation / Rule") },
+                    label = { Text("Grammar Explanation / Rule", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9750,7 +10118,7 @@ fun FastVocabPackEditorDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Challenge Title (e.g. Easy, Idioms Blitz)") },
+                    label = { Text("Challenge Title (e.g. Easy, Idioms Blitz)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9762,7 +10130,7 @@ fun FastVocabPackEditorDialog(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description (e.g. Everyday core vocabulary)") },
+                    label = { Text("Description (e.g. Everyday core vocabulary)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9796,7 +10164,7 @@ fun FastVocabPackEditorDialog(
                     OutlinedTextField(
                         value = durationText,
                         onValueChange = { input -> durationText = input.filter { it.isDigit() } },
-                        label = { Text("Time (sec)") },
+                        label = { Text("Time (sec)", color = PastelTokens.MidVioletText) },
                         textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                         colors = fieldColors,
                         shape = RoundedCornerShape(12.dp),
@@ -9806,7 +10174,7 @@ fun FastVocabPackEditorDialog(
                     OutlinedTextField(
                         value = xpText,
                         onValueChange = { input -> xpText = input.filter { it.isDigit() } },
-                        label = { Text("XP Reward") },
+                        label = { Text("XP Reward", color = PastelTokens.MidVioletText) },
                         textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
                         colors = fieldColors,
                         shape = RoundedCornerShape(12.dp),
@@ -9936,7 +10304,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = wordText,
                     onValueChange = { wordText = it },
-                    label = { Text("Target Word (e.g. Radiant)") },
+                    label = { Text("Target Word (e.g. Radiant)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9948,7 +10316,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = promptText,
                     onValueChange = { promptText = it },
-                    label = { Text("Question Prompt (optional)") },
+                    label = { Text("Question Prompt (optional)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9960,7 +10328,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt1,
                     onValueChange = { opt1 = it },
-                    label = { Text("Option A") },
+                    label = { Text("Option A", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9970,7 +10338,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt2,
                     onValueChange = { opt2 = it },
-                    label = { Text("Option B") },
+                    label = { Text("Option B", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9980,7 +10348,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt3,
                     onValueChange = { opt3 = it },
-                    label = { Text("Option C (optional)") },
+                    label = { Text("Option C (optional)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -9990,7 +10358,7 @@ fun FastVocabQuestionEditorDialog(
                 OutlinedTextField(
                     value = opt4,
                     onValueChange = { opt4 = it },
-                    label = { Text("Option D (optional)") },
+                    label = { Text("Option D (optional)", color = PastelTokens.MidVioletText) },
                     textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),
                     colors = fieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -10163,9 +10531,9 @@ fun CreateGameChallengeDialog(
                 }
                 when (category) {
                     GameCategoryFilter.WORD_MATCH -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Word (e.g. Eloquence)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Definition (e.g. Fluent speech)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Category (e.g. Communication)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Word (e.g. Eloquence)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Definition (e.g. Fluent speech)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Category (e.g. Communication)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.MISSING_LETTERS -> {
                         val missingLettersCategories by viewModel.missingLettersCategories.collectAsState()
@@ -10175,7 +10543,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field1,
                             onValueChange = { field1 = it },
-                            label = { Text("Full Word (e.g. ELEPHANT, BROCCOLI)") },
+                            label = { Text("Full Word (e.g. ELEPHANT, BROCCOLI)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10184,7 +10552,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field2,
                             onValueChange = { field2 = it },
-                            label = { Text("Meaning / Clue Hint") },
+                            label = { Text("Meaning / Clue Hint", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10193,7 +10561,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field3,
                             onValueChange = { field3 = it },
-                            label = { Text("Category (e.g. Animals, Vegetables, Fruits)") },
+                            label = { Text("Category (e.g. Animals, Vegetables, Fruits)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10224,7 +10592,7 @@ fun CreateGameChallengeDialog(
                                 OutlinedTextField(
                                     value = newCatName,
                                     onValueChange = { newCatName = it },
-                                    placeholder = { Text("Category name...", fontSize = 11.sp) },
+                                    placeholder = { Text("Category name...", fontSize = 11.sp, color = PastelTokens.MutedLavenderText) },
                                     textStyle = fieldStyle,
                                     colors = fieldColors,
                                     singleLine = true,
@@ -10386,9 +10754,9 @@ fun CreateGameChallengeDialog(
                             }
                         }
 
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Sentence (e.g. She speaks English)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Grammar Hint / Category") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Sentence (e.g. She speaks English)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Grammar Hint / Category", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Assamese Translation (অসমীয়া অনুবাদ - optional)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
 
                         if (onOpenBulkImport != null) {
                             Surface(
@@ -10439,36 +10807,36 @@ fun CreateGameChallengeDialog(
                         }
                     }
                     GameCategoryFilter.LISTEN_CHOOSE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Audio Script Spoken (TTS)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Question Prompt") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Option 1 (Correct by default)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Option 2 (Distractor)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Option 3 (Distractor)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Audio Script Spoken (TTS)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Question Prompt", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Option 1 (Correct by default)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Option 2 (Distractor)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Option 3 (Distractor)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PRONUNCIATION_BATTLE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Challenge Sentence") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Phoneme Focus (e.g. Voiced TH sound)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Challenge Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Phoneme Focus (e.g. Voiced TH sound)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.FAST_VOCABULARY -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Word") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Prompt (e.g. Select synonym for)") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Correct Option") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 1") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Distractor Option 2") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Prompt (e.g. Select synonym for)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.GRAMMAR_CHALLENGE -> {
-                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Question Sentence with blank ___") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Correct Option") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Distractor Option 1") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 2") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Grammar Rule Explanation") }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Question Sentence with blank ___", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Grammar Rule Explanation", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                     }
                     GameCategoryFilter.PICTURE_VOCAB -> {
                         OutlinedTextField(
                             value = field1,
                             onValueChange = { field1 = it },
-                            label = { Text("Target Word (e.g. Microscope, Satellite)") },
+                            label = { Text("Target Word (e.g. Microscope, Satellite)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10478,7 +10846,7 @@ fun CreateGameChallengeDialog(
                             OutlinedTextField(
                                 value = field2,
                                 onValueChange = { field2 = it },
-                                label = { Text("Visual Emoji (e.g. 🔬, 🛰️)") },
+                                label = { Text("Visual Emoji (e.g. 🔬, 🛰️)", color = PastelTokens.MidVioletText) },
                                 textStyle = fieldStyle,
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -10487,7 +10855,7 @@ fun CreateGameChallengeDialog(
                             OutlinedTextField(
                                 value = field3,
                                 onValueChange = { field3 = it },
-                                label = { Text("Phonetic (e.g. /ˈmaɪ.krə.skəʊp/)") },
+                                label = { Text("Phonetic (e.g. /ˈmaɪ.krə.skəʊp/)", color = PastelTokens.MidVioletText) },
                                 textStyle = fieldStyle,
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -10497,7 +10865,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field4,
                             onValueChange = { field4 = it },
-                            label = { Text("Clue / Hint (Definition for student)") },
+                            label = { Text("Clue / Hint (Definition for student)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10506,7 +10874,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field5,
                             onValueChange = { field5 = it },
-                            label = { Text("Quiz Options (comma-separated, e.g. Microscope, Telescope, Lens, Camera)") },
+                            label = { Text("Quiz Options (comma-separated, e.g. Microscope, Telescope, Lens, Camera)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10517,7 +10885,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field1,
                             onValueChange = { field1 = it },
-                            label = { Text("Game / Level Title (e.g. Sunken Temple Explorer)") },
+                            label = { Text("Game / Level Title (e.g. Sunken Temple Explorer)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10526,7 +10894,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field2,
                             onValueChange = { field2 = it },
-                            label = { Text("Adventure Description (e.g. Master marine adjectives)") },
+                            label = { Text("Adventure Description (e.g. Master marine adjectives)", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10535,7 +10903,7 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(
                             value = field3,
                             onValueChange = { field3 = it },
-                            label = { Text("Target Speaking Sentence / Phrase") },
+                            label = { Text("Target Speaking Sentence / Phrase", color = PastelTokens.MidVioletText) },
                             textStyle = fieldStyle,
                             colors = fieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -10545,7 +10913,7 @@ fun CreateGameChallengeDialog(
                             OutlinedTextField(
                                 value = field4,
                                 onValueChange = { field4 = it },
-                                label = { Text("Icon Emoji (e.g. 🏛️, ⚓, 🗼)") },
+                                label = { Text("Icon Emoji (e.g. 🏛️, ⚓, 🗼)", color = PastelTokens.MidVioletText) },
                                 textStyle = fieldStyle,
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -10554,7 +10922,7 @@ fun CreateGameChallengeDialog(
                             OutlinedTextField(
                                 value = field5,
                                 onValueChange = { field5 = it },
-                                label = { Text("XP Reward (e.g. 80)") },
+                                label = { Text("XP Reward (e.g. 80)", color = PastelTokens.MidVioletText) },
                                 textStyle = fieldStyle,
                                 colors = fieldColors,
                                 shape = RoundedCornerShape(12.dp),

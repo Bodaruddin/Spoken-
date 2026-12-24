@@ -34,7 +34,7 @@ data class ParsedSentenceBuilderRow(
 
 object ExcelWordSheetParser {
 
-    private const val MAX_UPLOAD_BYTES = 8L * 1024L * 1024L
+    internal const val MAX_UPLOAD_BYTES = 8L * 1024L * 1024L
     private const val MAX_XLSX_XML_BYTES = 6L * 1024L * 1024L
     private const val MAX_ZIP_ENTRIES = 256
 
@@ -301,7 +301,7 @@ object ExcelWordSheetParser {
     /**
      * Splits a delimited line supporting comma, tab, and semicolon with quoted string support.
      */
-    private fun splitDelimitedLine(line: String): List<String> {
+    internal fun splitDelimitedLine(line: String): List<String> {
         val delimiter = when {
             line.contains("\t") -> '\t'
             line.contains(";") && !line.contains(",") -> ';'
