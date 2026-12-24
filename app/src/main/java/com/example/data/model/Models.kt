@@ -451,13 +451,23 @@ data class ExamSubmission(
     val certificateId: String = "SPK-EXM-2026-0000"
 ) {
     val displayGrade: String
-        get() = normalizeGrade(grade, percentage)
+        get() = normalizeGrade(grade, percentage, isPassed)
+
+    val displayPerformanceTitle: String
+        get() = if (isPassed && (performanceTitle.isBlank() || performanceTitle.equals("Course Completion", ignoreCase = true))) {
+            "Passing Grade"
+        } else {
+            performanceTitle.ifBlank { if (isPassed) "Passing Grade" else "Course Completion" }
+        }
 
     companion object {
-        fun normalizeGrade(rawGrade: String, percentage: Int = -1): String {
+        fun normalizeGrade(rawGrade: String, percentage: Int = -1, isPassed: Boolean = false): String {
             val trimmed = rawGrade.trim()
             if (trimmed.equals("O", ignoreCase = true) || trimmed == "0") {
                 return "A+"
+            }
+            if (trimmed.equals("F", ignoreCase = true) && isPassed) {
+                return "D"
             }
             if (trimmed.isNotBlank()) return trimmed
             return when {
@@ -467,6 +477,7 @@ data class ExamSubmission(
                 percentage >= 60 -> "B"
                 percentage >= 50 -> "C"
                 percentage >= 40 -> "D"
+                isPassed -> "D"
                 else -> "F"
             }
         }

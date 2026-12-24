@@ -727,7 +727,7 @@ fun SpeaklyCertificatePreviewDialog(
                                 StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.Assessment, label = "Result Summary", value = "${currentSub.scoreObtained}/${currentSub.totalMarks} Marks (${currentSub.percentage}%)")
                                 StudentDetailDivider()
-                                StudentDetailRow(icon = Icons.Rounded.EmojiEvents, label = "Achievement Level", value = currentSub.performanceTitle)
+                                StudentDetailRow(icon = Icons.Rounded.EmojiEvents, label = "Achievement Level", value = currentSub.displayPerformanceTitle)
                                 StudentDetailDivider()
                                 StudentDetailRow(icon = Icons.Rounded.Shield, label = "Certificate ID", value = currentSub.certificateId)
                             }

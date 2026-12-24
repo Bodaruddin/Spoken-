@@ -1579,8 +1579,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         val percentage = if (totalMarksPossible > 0) (calculatedScore * 100) / totalMarksPossible else 0
         val isPassed = !hasLongQuestions && percentage >= exam.passingPercentage
 
-        val grade = computeExamGrade(percentage)
-        val performanceTitle = computeExamPerformanceTitle(percentage)
+        val grade = computeExamGrade(percentage, isPassed)
+        val performanceTitle = computeExamPerformanceTitle(percentage, isPassed)
 
         val randomCertNum = String.format("%06d", (100..999999).random())
         val certificateId = "SPK-2026-$randomCertNum"
@@ -1679,8 +1679,8 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             totalMarks = totalMarksPossible,
             percentage = percentage,
             isPassed = isPassed,
-            grade = computeExamGrade(percentage),
-            performanceTitle = computeExamPerformanceTitle(percentage)
+            grade = computeExamGrade(percentage, isPassed),
+            performanceTitle = computeExamPerformanceTitle(percentage, isPassed)
         )
 
         currentList[idx] = updated
@@ -1689,23 +1689,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         return updated
     }
 
-    private fun computeExamGrade(percentage: Int): String = when {
+    private fun computeExamGrade(percentage: Int, isPassed: Boolean = false): String = when {
         percentage >= 90 -> "A+"
         percentage >= 80 -> "A"
         percentage >= 70 -> "B+"
         percentage >= 60 -> "B"
         percentage >= 50 -> "C"
         percentage >= 40 -> "D"
+        isPassed -> "D"
         else -> "F"
     }
 
-    private fun computeExamPerformanceTitle(percentage: Int): String = when {
+    private fun computeExamPerformanceTitle(percentage: Int, isPassed: Boolean = false): String = when {
         percentage >= 90 -> "Outstanding Performance"
         percentage >= 80 -> "Excellent Performance"
         percentage >= 70 -> "First Class Distinction"
         percentage >= 60 -> "Higher Merit"
         percentage >= 50 -> "Merit Pass"
         percentage >= 40 -> "Passing Grade"
+        isPassed -> "Passing Grade"
         else -> "Course Completion"
     }
 

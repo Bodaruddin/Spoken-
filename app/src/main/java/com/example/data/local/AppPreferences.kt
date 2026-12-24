@@ -1491,6 +1491,11 @@ class AppPreferences(context: Context) {
             }
         }
         val percentage = optIntFallback("percentage", "percentage", 0)
+        val isPassed = when {
+            obj.has("isPassed") && !obj.isNull("isPassed") -> obj.optBoolean("isPassed", false)
+            obj.has("is_passed") && !obj.isNull("is_passed") -> obj.optBoolean("is_passed", false)
+            else -> false
+        }
         return ExamSubmission(
             id = cleanStr("id"),
             examId = cleanStr("examId", "exam_id"),
@@ -1507,12 +1512,8 @@ class AppPreferences(context: Context) {
             scoreObtained = optIntFallback("scoreObtained", "score_obtained", 0),
             totalMarks = optIntFallback("totalMarks", "total_marks", 100),
             percentage = percentage,
-            isPassed = when {
-                obj.has("isPassed") && !obj.isNull("isPassed") -> obj.optBoolean("isPassed", false)
-                obj.has("is_passed") && !obj.isNull("is_passed") -> obj.optBoolean("is_passed", false)
-                else -> false
-            },
-            grade = ExamSubmission.normalizeGrade(cleanStr("grade", default = "C"), percentage),
+            isPassed = isPassed,
+            grade = ExamSubmission.normalizeGrade(cleanStr("grade", default = "C"), percentage, isPassed),
             performanceTitle = cleanStr("performanceTitle", "performance_title", "Satisfactory"),
             timeTakenSeconds = optIntFallback("timeTakenSeconds", "time_taken_seconds", 0),
             completedAt = cleanStr("completedAt", "completed_at", "Today"),

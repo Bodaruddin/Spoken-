@@ -4252,7 +4252,11 @@ class SupabaseService {
                 totalMarks = if (obj.has("totalMarks")) obj.optInt("totalMarks", 50) else obj.optInt("total_marks", 50),
                 percentage = obj.optInt("percentage", 0),
                 isPassed = if (obj.has("isPassed")) obj.optBoolean("isPassed", false) else obj.optBoolean("is_passed", false),
-                grade = ExamSubmission.normalizeGrade(optNonBlankText(obj, "grade", default = "B"), obj.optInt("percentage", 0)),
+                grade = ExamSubmission.normalizeGrade(
+                    rawGrade = optNonBlankText(obj, "grade", default = "B"),
+                    percentage = obj.optInt("percentage", 0),
+                    isPassed = if (obj.has("isPassed")) obj.optBoolean("isPassed", false) else obj.optBoolean("is_passed", false)
+                ),
                 performanceTitle = optNonBlankText(obj, "performanceTitle", "performance_title", "Academic Distinction"),
                 timeTakenSeconds = if (obj.has("timeTakenSeconds")) obj.optInt("timeTakenSeconds", 0) else obj.optInt("time_taken_seconds", 0),
                 completedAt = optNonBlankText(obj, "completedAt", "completed_at", "Today"),
