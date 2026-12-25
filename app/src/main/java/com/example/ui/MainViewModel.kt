@@ -130,6 +130,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastGameChallengesFetchMillis: Long = 0L
     @Volatile
     private var lastExamsFetchMillis: Long = 0L
+    @Volatile
+    private var lastForceLogoutCheckMillis: Long = 0L
 
     private val _isSyncingCloud = MutableStateFlow(false)
     val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
@@ -222,6 +224,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
         val lastPersisted = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
         val minCooldown = if (hasStaffAuthority()) 2 * 60_000L else 15 * 60_000L
+        if (_isLoggedIn.value && repository.currentUser.value.role == Role.STUDENT && !hasStaffAuthority()) {
+            val logoutElapsed = now - lastForceLogoutCheckMillis
+            if (force || logoutElapsed >= 2 * 60_000L) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    checkRemoteForceLogoutIfStudent(force = force)
+                }
+            }
+        }
         if (!force && (now - lastPersisted < minCooldown || _isSyncingCloud.value)) {
             return
         }
@@ -443,6 +453,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val nowStart = System.currentTimeMillis()
         val isStaff = hasStaffAuthority()
         val fullCooldownMs = if (isStaff) 2 * 60_000L else 15 * 60_000L
+        if (!isStaff && _isLoggedIn.value && repository.currentUser.value.role == Role.STUDENT) {
+            try {
+                if (checkRemoteForceLogoutIfStudent(force = force)) {
+                    cloudSyncMutex.unlock()
+                    return
+                }
+            } catch (_: Exception) { }
+        }
         val lastFull = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
         if (!force && lastFull > 0L && (nowStart - lastFull) < fullCooldownMs) {
             cloudSyncMutex.unlock()
@@ -2528,6 +2546,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _examSubmittedPendingNotice = MutableStateFlow<ExamSubmittedPendingNotice?>(null)
     val examSubmittedPendingNotice: StateFlow<ExamSubmittedPendingNotice?> = _examSubmittedPendingNotice.asStateFlow()
 
+    val pendingClassRecap: StateFlow<ClassTransitionRecap?> = repository.pendingClassRecap
+    fun dismissClassRecap() {
+        repository.dismissPendingClassRecap()
+    }
+
+    private val _forceLogoutNotice = MutableStateFlow<String?>(null)
+    val forceLogoutNotice: StateFlow<String?> = _forceLogoutNotice.asStateFlow()
+    fun clearForceLogoutNotice() {
+        _forceLogoutNotice.value = null
+    }
+
     fun openStudentExam(exam: Exam) {
         _examAutoSubmitNotice.value = null
         _examSubmittedPendingNotice.value = null
@@ -3686,6 +3715,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         return true
+    }
+
+    fun forceLogoutStudent(studentId: String, studentName: String): Boolean {
+        val actorRole = currentUser.value.role
+        if (actorRole != Role.TEACHER && actorRole != Role.ADMIN && !isAdminSession.value) {
+            return false
+        }
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return false
+        val logoutAtMillis = System.currentTimeMillis()
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    supabaseService.syncForceLogoutStudent(cleanId, logoutAtMillis)
+                } catch (_: Exception) { }
+            }
+        }
+        val activeUser = repository.currentUser.value
+        if (activeUser.role == Role.STUDENT && activeUser.id == cleanId && !isAdminSession.value) {
+            _forceLogoutNotice.value = "Your session was signed out by your instructor. Please sign in again."
+            logout()
+        }
+        return true
+    }
+
+    private suspend fun checkRemoteForceLogoutIfStudent(force: Boolean = false): Boolean {
+        if (!supabaseService.isConfigured()) return false
+        if (!_isLoggedIn.value) return false
+        val curUser = repository.currentUser.value
+        if (curUser.role != Role.STUDENT || hasStaffAuthority()) return false
+        val cleanId = curUser.id.trim()
+        if (cleanId.isBlank()) return false
+        val now = System.currentTimeMillis()
+        if (!force && lastForceLogoutCheckMillis > 0L && (now - lastForceLogoutCheckMillis) < 2 * 60_000L) {
+            return false
+        }
+        lastForceLogoutCheckMillis = now
+        val encodedId = try { java.net.URLEncoder.encode(cleanId, "UTF-8") } catch (_: Exception) { cleanId }
+        val cacheKey = "force_logout_$cleanId"
+        val (shouldPull, sig) = shouldPullCloudTable(
+            cacheKey = cacheKey,
+            tablePathWithFilter = "speaking_evaluations?student_id=eq.FORCE_LOGOUT_SYNC&target_phrase=eq.$encodedId",
+            keyColumn = "spoken_text,overall_score",
+            orderParam = null,
+            force = force,
+            maxCacheAgeMillis = 15 * 60_000L
+        )
+        if (!shouldPull) return false
+        if (sig != null && sig.startsWith("0|")) {
+            markCloudTableSynced(cacheKey, sig)
+            return false
+        }
+        val remoteLogoutTs = supabaseService.fetchForceLogoutTimestamp(cleanId)
+        markCloudTableSynced(cacheKey, sig)
+        val loginMillis = appPreferences.getStudentLoginMillis(cleanId)
+        if (remoteLogoutTs != null && loginMillis > 0L && remoteLogoutTs > loginMillis) {
+            withContext(Dispatchers.Main) {
+                if (_isLoggedIn.value && repository.currentUser.value.id == cleanId && repository.currentUser.value.role == Role.STUDENT) {
+                    _forceLogoutNotice.value = "Your session was signed out by your instructor. Please sign in again."
+                    logout()
+                }
+            }
+            return true
+        }
+        return false
     }
 
     fun logout() {

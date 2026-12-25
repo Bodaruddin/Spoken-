@@ -100,6 +100,8 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_SPEAKING_PROMPT_SYNCS = "key_pending_speaking_prompt_syncs"
         private const val KEY_PENDING_DRILL_SYNCS = "key_pending_drill_syncs"
         private const val KEY_PENDING_CLASS_SYNCS = "key_pending_class_syncs"
+        private const val KEY_STUDENT_LOGIN_MILLIS_PREFIX = "key_student_login_millis_"
+        private const val KEY_PENDING_CLASS_RECAP_PREFIX = "key_pending_class_recap_"
     }
 
     data class PendingStudentSync(
@@ -152,12 +154,23 @@ class AppPreferences(context: Context) {
     fun saveSession(user: User) {
         val sanitizedUser = user.copy(securityPin = "")
         val userJson = userToJson(sanitizedUser).toString()
+        val prevLoggedIn = prefs.getBoolean(KEY_IS_LOGGED_IN, false)
+        val prevUser = getSavedUser()
         val editor = prefs.edit()
             .putBoolean(KEY_IS_LOGGED_IN, true)
             .putString(KEY_SESSION_USER, userJson)
             .putString(KEY_SESSION_ROLE, sanitizedUser.role.name)
         if (sanitizedUser.role == Role.ADMIN) {
             editor.putBoolean(KEY_IS_ADMIN_SESSION, true)
+        } else if (sanitizedUser.role == Role.STUDENT) {
+            val isFreshLogin = !prevLoggedIn ||
+                prevUser == null ||
+                prevUser.role != Role.STUDENT ||
+                prevUser.id != sanitizedUser.id
+            val tsKey = "$KEY_STUDENT_LOGIN_MILLIS_PREFIX${sanitizedUser.id.trim()}"
+            if (isFreshLogin || prefs.getLong(tsKey, 0L) == 0L) {
+                editor.putLong(tsKey, System.currentTimeMillis())
+            }
         }
         editor.commit()
     }
@@ -3036,5 +3049,86 @@ class AppPreferences(context: Context) {
 
     fun setCloudTableLastFetchMillis(tableKey: String, millis: Long) {
         prefs.edit().putLong("cloud_ts_$tableKey", millis).apply()
+    }
+
+    // -------------------------------------------------------------------------
+    // Student Login Timestamp & Remote Force-Logout Tracking
+    // -------------------------------------------------------------------------
+
+    fun getStudentLoginMillis(studentId: String): Long {
+        val clean = studentId.trim()
+        if (clean.isBlank()) return 0L
+        return prefs.getLong("$KEY_STUDENT_LOGIN_MILLIS_PREFIX$clean", 0L)
+    }
+
+    fun recordStudentLoginMillis(studentId: String, millis: Long = System.currentTimeMillis()) {
+        val clean = studentId.trim()
+        if (clean.isBlank()) return
+        prefs.edit().putLong("$KEY_STUDENT_LOGIN_MILLIS_PREFIX$clean", millis).apply()
+    }
+
+    // -------------------------------------------------------------------------
+    // Pending Class Transition Recap Snapshot (shown once after class change)
+    // -------------------------------------------------------------------------
+
+    fun savePendingClassRecap(recap: ClassTransitionRecap) {
+        val cleanId = recap.studentId.trim()
+        if (cleanId.isBlank()) return
+        try {
+            val json = JSONObject().apply {
+                put("studentId", cleanId)
+                put("studentName", recap.studentName)
+                put("previousClass", recap.previousClass)
+                put("newClass", recap.newClass)
+                put("xpPoints", recap.xpPoints)
+                put("coins", recap.coins)
+                put("streakDays", recap.streakDays)
+                put("speakingScore", recap.speakingScore)
+                put("pronunciationScore", recap.pronunciationScore)
+                put("fluencyScore", recap.fluencyScore)
+                put("grammarScore", recap.grammarScore)
+                put("vocabularyScore", recap.vocabularyScore)
+                put("examsCompleted", recap.examsCompleted)
+                put("averageExamPercent", recap.averageExamPercent)
+                put("vocabMastered", recap.vocabMastered)
+                put("timestampMillis", recap.timestampMillis)
+            }
+            prefs.edit().putString("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId", json.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun getPendingClassRecap(studentId: String): ClassTransitionRecap? {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return null
+        val raw = prefs.getString("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId", null) ?: return null
+        return try {
+            val obj = JSONObject(raw)
+            ClassTransitionRecap(
+                studentId = obj.optString("studentId", cleanId),
+                studentName = obj.optString("studentName", "Student"),
+                previousClass = obj.optString("previousClass", ""),
+                newClass = obj.optString("newClass", ""),
+                xpPoints = obj.optInt("xpPoints", 0),
+                coins = obj.optInt("coins", 0),
+                streakDays = obj.optInt("streakDays", 0),
+                speakingScore = obj.optInt("speakingScore", 0),
+                pronunciationScore = obj.optInt("pronunciationScore", 0),
+                fluencyScore = obj.optInt("fluencyScore", 0),
+                grammarScore = obj.optInt("grammarScore", 0),
+                vocabularyScore = obj.optInt("vocabularyScore", 0),
+                examsCompleted = obj.optInt("examsCompleted", 0),
+                averageExamPercent = obj.optInt("averageExamPercent", 0),
+                vocabMastered = obj.optInt("vocabMastered", 0),
+                timestampMillis = obj.optLong("timestampMillis", 0L)
+            ).takeIf { it.previousClass.isNotBlank() && it.newClass.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun clearPendingClassRecap(studentId: String) {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return
+        prefs.edit().remove("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId").apply()
     }
 }

@@ -111,6 +111,22 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     )
     val studentProfile: StateFlow<StudentProfile> = _studentProfile.asStateFlow()
 
+    private val _pendingClassRecap = MutableStateFlow<ClassTransitionRecap?>(
+        appPreferences?.getSavedUser()
+            ?.takeIf { it.role == Role.STUDENT }
+            ?.let { appPreferences.getPendingClassRecap(it.id) }
+    )
+    val pendingClassRecap: StateFlow<ClassTransitionRecap?> = _pendingClassRecap.asStateFlow()
+
+    fun dismissPendingClassRecap() {
+        val currentRecap = _pendingClassRecap.value
+        val activeId = currentRecap?.studentId ?: _currentUser.value.id
+        if (activeId.isNotBlank()) {
+            appPreferences?.clearPendingClassRecap(activeId)
+        }
+        _pendingClassRecap.value = null
+    }
+
     private fun loadInitialProfile(): StudentProfile {
         val savedUser = appPreferences?.getSavedUser()
         if (savedUser != null && savedUser.role == Role.STUDENT) {
@@ -3746,6 +3762,11 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         _currentUser.value = user
         if (user.role == Role.ADMIN) {
             setAdminSession(true)
+            _pendingClassRecap.value = null
+        } else if (user.role == Role.STUDENT) {
+            _pendingClassRecap.value = appPreferences?.getPendingClassRecap(user.id)
+        } else {
+            _pendingClassRecap.value = null
         }
         refreshLeaderboard()
     }
@@ -4316,6 +4337,58 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         oldStudent: StudentManagementInfo,
         resetStudent: StudentManagementInfo
     ): Pair<List<String>, Boolean> {
+        val prevClassClean = oldStudent.batch.trim()
+        val newClassClean = resetStudent.batch.trim()
+        val currentUserMatches = _currentUser.value.id == resetStudent.id ||
+            (_currentUser.value.email.isNotBlank() && _currentUser.value.email.equals(resetStudent.email, ignoreCase = true))
+        val isActivePanelStudent = currentUserMatches ||
+            _studentProfile.value.userId == resetStudent.id ||
+            _adventureProgress.value.studentId == resetStudent.id
+
+        // Snapshot previous class progress BEFORE resetting profile and exam submissions
+        val matchingExistingSubs = _examSubmissions.value.filter { sub ->
+            sub.studentId == resetStudent.id ||
+                sub.studentName.equals(resetStudent.name, ignoreCase = true) ||
+                sub.studentName.equals(oldStudent.name, ignoreCase = true) ||
+                (resetStudent.id == "std_001" && sub.studentId == "stu_alex_1")
+        }
+        val shouldCreateRecap = prevClassClean.isNotBlank() &&
+            newClassClean.isNotBlank() &&
+            !prevClassClean.equals(newClassClean, ignoreCase = true) &&
+            !prevClassClean.equals("All Classes", ignoreCase = true) &&
+            !newClassClean.equals("All Classes", ignoreCase = true)
+        if (shouldCreateRecap) {
+            val activeProfile = if (_studentProfile.value.userId == resetStudent.id || currentUserMatches) {
+                _studentProfile.value
+            } else null
+            val avgExamPct = if (matchingExistingSubs.isNotEmpty()) {
+                matchingExistingSubs.map { it.percentage }.average().toInt().coerceIn(0, 100)
+            } else 0
+            val vocabCount = if (isActivePanelStudent) _vocabularyWords.value.count { it.isMastered } else 0
+            val recap = ClassTransitionRecap(
+                studentId = resetStudent.id,
+                studentName = resetStudent.name.ifBlank { oldStudent.name },
+                previousClass = prevClassClean,
+                newClass = newClassClean,
+                xpPoints = maxOf(oldStudent.xpPoints, activeProfile?.xpPoints ?: 0),
+                coins = activeProfile?.coins ?: (oldStudent.xpPoints / 4),
+                streakDays = maxOf(oldStudent.streakDays, activeProfile?.streakDays ?: 0),
+                speakingScore = maxOf(oldStudent.speakingScore, activeProfile?.speakingScore ?: 0),
+                pronunciationScore = maxOf(oldStudent.pronunciationScore, activeProfile?.pronunciationScore ?: 0),
+                fluencyScore = maxOf(oldStudent.fluencyScore, activeProfile?.fluencyScore ?: 0),
+                grammarScore = maxOf(oldStudent.grammarScore, activeProfile?.grammarScore ?: 0),
+                vocabularyScore = maxOf(oldStudent.vocabularyScore, activeProfile?.vocabularyScore ?: 0),
+                examsCompleted = matchingExistingSubs.size,
+                averageExamPercent = avgExamPct,
+                vocabMastered = vocabCount,
+                timestampMillis = System.currentTimeMillis()
+            )
+            appPreferences?.savePendingClassRecap(recap)
+            if (isActivePanelStudent && _currentUser.value.role == Role.STUDENT) {
+                _pendingClassRecap.value = recap
+            }
+        }
+
         val cleanProfile = createCleanStudentProfile(resetStudent.id, LearningLevel.BEGINNER)
         appPreferences?.saveStudentProfile(cleanProfile)
 
@@ -4367,8 +4440,6 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             )
         }
 
-        val currentUserMatches = _currentUser.value.id == resetStudent.id ||
-            (_currentUser.value.email.isNotBlank() && _currentUser.value.email.equals(resetStudent.email, ignoreCase = true))
         if (currentUserMatches) {
             _currentUser.value = _currentUser.value.copy(
                 name = resetStudent.name,
@@ -4377,10 +4448,6 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 isActive = resetStudent.isActive
             )
         }
-
-        val isActivePanelStudent = currentUserMatches ||
-            _studentProfile.value.userId == resetStudent.id ||
-            _adventureProgress.value.studentId == resetStudent.id
 
         if (isActivePanelStudent) {
             resetActiveStudentPanelState(resetStudent.id, cleanProfile)

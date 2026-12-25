@@ -77,6 +77,7 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     val activeExamCertificate by viewModel.activeExamCertificate.collectAsState()
     val examAutoSubmitNotice by viewModel.examAutoSubmitNotice.collectAsState()
     val examSubmittedPendingNotice by viewModel.examSubmittedPendingNotice.collectAsState()
+    val pendingClassRecap by viewModel.pendingClassRecap.collectAsState()
 
     // Prevent screenshots, screen recording, and Recents thumbnails while taking or reviewing an exam
     ExamScreenshotProtectionEffect(enabled = activeStudentExam != null || activeExamReview != null)
@@ -372,6 +373,15 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                         )
                     }
                 )
+            }
+
+            if (currentUser.role == Role.STUDENT && activeStudentExam == null) {
+                pendingClassRecap?.let { recap ->
+                    com.example.ui.components.ClassTransitionRecapOverlay(
+                        recap = recap,
+                        onDismiss = { viewModel.dismissClassRecap() }
+                    )
+                }
             }
         }
     }

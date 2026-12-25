@@ -3591,6 +3591,96 @@ class SupabaseService {
         }
     }
 
+    suspend fun syncForceLogoutStudent(studentId: String, timestampMillis: Long): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val cleanStudentId = studentId.trim()
+        if (cleanStudentId.isBlank()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val encodedStudentId = encodeQueryParam(cleanStudentId)
+        val tsText = timestampMillis.toString()
+        try {
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", tsText)
+                put("feedback", "force_logout")
+                put("overall_score", 1)
+            }
+            val patchReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.FORCE_LOGOUT_SYNC&target_phrase=eq.$encodedStudentId")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    if (body.trim().startsWith("[") && body.trim() != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("FORCE_LOGOUT_SYNC", cleanStudentId)
+            val evalObj = JSONObject().apply {
+                put("student_id", "FORCE_LOGOUT_SYNC")
+                put("target_phrase", cleanStudentId)
+                put("spoken_text", tsText)
+                put("feedback", "force_logout")
+                put("pronunciation_score", 0)
+                put("fluency_score", 0)
+                put("grammar_score", 0)
+                put("vocabulary_score", 0)
+                put("overall_score", 1)
+            }
+            val postReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                return@withContext resp.isSuccessful
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun fetchForceLogoutTimestamp(studentId: String): Long? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val cleanStudentId = studentId.trim()
+        if (cleanStudentId.isBlank()) return@withContext null
+        val baseUrl = cleanRestBaseUrl()
+        val encodedStudentId = encodeQueryParam(cleanStudentId)
+        try {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.FORCE_LOGOUT_SYNC&target_phrase=eq.$encodedStudentId&select=spoken_text,overall_score&limit=5")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val body = resp.body?.string() ?: return@withContext null
+                val arr = JSONArray(body)
+                var maxTs: Long? = null
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONObject(i) ?: continue
+                    val ts = row.optString("spoken_text", "").trim().toLongOrNull() ?: continue
+                    if (maxTs == null || ts > maxTs) {
+                        maxTs = ts
+                    }
+                }
+                return@withContext maxTs
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun fetchStudentAvatars(): Map<String, String> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyMap()
         val baseUrl = cleanRestBaseUrl()

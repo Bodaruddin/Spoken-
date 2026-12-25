@@ -135,6 +135,7 @@ fun LoginScreen(
 
     val allowStudentReg by viewModel.allowStudentRegistration.collectAsState()
     val supabaseStatus by viewModel.supabaseStatus.collectAsState()
+    val forceLogoutNotice by viewModel.forceLogoutNotice.collectAsState()
     val isSupabaseReady = supabaseStatus is SupabaseConnectionState.Connected
 
     val fieldTextStyle = androidx.compose.ui.text.TextStyle(
@@ -476,9 +477,45 @@ fun LoginScreen(
                                     }
                                 }
 
+                                // Notice Banner (e.g., signed out by teacher/admin)
+                                AnimatedVisibility(visible = forceLogoutNotice != null && loginError == null) {
+                                    forceLogoutNotice?.let { notice ->
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = Color(0xFFFEF3C7),
+                                            border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("force_logout_notice_banner")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Error,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFFB45309),
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Text(
+                                                    text = notice,
+                                                    fontFamily = BodyFontFamily,
+                                                    color = Color(0xFF92400E),
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Primary Gradient Sign In Button (purple → violet → cyan-blue)
                                 Button(
                                     onClick = {
+                                        viewModel.clearForceLogoutNotice()
                                         if (!isAuthenticating) {
                                             isAuthenticating = true
                                             loginError = null

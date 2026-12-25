@@ -715,3 +715,23 @@ data class PictureVocabChallenge(
     val coinReward: Int = 15
 )
 
+data class ClassTransitionRecap(
+    val studentId: String,
+    val studentName: String,
+    val previousClass: String,
+    val newClass: String,
+    val xpPoints: Int = 0,
+    val coins: Int = 0,
+    val streakDays: Int = 0,
+    val speakingScore: Int = 0,
+    val pronunciationScore: Int = 0,
+    val fluencyScore: Int = 0,
+    val grammarScore: Int = 0,
+    val vocabularyScore: Int = 0,
+    val examsCompleted: Int = 0,
+    val averageExamPercent: Int = 0,
+    val vocabMastered: Int = 0,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+

@@ -777,6 +777,7 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var selectedStudentForDetail by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var actionToast by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
@@ -1089,6 +1090,7 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
             TeacherStudentCard(
                 student = student,
                 onManageClick = { selectedStudentForDetail = student },
+                onForceLogoutClick = { studentPendingForceLogout = student },
                 onAssignDrill = {
                     val teacher = viewModel.currentUser.value.name.ifBlank { "Faculty" }
                     viewModel.createAssignment(
@@ -1148,6 +1150,53 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                 )
                 actionToast = "Created student account for $name in $selectedClass!"
                 showCreateStudentDialog = false
+            }
+        )
+    }
+
+    // Confirmation Dialog: Force Logout Student
+    studentPendingForceLogout?.let { target ->
+        AlertDialog(
+            onDismissRequest = { studentPendingForceLogout = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    "Log Out Student?",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PastelTokens.DeepIndigoText
+                )
+            },
+            text = {
+                Text(
+                    "This will sign ${target.name} out of their account. They will need to enter their email and security PIN to log back in.",
+                    fontSize = 13.sp,
+                    color = PastelTokens.MidVioletText
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val ok = viewModel.forceLogoutStudent(target.id, target.name)
+                        studentPendingForceLogout = null
+                        actionToast = if (ok) {
+                            "Signed out ${target.name}. They will be asked to log in again."
+                        } else {
+                            "Unable to sign out ${target.name}."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE11D48),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_teacher_force_logout_btn")
+                ) {
+                    Text("Log Out Student", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { studentPendingForceLogout = null }) {
+                    Text("Cancel", color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
+                }
             }
         )
     }
@@ -1648,7 +1697,8 @@ fun TeacherCreateStudentAccountDialog(
 fun TeacherStudentCard(
     student: StudentManagementInfo,
     onManageClick: () -> Unit,
-    onAssignDrill: () -> Unit
+    onAssignDrill: () -> Unit,
+    onForceLogoutClick: () -> Unit = {}
 ) {
     PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -1783,6 +1833,22 @@ fun TeacherStudentCard(
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                     Spacer(Modifier.width(4.dp))
                     Text("Diagnostics & Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                }
+                IconButton(
+                    onClick = onForceLogoutClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFEF3C7))
+                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .testTag("teacher_logout_student_${student.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                        contentDescription = "Log out ${student.name}",
+                        tint = Color(0xFFB45309),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -855,6 +856,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     val supabaseStatus by viewModel.supabaseStatus.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedStudentForEdit by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
@@ -1168,7 +1170,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                                 containerColor = Color.White,
                                 contentColor = PastelTokens.RoyalPurple
                             ),
-                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+                            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp)
                         ) {
                             Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(14.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
@@ -1176,9 +1178,25 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         }
 
                         IconButton(
+                            onClick = { studentPendingForceLogout = s },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFFEF3C7))
+                                .testTag("admin_logout_student_${s.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = "Log out ${s.name}",
+                                tint = Color(0xFFB45309),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+
+                        IconButton(
                             onClick = { viewModel.deleteStudent(s.id) },
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFFFFE4EC))
                         ) {
@@ -1188,6 +1206,53 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                 }
             }
         }
+    }
+
+    // Confirmation Dialog: Force Logout Student
+    studentPendingForceLogout?.let { target ->
+        AlertDialog(
+            onDismissRequest = { studentPendingForceLogout = null },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    "Log Out Student?",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = PastelTokens.DeepIndigoText
+                )
+            },
+            text = {
+                Text(
+                    "This will sign ${target.name} out of their account. They will need to enter their email and security PIN to log back in.",
+                    fontSize = 13.sp,
+                    color = PastelTokens.MidVioletText
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val ok = viewModel.forceLogoutStudent(target.id, target.name)
+                        studentPendingForceLogout = null
+                        statusMsg = if (ok) {
+                            "Signed out ${target.name}. They will be asked to log in again."
+                        } else {
+                            "Unable to sign out ${target.name}."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE11D48),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_admin_force_logout_btn")
+                ) {
+                    Text("Log Out Student", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { studentPendingForceLogout = null }) {
+                    Text("Cancel", color = PastelTokens.MidVioletText, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        )
     }
 
     // Add Student Dialog
