@@ -155,6 +155,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastExamsFetchMillis: Long = 0L
     @Volatile
     private var lastForceLogoutCheckMillis: Long = 0L
+    @Volatile
+    private var lastMaintenanceCheckMillis: Long = 0L
+
+    private val _maintenanceMode = MutableStateFlow(appPreferences.getMaintenanceModeConfig())
+    val maintenanceMode: StateFlow<MaintenanceModeConfig> = _maintenanceMode.asStateFlow()
+
+    private val _isCheckingMaintenance = MutableStateFlow(false)
+    val isCheckingMaintenance: StateFlow<Boolean> = _isCheckingMaintenance.asStateFlow()
+
+    private val _showMaintenancePreview = MutableStateFlow(false)
+    val showMaintenancePreview: StateFlow<Boolean> = _showMaintenancePreview.asStateFlow()
 
     private val _isSyncingCloud = MutableStateFlow(false)
     val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
@@ -251,10 +262,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val now = System.currentTimeMillis()
         val lastPersisted = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
-        val minCooldown = if (hasStaffAuthority()) 2 * 60_000L else 15 * 60_000L
-        if (_isLoggedIn.value && repository.currentUser.value.role == Role.STUDENT && !hasStaffAuthority()) {
+        val minCooldown = if (hasStaffAuthority()) 2 * 60_000L else 60 * 60_000L
+        val isStudentSession = _isLoggedIn.value && repository.currentUser.value.role == Role.STUDENT && !hasStaffAuthority()
+        if (isStudentSession) {
+            val maintElapsed = now - lastMaintenanceCheckMillis
+            if (_maintenanceMode.value.enabled) {
+                if (force || maintElapsed >= 60_000L) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        val stillEnabled = checkRemoteMaintenanceMode(force = force)
+                        if (!stillEnabled) {
+                            syncWithSupabase(force = false)
+                        }
+                    }
+                }
+                return
+            }
             val logoutElapsed = now - lastForceLogoutCheckMillis
-            if (force || logoutElapsed >= 2 * 60_000L) {
+            if (force || logoutElapsed >= 10 * 60_000L) {
                 viewModelScope.launch(Dispatchers.IO) {
                     checkRemoteForceLogoutIfStudent(force = force)
                 }
@@ -287,6 +311,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (sig != null && cachedSig == sig && (now - lastFetch) < maxCacheAgeMillis) {
             return false to sig
+        }
+        // On weak/flaky network where signature probe failed, keep using local cache if still fresh
+        // instead of blindly re-downloading the entire table
+        if (sig == null && lastFetch > 0L && (now - lastFetch) < maxCacheAgeMillis) {
+            return false to cachedSig
         }
         return true to sig
     }
@@ -480,13 +509,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!cloudSyncMutex.tryLock()) return
         val nowStart = System.currentTimeMillis()
         val isStaff = hasStaffAuthority()
-        val fullCooldownMs = if (isStaff) 2 * 60_000L else 15 * 60_000L
+        val fullCooldownMs = if (isStaff) 2 * 60_000L else 60 * 60_000L
         if (!isStaff && _isLoggedIn.value && repository.currentUser.value.role == Role.STUDENT) {
             try {
+                if (checkRemoteMaintenanceMode(force = force)) {
+                    cloudSyncMutex.unlock()
+                    return
+                }
                 if (checkRemoteForceLogoutIfStudent(force = force)) {
                     cloudSyncMutex.unlock()
                     return
                 }
+            } catch (_: Exception) { }
+            if (_maintenanceMode.value.enabled) {
+                cloudSyncMutex.unlock()
+                return
+            }
+        } else if (isStaff) {
+            try {
+                checkRemoteMaintenanceMode(force = force)
             } catch (_: Exception) { }
         }
         val lastFull = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
@@ -509,7 +550,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
             try { flushPendingVocabularySyncs() } catch (_: Exception) { }
 
-            val maxStaticAge = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+            val maxStaticAge = if (isStaff) 30 * 60_000L else 24 * 60 * 60_000L
             val (pullDeleted, deletedSig) = shouldPullCloudTable(
                 cacheKey = "deleted_tombstones",
                 tablePathWithFilter = "speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC",
@@ -550,7 +591,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 keyColumn = "id",
                 orderParam = "id.desc",
                 force = force,
-                maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 12 * 60 * 60_000L
+                maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 24 * 60 * 60_000L
             )
             val remoteTeachers = if (pullTeachers) {
                 try {
@@ -566,7 +607,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 keyColumn = "id",
                 orderParam = "id.desc",
                 force = force,
-                maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 60 * 60_000L
+                maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 6 * 60 * 60_000L
             )
             val remoteStudents = if (pullStudents) {
                 try {
@@ -812,11 +853,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: Exception) { }
             try {
-                val remoteMilestone = supabaseService.fetchNovaMilestoneTarget()
-                if (remoteMilestone != null && remoteMilestone in 1..30) {
-                    withContext(Dispatchers.Main) {
-                        _novaMilestoneTarget.value = remoteMilestone
-                        appPreferences.setNovaMilestoneTarget(remoteMilestone)
+                val (pullMilestone, milestoneSig) = shouldPullCloudTable(
+                    cacheKey = "nova_milestone_target",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.NOVA_CONFIG_SYNC&target_phrase=eq.milestone_turns",
+                    keyColumn = "overall_score",
+                    orderParam = null,
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 24 * 60 * 60_000L
+                )
+                if (pullMilestone) {
+                    val remoteMilestone = supabaseService.fetchNovaMilestoneTarget()
+                    markCloudTableSynced("nova_milestone_target", milestoneSig)
+                    if (remoteMilestone != null && remoteMilestone in 1..30) {
+                        withContext(Dispatchers.Main) {
+                            _novaMilestoneTarget.value = remoteMilestone
+                            appPreferences.setNovaMilestoneTarget(remoteMilestone)
+                        }
                     }
                 }
             } catch (_: Exception) { }
@@ -827,7 +879,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     keyColumn = "target_phrase,created_at",
                     orderParam = "created_at.desc",
                     force = force,
-                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 24 * 60 * 60_000L
                 )
                 val curStudentId = repository.currentUser.value.id.trim()
                 val curLocalAvatar = if (curStudentId.isNotBlank()) {
@@ -835,14 +887,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     null
                 }
-                if (pullAvatars || pendingAvatarSyncIds.contains(curStudentId)) {
+                // Upload student's own pending avatar directly without downloading everyone else's avatars
+                if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank() && pendingAvatarSyncIds.contains(curStudentId)) {
+                    if (supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
+                        pendingAvatarSyncIds.remove(curStudentId)
+                    }
+                }
+                if (pullAvatars) {
                     val remoteAvatars = supabaseService.fetchStudentAvatars()
                     if (remoteAvatars.isNotEmpty() || avatarSig?.startsWith("0|") == true) {
                         markCloudTableSynced("student_avatars", avatarSig)
                     }
-                    if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank()) {
-                        val needsUpload = pendingAvatarSyncIds.contains(curStudentId) || !remoteAvatars.containsKey(curStudentId)
-                        if (needsUpload && supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
+                    if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank() && !remoteAvatars.containsKey(curStudentId)) {
+                        if (supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
                             pendingAvatarSyncIds.remove(curStudentId)
                         }
                     }
@@ -865,23 +922,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: Exception) { }
             try {
-                val remoteAiConfig = supabaseService.fetchAiRuntimeConfig()
-                if (remoteAiConfig != null) {
-                    withContext(Dispatchers.Main) {
-                        if (remoteAiConfig.providerType.isNotBlank()) {
-                            appPreferences.setAiProviderType(remoteAiConfig.providerType)
-                            _aiProviderType.value = remoteAiConfig.providerType
+                val (pullAiCfg, aiCfgSig) = shouldPullCloudTable(
+                    cacheKey = "nova_ai_runtime_config",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.NOVA_CONFIG_SYNC&target_phrase=eq.ai_runtime_config",
+                    keyColumn = "created_at",
+                    orderParam = "created_at.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 24 * 60 * 60_000L
+                )
+                if (pullAiCfg) {
+                    val remoteAiConfig = supabaseService.fetchAiRuntimeConfig()
+                    markCloudTableSynced("nova_ai_runtime_config", aiCfgSig)
+                    if (remoteAiConfig != null) {
+                        withContext(Dispatchers.Main) {
+                            if (remoteAiConfig.providerType.isNotBlank()) {
+                                appPreferences.setAiProviderType(remoteAiConfig.providerType)
+                                _aiProviderType.value = remoteAiConfig.providerType
+                            }
+                            if (remoteAiConfig.activeModel.isNotBlank()) {
+                                appPreferences.setSelectedAiModel(remoteAiConfig.activeModel)
+                                _activeAiModel.value = remoteAiConfig.activeModel
+                            }
+                            if (remoteAiConfig.customModelName.isNotBlank()) {
+                                appPreferences.setCustomModelName(remoteAiConfig.customModelName)
+                                _customModelName.value = remoteAiConfig.customModelName
+                            }
+                            _isGeminiConfigured.value = isGeminiApiKeyConfigured()
+                            _apiKeySource.value = getApiKeySourceDescription()
                         }
-                        if (remoteAiConfig.activeModel.isNotBlank()) {
-                            appPreferences.setSelectedAiModel(remoteAiConfig.activeModel)
-                            _activeAiModel.value = remoteAiConfig.activeModel
-                        }
-                        if (remoteAiConfig.customModelName.isNotBlank()) {
-                            appPreferences.setCustomModelName(remoteAiConfig.customModelName)
-                            _customModelName.value = remoteAiConfig.customModelName
-                        }
-                        _isGeminiConfigured.value = isGeminiApiKeyConfigured()
-                        _apiKeySource.value = getApiKeySourceDescription()
                     }
                 }
             } catch (_: Exception) { }
@@ -896,7 +964,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         keyColumn = "id,title",
                         orderParam = "id.desc",
                         force = force,
-                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 15 * 60_000L
+                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 60 * 60_000L
                     )
                     if (pullExams) {
                         val remoteExams = supabaseService.fetchExams()
@@ -923,7 +991,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         keyColumn = "id,grading_status",
                         orderParam = "completed_at.desc.nullslast",
                         force = force,
-                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 30 * 60_000L
+                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 60 * 60_000L
                     )
                     if (pullSubs) {
                         val remoteSubmissions = if (isStaff) {
@@ -969,9 +1037,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshGameChallengesFromCloud(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
         val isStaff = hasStaffAuthority()
+        if (!isStaff && _maintenanceMode.value.enabled) return
         val now = System.currentTimeMillis()
         val lastFetch = maxOf(lastGameChallengesFetchMillis, appPreferences.getCloudTableLastFetchMillis("game_challenges"))
-        val cooldownMs = if (isStaff) 5 * 60_000L else 15 * 60_000L
+        val cooldownMs = if (isStaff) 5 * 60_000L else 60 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 // Always flush outbound writes immediately even during read cooldown
@@ -1034,8 +1103,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshExamsFromCloud(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
         val isStaff = hasStaffAuthority()
+        if (!isStaff && _maintenanceMode.value.enabled) return
         val now = System.currentTimeMillis()
-        val cooldownMs = if (isStaff) 45_000L else 2 * 60_000L
+        val cooldownMs = if (isStaff) 45_000L else 10 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             examSyncMutex.withLock {
                 // Always flush outbound exam/submission writes immediately (never risk losing submissions)
@@ -1757,7 +1827,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         titleOrWord = fullWord,
         hintOrMeaning = hint,
         category = category,
-        extraData = missingIndices.joinToString(","),
+        extraData = org.json.JSONObject().apply {
+            put("missingIndices", missingIndices.joinToString(","))
+            put("xpReward", xpReward.coerceIn(0, 50000))
+            put("coinReward", coinReward.coerceIn(0, 50000))
+        }.toString(),
         createdBy = createdBy
     )
 
@@ -1788,6 +1862,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         hintOrMeaning = question,
         options = options,
         correctIndex = correctIndex,
+        extraData = org.json.JSONObject().apply {
+            put("xpReward", xpReward.coerceIn(0, 50000))
+            put("coinReward", coinReward.coerceIn(0, 50000))
+        }.toString(),
         createdBy = createdBy
     )
 
@@ -1797,7 +1875,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         titleOrWord = challengeSentence,
         hintOrMeaning = targetPhonemeFocus,
         category = difficulty,
-        extraData = passingScore.toString(),
+        extraData = org.json.JSONObject().apply {
+            put("passingScore", passingScore)
+            put("xpReward", xpReward.coerceIn(0, 50000))
+            put("coinReward", coinReward.coerceIn(0, 50000))
+        }.toString(),
         createdBy = createdBy
     )
 
@@ -2139,8 +2221,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         rewardGameWin(xpAwarded, coins)
     }
 
-    fun addMissingLettersChallenge(fullWord: String, hint: String, category: String = "General", createdBy: String) {
-        val created = repository.addMissingLettersChallenge(fullWord, hint, category, createdBy)
+    fun addMissingLettersChallenge(
+        fullWord: String,
+        hint: String,
+        category: String = "General",
+        createdBy: String,
+        xpReward: Int = 40,
+        coinReward: Int = 15
+    ) {
+        val created = repository.addMissingLettersChallenge(fullWord, hint, category, createdBy, xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "'${created.fullWord}'")
     }
     fun deleteMissingLettersChallenge(id: String) {
@@ -2227,8 +2317,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deleteGameChallengesWithCloud(listOf(id))
     }
 
-    fun addListenChooseChallenge(audioScript: String, question: String, options: List<String>, correctIndex: Int, createdBy: String) {
-        val created = repository.addListenChooseChallenge(audioScript, question, options, correctIndex, createdBy)
+    fun addListenChooseChallenge(
+        audioScript: String,
+        question: String,
+        options: List<String>,
+        correctIndex: Int,
+        createdBy: String,
+        xpReward: Int = 40,
+        coinReward: Int = 15
+    ) {
+        val created = repository.addListenChooseChallenge(audioScript, question, options, correctIndex, createdBy, xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "Listen & Choose item")
     }
     fun deleteListenChooseChallenge(id: String) {
@@ -2236,8 +2335,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         deleteGameChallengesWithCloud(listOf(id))
     }
 
-    fun addPronunciationBattleChallenge(sentence: String, phonemeFocus: String, difficulty: String, passingScore: Int, createdBy: String) {
-        val created = repository.addPronunciationBattleChallenge(sentence, phonemeFocus, difficulty, passingScore, createdBy)
+    fun addPronunciationBattleChallenge(
+        sentence: String,
+        phonemeFocus: String,
+        difficulty: String,
+        passingScore: Int,
+        createdBy: String,
+        xpReward: Int = 60,
+        coinReward: Int = 20
+    ) {
+        val created = repository.addPronunciationBattleChallenge(sentence, phonemeFocus, difficulty, passingScore, createdBy, xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "Pronunciation Battle item")
     }
     fun deletePronunciationBattleChallenge(id: String) {
@@ -2333,7 +2441,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updateMissingLettersChallenge(updated: MissingLettersChallenge) {
         repository.updateMissingLettersChallenge(updated)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "'${updated.fullWord}'")
+    }
+    fun updateAllMissingLettersRewards(xpReward: Int, coinReward: Int): Int {
+        val updatedList = repository.updateAllMissingLettersRewards(xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
+        if (updatedList.isNotEmpty()) {
+            syncGameChallengesWithFallback(
+                updatedList.map { it.toSupabaseChallenge() },
+                "Missing Letters items (+${xpReward.coerceIn(0, 50000)} XP • +${coinReward.coerceIn(0, 50000)} Coins)"
+            )
+        }
+        return updatedList.size
     }
     fun updateSentenceBuilderChallenge(updated: SentenceBuilderChallenge) {
         repository.updateSentenceBuilderChallenge(updated)
@@ -2341,11 +2461,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updateListenChooseChallenge(updated: ListenChooseChallenge) {
         repository.updateListenChooseChallenge(updated)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "Listen & Choose item")
+    }
+    fun updateAllListenChooseRewards(xpReward: Int, coinReward: Int): Int {
+        val updatedList = repository.updateAllListenChooseRewards(xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
+        if (updatedList.isNotEmpty()) {
+            syncGameChallengesWithFallback(
+                updatedList.map { it.toSupabaseChallenge() },
+                "Listen & Choose items (+${xpReward.coerceIn(0, 50000)} XP • +${coinReward.coerceIn(0, 50000)} Coins)"
+            )
+        }
+        return updatedList.size
     }
     fun updatePronunciationBattleChallenge(updated: PronunciationBattleChallenge) {
         repository.updatePronunciationBattleChallenge(updated)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "Pronunciation Battle item")
+    }
+    fun updateAllPronunciationBattleRewards(xpReward: Int, coinReward: Int): Int {
+        val updatedList = repository.updateAllPronunciationBattleRewards(xpReward, coinReward)
+        lastGameChallengesFetchMillis = System.currentTimeMillis()
+        if (updatedList.isNotEmpty()) {
+            syncGameChallengesWithFallback(
+                updatedList.map { it.toSupabaseChallenge() },
+                "Pronunciation Battle items (+${xpReward.coerceIn(0, 50000)} XP • +${coinReward.coerceIn(0, 50000)} Coins)"
+            )
+        }
+        return updatedList.size
     }
     fun updateFastVocabularyChallenge(updated: FastVocabularyChallenge) {
         repository.updateFastVocabularyChallenge(updated)
@@ -2575,8 +2719,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val examSubmittedPendingNotice: StateFlow<ExamSubmittedPendingNotice?> = _examSubmittedPendingNotice.asStateFlow()
 
     val pendingClassRecap: StateFlow<ClassTransitionRecap?> = repository.pendingClassRecap
+    val lastClassRecap: StateFlow<ClassTransitionRecap?> = repository.lastClassRecap
     fun dismissClassRecap() {
         repository.dismissPendingClassRecap()
+    }
+    fun openSavedClassRecap() {
+        repository.openSavedClassRecap()
     }
 
     private val _forceLogoutNotice = MutableStateFlow<String?>(null)
@@ -2731,8 +2879,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        // 7. Run initial cloud sync only after session, AI status, and active topic are restored
-        triggerCloudSync(force = true)
+        // 7. Run signature-aware initial cloud sync (never force=true so students reuse local cache & stay low-egress)
+        triggerCloudSync(force = false)
     }
 
 
@@ -3000,7 +3148,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     return@withContext UnifiedLoginResult.Error("This faculty account has been deactivated. Please contact Administration.")
                                 }
                                 val user = finalizeTeacherLogin(remoteTeacher)
-                                triggerCloudSync(force = true)
+                                triggerCloudSync(force = false)
                                 return@withContext UnifiedLoginResult.Success(Role.TEACHER, user)
                             } else {
                                 remoteTeacherFoundButWrongPin = true
@@ -3046,7 +3194,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                     return@withContext UnifiedLoginResult.Error("This student account has been deactivated. Please contact Administration.")
                                 }
                                 val studentUser = finalizeStudentLogin(remoteStudent)
-                                triggerCloudSync(force = true)
+                                triggerCloudSync(force = false)
                                 return@withContext UnifiedLoginResult.Success(Role.STUDENT, studentUser)
                             } else {
                                 remoteStudentFoundButWrongPin = true
@@ -3776,7 +3924,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cleanId = curUser.id.trim()
         if (cleanId.isBlank()) return false
         val now = System.currentTimeMillis()
-        if (!force && lastForceLogoutCheckMillis > 0L && (now - lastForceLogoutCheckMillis) < 2 * 60_000L) {
+        if (!force && lastForceLogoutCheckMillis > 0L && (now - lastForceLogoutCheckMillis) < 10 * 60_000L) {
             return false
         }
         lastForceLogoutCheckMillis = now
@@ -3810,6 +3958,98 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return false
     }
 
+    fun setMaintenancePreviewVisible(visible: Boolean) {
+        _showMaintenancePreview.value = visible
+    }
+
+    fun updateMaintenanceMode(
+        enabled: Boolean,
+        estimatedTime: String? = null,
+        message: String? = null,
+        subMessage: String? = null
+    ): Boolean {
+        val actorRole = currentUser.value.role
+        if (actorRole != Role.TEACHER && actorRole != Role.ADMIN && !isAdminSession.value) {
+            return false
+        }
+        val current = _maintenanceMode.value
+        val updated = current.copy(
+            enabled = enabled,
+            estimatedTime = estimatedTime?.trim()?.ifBlank { "Soon" } ?: current.estimatedTime.ifBlank { "Soon" },
+            message = message?.trim()?.ifBlank {
+                "Our app is currently under maintenance to bring you a better experience."
+            } ?: current.message,
+            subMessage = subMessage?.trim()?.ifBlank { "Please check back later." } ?: current.subMessage,
+            updatedBy = currentUser.value.name.ifBlank {
+                if (actorRole == Role.ADMIN) "Admin" else "Teacher"
+            },
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        _maintenanceMode.value = updated
+        appPreferences.saveMaintenanceModeConfig(updated)
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val ok = supabaseService.syncMaintenanceMode(updated)
+                    if (ok) {
+                        markCloudTableSynced("maintenance_mode_global", "1|${updated.updatedAtMillis}")
+                    }
+                } catch (_: Exception) { }
+            }
+        }
+        return true
+    }
+
+    fun refreshMaintenanceStatusFromStudent() {
+        if (!supabaseService.isConfigured()) return
+        if (_isCheckingMaintenance.value) return
+        viewModelScope.launch(Dispatchers.IO) {
+            _isCheckingMaintenance.value = true
+            try {
+                val stillEnabled = checkRemoteMaintenanceMode(force = true)
+                if (!stillEnabled) {
+                    syncWithSupabase(force = false)
+                }
+            } finally {
+                _isCheckingMaintenance.value = false
+            }
+        }
+    }
+
+    private suspend fun checkRemoteMaintenanceMode(force: Boolean = false): Boolean {
+        if (!supabaseService.isConfigured()) return _maintenanceMode.value.enabled
+        val now = System.currentTimeMillis()
+        val cooldownMs = if (_maintenanceMode.value.enabled) 60_000L else 10 * 60_000L
+        if (!force && lastMaintenanceCheckMillis > 0L && (now - lastMaintenanceCheckMillis) < cooldownMs) {
+            return _maintenanceMode.value.enabled
+        }
+        lastMaintenanceCheckMillis = now
+        val cacheKey = "maintenance_mode_global"
+        val (shouldPull, sig) = shouldPullCloudTable(
+            cacheKey = cacheKey,
+            tablePathWithFilter = "speaking_evaluations?student_id=eq.MAINTENANCE_MODE_SYNC&target_phrase=eq.GLOBAL",
+            keyColumn = "spoken_text,overall_score",
+            orderParam = null,
+            force = force,
+            maxCacheAgeMillis = if (_maintenanceMode.value.enabled) 60_000L else 30 * 60_000L
+        )
+        if (!shouldPull) return _maintenanceMode.value.enabled
+        if (sig != null && sig.startsWith("0|")) {
+            markCloudTableSynced(cacheKey, sig)
+            return _maintenanceMode.value.enabled
+        }
+        val remote = supabaseService.fetchMaintenanceMode()
+        markCloudTableSynced(cacheKey, sig)
+        if (remote != null) {
+            val current = _maintenanceMode.value
+            if (remote.updatedAtMillis >= current.updatedAtMillis || current.updatedAtMillis == 0L) {
+                _maintenanceMode.value = remote
+                appPreferences.saveMaintenanceModeConfig(remote)
+            }
+        }
+        return _maintenanceMode.value.enabled
+    }
+
     fun logout() {
         ttsManager.stop()
         speechManager.reset()
@@ -3825,6 +4065,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _activeExamCertificate.value = null
         _examAutoSubmitNotice.value = null
         _examSubmittedPendingNotice.value = null
+        _showMaintenancePreview.value = false
     }
 
     fun switchRole(role: Role) {
@@ -6146,11 +6387,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _cloudSyncNotice.value = "Supabase database is not connected yet. Connect it in Admin Panel to sync words."
             return
         }
+        val isStaff = hasStaffAuthority()
+        if (!isStaff && _maintenanceMode.value.enabled) return
         viewModelScope.launch(Dispatchers.IO) {
             _isSyncingVocabulary.value = true
             try {
                 val pushRes = flushPendingVocabularySyncs()
-                val remoteVocab = supabaseService.fetchVocabularyWords()
+                val (pullVocab, vocabSig) = shouldPullCloudTable(
+                    cacheKey = "vocabulary_words",
+                    tablePathWithFilter = "vocabulary_words",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = isStaff && pushRes.totalCount > 0,
+                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 24 * 60 * 60_000L
+                )
+                val remoteVocab = if (pullVocab) {
+                    supabaseService.fetchVocabularyWords().also {
+                        if (it.isNotEmpty() || vocabSig?.startsWith("0|") == true) {
+                            markCloudTableSynced("vocabulary_words", vocabSig)
+                        }
+                    }
+                } else emptyList()
                 if (remoteVocab.isNotEmpty()) {
                     withContext(Dispatchers.Main) {
                         repository.mergeRemoteVocabulary(remoteVocab)

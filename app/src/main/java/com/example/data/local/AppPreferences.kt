@@ -103,6 +103,8 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_CLASS_SYNCS = "key_pending_class_syncs"
         private const val KEY_STUDENT_LOGIN_MILLIS_PREFIX = "key_student_login_millis_"
         private const val KEY_PENDING_CLASS_RECAP_PREFIX = "key_pending_class_recap_"
+        private const val KEY_LAST_CLASS_RECAP_PREFIX = "key_last_class_recap_"
+        private const val KEY_MAINTENANCE_MODE_CONFIG = "key_maintenance_mode_config"
     }
 
     data class PendingStudentSync(
@@ -571,6 +573,8 @@ class AppPreferences(context: Context) {
                 obj.put("missingIndices", idxArr)
                 obj.put("category", c.category)
                 obj.put("createdBy", c.createdBy)
+                obj.put("xpReward", c.xpReward)
+                obj.put("coinReward", c.coinReward)
                 array.put(obj)
             }
             prefs.edit().putString(KEY_MISSING_LETTERS_LIST, array.toString()).apply()
@@ -596,7 +600,9 @@ class AppPreferences(context: Context) {
                         hint = obj.optString("hint", ""),
                         missingIndices = indices,
                         category = obj.optString("category", "General"),
-                        createdBy = obj.optString("createdBy", "System")
+                        createdBy = obj.optString("createdBy", "System"),
+                        xpReward = obj.optInt("xpReward", 40).coerceIn(0, 50000),
+                        coinReward = obj.optInt("coinReward", 15).coerceIn(0, 50000)
                     )
                 )
             }
@@ -842,6 +848,8 @@ class AppPreferences(context: Context) {
                 obj.put("options", optArr)
                 obj.put("correctIndex", c.correctIndex)
                 obj.put("createdBy", c.createdBy)
+                obj.put("xpReward", c.xpReward)
+                obj.put("coinReward", c.coinReward)
                 array.put(obj)
             }
             prefs.edit().putString(KEY_LISTEN_CHOOSE_LIST, array.toString()).apply()
@@ -867,7 +875,9 @@ class AppPreferences(context: Context) {
                         question = obj.optString("question", ""),
                         options = options,
                         correctIndex = obj.optInt("correctIndex", 0),
-                        createdBy = obj.optString("createdBy", "System")
+                        createdBy = obj.optString("createdBy", "System"),
+                        xpReward = obj.optInt("xpReward", 40).coerceIn(0, 50000),
+                        coinReward = obj.optInt("coinReward", 15).coerceIn(0, 50000)
                     )
                 )
             }
@@ -888,6 +898,8 @@ class AppPreferences(context: Context) {
                 obj.put("difficulty", c.difficulty)
                 obj.put("passingScore", c.passingScore)
                 obj.put("createdBy", c.createdBy)
+                obj.put("xpReward", c.xpReward)
+                obj.put("coinReward", c.coinReward)
                 array.put(obj)
             }
             prefs.edit().putString(KEY_PRONUNCIATION_BATTLE_LIST, array.toString()).apply()
@@ -908,7 +920,9 @@ class AppPreferences(context: Context) {
                         targetPhonemeFocus = obj.optString("targetPhonemeFocus", ""),
                         difficulty = obj.optString("difficulty", "Medium"),
                         passingScore = obj.optInt("passingScore", 80),
-                        createdBy = obj.optString("createdBy", "System")
+                        createdBy = obj.optString("createdBy", "System"),
+                        xpReward = obj.optInt("xpReward", 60).coerceIn(0, 50000),
+                        coinReward = obj.optInt("coinReward", 20).coerceIn(0, 50000)
                     )
                 )
             }
@@ -3114,14 +3128,27 @@ class AppPreferences(context: Context) {
                 put("vocabMastered", recap.vocabMastered)
                 put("timestampMillis", recap.timestampMillis)
             }
-            prefs.edit().putString("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId", json.toString()).apply()
+            val jsonStr = json.toString()
+            prefs.edit()
+                .putString("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId", jsonStr)
+                .putString("$KEY_LAST_CLASS_RECAP_PREFIX$cleanId", jsonStr)
+                .apply()
         } catch (_: Exception) {}
     }
 
     fun getPendingClassRecap(studentId: String): ClassTransitionRecap? {
+        return readClassRecapByKey(KEY_PENDING_CLASS_RECAP_PREFIX, studentId)
+    }
+
+    fun getLastClassRecap(studentId: String): ClassTransitionRecap? {
+        return readClassRecapByKey(KEY_LAST_CLASS_RECAP_PREFIX, studentId)
+            ?: readClassRecapByKey(KEY_PENDING_CLASS_RECAP_PREFIX, studentId)
+    }
+
+    private fun readClassRecapByKey(prefix: String, studentId: String): ClassTransitionRecap? {
         val cleanId = studentId.trim()
         if (cleanId.isBlank()) return null
-        val raw = prefs.getString("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId", null) ?: return null
+        val raw = prefs.getString("$prefix$cleanId", null) ?: return null
         return try {
             val obj = JSONObject(raw)
             ClassTransitionRecap(
@@ -3144,6 +3171,41 @@ class AppPreferences(context: Context) {
             ).takeIf { it.previousClass.isNotBlank() && it.newClass.isNotBlank() }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    fun saveMaintenanceModeConfig(config: MaintenanceModeConfig) {
+        try {
+            val json = JSONObject().apply {
+                put("enabled", config.enabled)
+                put("message", config.message)
+                put("subMessage", config.subMessage)
+                put("estimatedTime", config.estimatedTime)
+                put("updatedBy", config.updatedBy)
+                put("updatedAtMillis", config.updatedAtMillis)
+            }
+            prefs.edit().putString(KEY_MAINTENANCE_MODE_CONFIG, json.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun getMaintenanceModeConfig(): MaintenanceModeConfig {
+        val raw = prefs.getString(KEY_MAINTENANCE_MODE_CONFIG, null) ?: return MaintenanceModeConfig()
+        return try {
+            val obj = JSONObject(raw)
+            MaintenanceModeConfig(
+                enabled = obj.optBoolean("enabled", false),
+                message = obj.optString(
+                    "message",
+                    "Our app is currently under maintenance to bring you a better experience."
+                ).ifBlank { "Our app is currently under maintenance to bring you a better experience." },
+                subMessage = obj.optString("subMessage", "Please check back later.")
+                    .ifBlank { "Please check back later." },
+                estimatedTime = obj.optString("estimatedTime", "Soon").ifBlank { "Soon" },
+                updatedBy = obj.optString("updatedBy", ""),
+                updatedAtMillis = obj.optLong("updatedAtMillis", 0L)
+            )
+        } catch (_: Exception) {
+            MaintenanceModeConfig()
         }
     }
 

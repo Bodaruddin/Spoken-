@@ -3656,7 +3656,7 @@ class SupabaseService {
         val encodedStudentId = encodeQueryParam(cleanStudentId)
         try {
             val req = Request.Builder()
-                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.FORCE_LOGOUT_SYNC&target_phrase=eq.$encodedStudentId&select=spoken_text,overall_score&limit=5")
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.FORCE_LOGOUT_SYNC&target_phrase=eq.$encodedStudentId&select=spoken_text,overall_score&limit=1")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -3675,6 +3675,119 @@ class SupabaseService {
                     }
                 }
                 return@withContext maxTs
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun syncMaintenanceMode(config: com.example.data.model.MaintenanceModeConfig): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val payloadJson = JSONObject().apply {
+            put("enabled", config.enabled)
+            put("message", config.message)
+            put("subMessage", config.subMessage)
+            put("estimatedTime", config.estimatedTime)
+            put("updatedBy", config.updatedBy)
+            put("updatedAtMillis", config.updatedAtMillis)
+        }.toString()
+        val scoreFlag = if (config.enabled) 1 else 0
+        try {
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", payloadJson)
+                put("feedback", "maintenance_mode")
+                put("overall_score", scoreFlag)
+            }
+            val patchReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.MAINTENANCE_MODE_SYNC&target_phrase=eq.GLOBAL")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string() ?: ""
+                    if (body.trim().startsWith("[") && body.trim() != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("MAINTENANCE_MODE_SYNC", "GLOBAL")
+            val evalObj = JSONObject().apply {
+                put("student_id", "MAINTENANCE_MODE_SYNC")
+                put("target_phrase", "GLOBAL")
+                put("spoken_text", payloadJson)
+                put("feedback", "maintenance_mode")
+                put("pronunciation_score", 0)
+                put("fluency_score", 0)
+                put("grammar_score", 0)
+                put("vocabulary_score", 0)
+                put("overall_score", scoreFlag)
+            }
+            val postReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                return@withContext resp.isSuccessful
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun fetchMaintenanceMode(): com.example.data.model.MaintenanceModeConfig? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val baseUrl = cleanRestBaseUrl()
+        try {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.MAINTENANCE_MODE_SYNC&target_phrase=eq.GLOBAL&select=spoken_text,overall_score&limit=1")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val body = resp.body?.string() ?: return@withContext null
+                val arr = JSONArray(body)
+                var latest: com.example.data.model.MaintenanceModeConfig? = null
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONObject(i) ?: continue
+                    val raw = row.optString("spoken_text", "").trim()
+                    val fallbackEnabled = row.optInt("overall_score", 0) == 1
+                    val parsed = if (raw.startsWith("{")) {
+                        try {
+                            val obj = JSONObject(raw)
+                            com.example.data.model.MaintenanceModeConfig(
+                                enabled = obj.optBoolean("enabled", fallbackEnabled),
+                                message = obj.optString(
+                                    "message",
+                                    "Our app is currently under maintenance to bring you a better experience."
+                                ).ifBlank { "Our app is currently under maintenance to bring you a better experience." },
+                                subMessage = obj.optString("subMessage", "Please check back later.")
+                                    .ifBlank { "Please check back later." },
+                                estimatedTime = obj.optString("estimatedTime", "Soon").ifBlank { "Soon" },
+                                updatedBy = obj.optString("updatedBy", ""),
+                                updatedAtMillis = obj.optLong("updatedAtMillis", 0L)
+                            )
+                        } catch (_: Exception) {
+                            null
+                        }
+                    } else null
+                    val candidate = parsed ?: com.example.data.model.MaintenanceModeConfig(enabled = fallbackEnabled)
+                    if (latest == null || candidate.updatedAtMillis >= latest.updatedAtMillis) {
+                        latest = candidate
+                    }
+                }
+                return@withContext latest
             }
         } catch (_: Exception) {
             null
@@ -4157,7 +4270,7 @@ class SupabaseService {
             val orderParam = if (useOrder) "&order=id.desc" else ""
             try {
                 val req = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/exams?select=*$orderParam&limit=200")
+                    .url("$supabaseUrl/rest/v1/exams?select=*$orderParam&limit=100")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -4567,7 +4680,7 @@ class SupabaseService {
             cleanStudentName.isNotBlank() -> "&student_name=ilike.${encodeQueryParam(cleanStudentName)}"
             else -> ""
         }
-        val rowLimit = if (hasStudentScope) 100 else 250
+        val rowLimit = if (hasStudentScope) 40 else 200
 
         var primarySucceeded = false
         var primaryHasGradingCol = true
@@ -4590,9 +4703,8 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
-        // Only pull fallback channel when primary failed, returned empty, or lacked grading_status column
-        // (For scoped student reads, we only check SUBMISSION_SYNC if primary missed rows/columns.)
-        if (primarySucceeded && primaryHasGradingCol && (list.isNotEmpty() || !hasStudentScope)) {
+        // Never fall back to downloading all students' SUBMISSION_SYNC rows just because a student has 0 submissions
+        if (primarySucceeded && primaryHasGradingCol) {
             lastExamSubmissionsFetchComplete = true
             return@withContext list
         }

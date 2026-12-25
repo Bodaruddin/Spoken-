@@ -118,6 +118,7 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val pronunciationDrills by viewModel.pronunciationDrills.collectAsState()
     val speakingPrompts by viewModel.speakingPrompts.collectAsState()
     val vocabularyWords by viewModel.vocabularyWords.collectAsState()
+    val maintenanceMode by viewModel.maintenanceMode.collectAsState()
 
     var selectedScope by remember { mutableStateOf(DashboardMetricsInput.SCOPE_ALL_CLASSES) }
     var showScopeDropdown by remember { mutableStateOf(false) }
@@ -290,10 +291,10 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                                         modifier = Modifier
                                             .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF4ADE80))
+                                            .background(if (maintenanceMode.enabled) Color(0xFFFBBF24) else Color(0xFF4ADE80))
                                     )
                                     Text(
-                                        text = "Institution Online",
+                                        text = if (maintenanceMode.enabled) "Maintenance Mode" else "Institution Online",
                                         fontSize = 10.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
@@ -312,6 +313,25 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+
+        // Maintenance Mode Control Card (Blocks all student downloads & shows maintenance page)
+        item(key = "admin_maintenance_mode_card") {
+            com.example.ui.components.MaintenanceModeControlCard(
+                config = maintenanceMode,
+                onToggle = { enabled ->
+                    viewModel.updateMaintenanceMode(enabled = enabled)
+                },
+                onSaveDetails = { eta, msg, subMsg ->
+                    viewModel.updateMaintenanceMode(
+                        enabled = maintenanceMode.enabled,
+                        estimatedTime = eta,
+                        message = msg,
+                        subMessage = subMsg
+                    )
+                },
+                onPreviewClick = { viewModel.setMaintenancePreviewVisible(true) }
+            )
         }
 
         // Section 1: Institution KPI Overview (Matching Screenshot 2x3 Grid)
@@ -1685,11 +1705,25 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
             }
             GameCategoryFilter.MISSING_LETTERS -> {
                 item { Text("Missing Letters Challenges (${missingLetters.size} active)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
+                item(key = "admin_missing_letters_rewards_settings") {
+                    com.example.ui.screens.teacher.GameRewardSettingsCard(
+                        title = "Missing Letters Rewards",
+                        subtitle = "Set XP Points and Coins awarded per solved word (applies to all ${missingLetters.size} items)",
+                        itemCount = missingLetters.size,
+                        defaultXp = missingLetters.firstOrNull()?.xpReward ?: 40,
+                        defaultCoins = missingLetters.firstOrNull()?.coinReward ?: 15,
+                        testTagPrefix = "missing_letters",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllMissingLettersRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Missing Letters items!"
+                        }
+                    )
+                }
                 items(missingLetters) { item ->
                     GameItemCard(
                         title = item.fullWord,
                         subtitle = "Clue: ${item.hint}",
-                        tag = item.category,
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • ${item.category}",
                         createdBy = item.createdBy,
                         onPlayAudio = { viewModel.speakAudio(item.fullWord) },
                         onEdit = {
@@ -1699,9 +1733,22 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 field1 = item.fullWord,
                                 field2 = item.hint,
                                 field3 = item.category,
-                                onSave = { f1, f2, f3, _, _ ->
-                                    viewModel.updateMissingLettersChallenge(item.copy(fullWord = f1.uppercase(), hint = f2, category = f3.ifBlank { "General" }))
-                                    statusMsg = "Dean Arthur Pendelton updated '${f1.uppercase()}' in category '${f3.ifBlank { "General" }}'!"
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, _, _, f6, f7 ->
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    val cat = f3.ifBlank { "General" }
+                                    viewModel.updateMissingLettersChallenge(
+                                        item.copy(
+                                            fullWord = f1.uppercase(),
+                                            hint = f2,
+                                            category = cat,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Dean Arthur Pendelton updated '${f1.uppercase()}' (+$xp XP • +$coins Coins) in '$cat'!"
                                 }
                             )
                         },
@@ -1737,11 +1784,25 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
             }
             GameCategoryFilter.LISTEN_CHOOSE -> {
                 item { Text("Listen & Choose Challenges (${listenChooses.size} items)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
+                item(key = "admin_listen_choose_rewards_settings") {
+                    com.example.ui.screens.teacher.GameRewardSettingsCard(
+                        title = "Listen & Choose Rewards",
+                        subtitle = "Set XP Points and Coins awarded per correct answer (applies to all ${listenChooses.size} items)",
+                        itemCount = listenChooses.size,
+                        defaultXp = listenChooses.firstOrNull()?.xpReward ?: 40,
+                        defaultCoins = listenChooses.firstOrNull()?.coinReward ?: 15,
+                        testTagPrefix = "listen_choose",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllListenChooseRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Listen & Choose items!"
+                        }
+                    )
+                }
                 items(listenChooses) { item ->
                     GameItemCard(
                         title = item.question,
                         subtitle = "Audio: \"${item.audioScript}\"",
-                        tag = "Answer: ${item.options.getOrNull(item.correctIndex) ?: ""}",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • Answer: ${item.options.getOrNull(item.correctIndex) ?: ""}",
                         createdBy = item.createdBy,
                         onPlayAudio = { viewModel.speakAudio(item.audioScript) },
                         onEdit = {
@@ -1753,10 +1814,22 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 field3 = item.options.getOrNull(0) ?: "",
                                 field4 = item.options.getOrNull(1) ?: "",
                                 field5 = item.options.getOrNull(2) ?: "",
-                                onSave = { f1, f2, f3, f4, f5 ->
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, f4, f5, f6, f7 ->
                                     val opts = listOf(f3.ifBlank { "Option 1" }, f4.ifBlank { "Option 2" }, f5.ifBlank { "Option 3" })
-                                    viewModel.updateListenChooseChallenge(item.copy(audioScript = f1, question = f2, options = opts))
-                                    statusMsg = "Dean Arthur Pendelton updated Listen & Choose challenge!"
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    viewModel.updateListenChooseChallenge(
+                                        item.copy(
+                                            audioScript = f1,
+                                            question = f2,
+                                            options = opts,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Dean Arthur Pendelton updated Listen & Choose (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },
@@ -1766,11 +1839,25 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
             }
             GameCategoryFilter.PRONUNCIATION_BATTLE -> {
                 item { Text("Pronunciation Battles (${pronunciationBattles.size} challenges)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
+                item(key = "admin_pronunciation_battle_rewards_settings") {
+                    com.example.ui.screens.teacher.GameRewardSettingsCard(
+                        title = "Pronunciation Battle Rewards",
+                        subtitle = "Set XP Points and Coins awarded per won battle (applies to all ${pronunciationBattles.size} items)",
+                        itemCount = pronunciationBattles.size,
+                        defaultXp = pronunciationBattles.firstOrNull()?.xpReward ?: 60,
+                        defaultCoins = pronunciationBattles.firstOrNull()?.coinReward ?: 20,
+                        testTagPrefix = "pronunciation_battle",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllPronunciationBattleRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Pronunciation Battle items!"
+                        }
+                    )
+                }
                 items(pronunciationBattles) { item ->
                     GameItemCard(
                         title = item.challengeSentence,
                         subtitle = "Phoneme Focus: ${item.targetPhonemeFocus}",
-                        tag = "Target: ${item.passingScore}% (${item.difficulty})",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • Target: ${item.passingScore}% (${item.difficulty})",
                         createdBy = item.createdBy,
                         onPlayAudio = { viewModel.speakAudio(item.challengeSentence) },
                         onEdit = {
@@ -1780,9 +1867,21 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 field1 = item.challengeSentence,
                                 field2 = item.targetPhonemeFocus,
                                 field3 = item.difficulty,
-                                onSave = { f1, f2, f3, _, _ ->
-                                    viewModel.updatePronunciationBattleChallenge(item.copy(challengeSentence = f1, targetPhonemeFocus = f2, difficulty = f3))
-                                    statusMsg = "Dean Arthur Pendelton updated pronunciation battle challenge!"
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, _, _, f6, f7 ->
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    viewModel.updatePronunciationBattleChallenge(
+                                        item.copy(
+                                            challengeSentence = f1,
+                                            targetPhonemeFocus = f2,
+                                            difficulty = f3,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Dean Arthur Pendelton updated Pronunciation Battle (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },

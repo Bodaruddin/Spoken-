@@ -118,6 +118,23 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     )
     val pendingClassRecap: StateFlow<ClassTransitionRecap?> = _pendingClassRecap.asStateFlow()
 
+    private val _lastClassRecap = MutableStateFlow<ClassTransitionRecap?>(
+        appPreferences?.getSavedUser()
+            ?.takeIf { it.role == Role.STUDENT }
+            ?.let { appPreferences.getLastClassRecap(it.id) }
+    )
+    val lastClassRecap: StateFlow<ClassTransitionRecap?> = _lastClassRecap.asStateFlow()
+
+    fun openSavedClassRecap() {
+        val saved = _lastClassRecap.value ?: _currentUser.value.id
+            .takeIf { it.isNotBlank() }
+            ?.let { appPreferences?.getLastClassRecap(it) }
+        if (saved != null) {
+            _lastClassRecap.value = saved
+            _pendingClassRecap.value = saved
+        }
+    }
+
     fun dismissPendingClassRecap() {
         val currentRecap = _pendingClassRecap.value
         val activeId = currentRecap?.studentId ?: _currentUser.value.id
@@ -3763,10 +3780,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         if (user.role == Role.ADMIN) {
             setAdminSession(true)
             _pendingClassRecap.value = null
+            _lastClassRecap.value = null
         } else if (user.role == Role.STUDENT) {
             _pendingClassRecap.value = appPreferences?.getPendingClassRecap(user.id)
+            _lastClassRecap.value = appPreferences?.getLastClassRecap(user.id)
         } else {
             _pendingClassRecap.value = null
+            _lastClassRecap.value = null
         }
         refreshLeaderboard()
     }
@@ -4413,6 +4433,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             appPreferences?.savePendingClassRecap(recap)
             if (isActivePanelStudent && _currentUser.value.role == Role.STUDENT) {
                 _pendingClassRecap.value = recap
+                _lastClassRecap.value = recap
             }
         }
 
@@ -4769,7 +4790,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         fullWord: String,
         hint: String,
         category: String = "General",
-        createdBy: String
+        createdBy: String,
+        xpReward: Int = 40,
+        coinReward: Int = 15
     ): MissingLettersChallenge {
         val id = "ml_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
         val cleaned = fullWord.trim().uppercase()
@@ -4783,7 +4806,16 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
         val targetCat = category.trim().ifBlank { "General" }
         addMissingLettersCategory(targetCat)
-        val item = MissingLettersChallenge(id, cleaned, hint.trim(), indices, targetCat, createdBy)
+        val item = MissingLettersChallenge(
+            id = id,
+            fullWord = cleaned,
+            hint = hint.trim(),
+            missingIndices = indices,
+            category = targetCat,
+            createdBy = createdBy,
+            xpReward = xpReward.coerceIn(0, 50000),
+            coinReward = coinReward.coerceIn(0, 50000)
+        )
         _missingLettersChallenges.update { it + item }
         appPreferences?.saveMissingLettersChallenges(_missingLettersChallenges.value)
         return item
@@ -4838,10 +4870,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun updateMissingLettersChallenge(updated: MissingLettersChallenge) {
+        val sanitized = updated.copy(
+            xpReward = updated.xpReward.coerceIn(0, 50000),
+            coinReward = updated.coinReward.coerceIn(0, 50000)
+        )
         _missingLettersChallenges.update { list ->
-            list.map { if (it.id == updated.id) updated else it }
+            list.map { if (it.id == sanitized.id) sanitized else it }
         }
         appPreferences?.saveMissingLettersChallenges(_missingLettersChallenges.value)
+    }
+
+    fun updateAllMissingLettersRewards(xpReward: Int, coinReward: Int): List<MissingLettersChallenge> {
+        val safeXp = xpReward.coerceIn(0, 50000)
+        val safeCoins = coinReward.coerceIn(0, 50000)
+        val updatedList = _missingLettersChallenges.value.map {
+            it.copy(xpReward = safeXp, coinReward = safeCoins)
+        }
+        _missingLettersChallenges.value = updatedList
+        appPreferences?.saveMissingLettersChallenges(updatedList)
+        return updatedList
     }
 
     fun addSentenceBuilderPack(
@@ -4965,9 +5012,26 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         appPreferences?.saveSentenceBuilderChallenges(_sentenceBuilderChallenges.value)
     }
 
-    fun addListenChooseChallenge(audioScript: String, question: String, options: List<String>, correctIndex: Int, createdBy: String): ListenChooseChallenge {
+    fun addListenChooseChallenge(
+        audioScript: String,
+        question: String,
+        options: List<String>,
+        correctIndex: Int,
+        createdBy: String,
+        xpReward: Int = 40,
+        coinReward: Int = 15
+    ): ListenChooseChallenge {
         val id = "lc_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
-        val item = ListenChooseChallenge(id, audioScript.trim(), question.trim(), options.map { it.trim() }, correctIndex, createdBy)
+        val item = ListenChooseChallenge(
+            id = id,
+            audioScript = audioScript.trim(),
+            question = question.trim(),
+            options = options.map { it.trim() },
+            correctIndex = correctIndex,
+            createdBy = createdBy,
+            xpReward = xpReward.coerceIn(0, 50000),
+            coinReward = coinReward.coerceIn(0, 50000)
+        )
         _listenChooseChallenges.update { it + item }
         appPreferences?.saveListenChooseChallenges(_listenChooseChallenges.value)
         return item
@@ -5007,15 +5071,47 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun updateListenChooseChallenge(updated: ListenChooseChallenge) {
+        val sanitized = updated.copy(
+            xpReward = updated.xpReward.coerceIn(0, 50000),
+            coinReward = updated.coinReward.coerceIn(0, 50000)
+        )
         _listenChooseChallenges.update { list ->
-            list.map { if (it.id == updated.id) updated else it }
+            list.map { if (it.id == sanitized.id) sanitized else it }
         }
         appPreferences?.saveListenChooseChallenges(_listenChooseChallenges.value)
     }
 
-    fun addPronunciationBattleChallenge(sentence: String, phonemeFocus: String, difficulty: String = "Medium", passingScore: Int = 80, createdBy: String): PronunciationBattleChallenge {
+    fun updateAllListenChooseRewards(xpReward: Int, coinReward: Int): List<ListenChooseChallenge> {
+        val safeXp = xpReward.coerceIn(0, 50000)
+        val safeCoins = coinReward.coerceIn(0, 50000)
+        val updatedList = _listenChooseChallenges.value.map {
+            it.copy(xpReward = safeXp, coinReward = safeCoins)
+        }
+        _listenChooseChallenges.value = updatedList
+        appPreferences?.saveListenChooseChallenges(updatedList)
+        return updatedList
+    }
+
+    fun addPronunciationBattleChallenge(
+        sentence: String,
+        phonemeFocus: String,
+        difficulty: String = "Medium",
+        passingScore: Int = 80,
+        createdBy: String,
+        xpReward: Int = 60,
+        coinReward: Int = 20
+    ): PronunciationBattleChallenge {
         val id = "pb_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
-        val item = PronunciationBattleChallenge(id, sentence.trim(), phonemeFocus.trim(), difficulty, passingScore, createdBy)
+        val item = PronunciationBattleChallenge(
+            id = id,
+            challengeSentence = sentence.trim(),
+            targetPhonemeFocus = phonemeFocus.trim(),
+            difficulty = difficulty,
+            passingScore = passingScore,
+            createdBy = createdBy,
+            xpReward = xpReward.coerceIn(0, 50000),
+            coinReward = coinReward.coerceIn(0, 50000)
+        )
         _pronunciationBattleChallenges.update { it + item }
         appPreferences?.savePronunciationBattleChallenges(_pronunciationBattleChallenges.value)
         return item
@@ -5053,10 +5149,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun updatePronunciationBattleChallenge(updated: PronunciationBattleChallenge) {
+        val sanitized = updated.copy(
+            xpReward = updated.xpReward.coerceIn(0, 50000),
+            coinReward = updated.coinReward.coerceIn(0, 50000)
+        )
         _pronunciationBattleChallenges.update { list ->
-            list.map { if (it.id == updated.id) updated else it }
+            list.map { if (it.id == sanitized.id) sanitized else it }
         }
         appPreferences?.savePronunciationBattleChallenges(_pronunciationBattleChallenges.value)
+    }
+
+    fun updateAllPronunciationBattleRewards(xpReward: Int, coinReward: Int): List<PronunciationBattleChallenge> {
+        val safeXp = xpReward.coerceIn(0, 50000)
+        val safeCoins = coinReward.coerceIn(0, 50000)
+        val updatedList = _pronunciationBattleChallenges.value.map {
+            it.copy(xpReward = safeXp, coinReward = safeCoins)
+        }
+        _pronunciationBattleChallenges.value = updatedList
+        appPreferences?.savePronunciationBattleChallenges(updatedList)
+        return updatedList
     }
 
     fun addFastVocabularyPack(
@@ -6265,20 +6376,28 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
                 "MISSING_LETTERS" -> {
                     val idx = currentMl.indexOfFirst { it.id == rc.id || (it.fullWord.isNotBlank() && it.fullWord.equals(rc.titleOrWord, ignoreCase = true) && it.category.equals(rc.category, ignoreCase = true)) }
-                    val parsedIndices = rc.extraData.split(",").mapNotNull { it.trim().toIntOrNull() }
+                    val extraJson = if (rc.extraData.trim().startsWith("{")) {
+                        try { org.json.JSONObject(rc.extraData) } catch (_: Exception) { null }
+                    } else null
+                    val rawIndices = extraJson?.optString("missingIndices", "") ?: rc.extraData
+                    val parsedIndices = rawIndices.split(",").mapNotNull { it.trim().toIntOrNull() }
                     val wordLen = rc.titleOrWord.length
                     val indices = if (parsedIndices.isNotEmpty()) {
                         parsedIndices.filter { it in 0 until wordLen }.ifEmpty { if (wordLen > 1) listOf(1) else listOf(0) }
                     } else {
                         if (wordLen > 3) listOf(1, wordLen - 2) else if (wordLen > 1) listOf(1) else listOf(0)
                     }
+                    val parsedXp = (extraJson?.optInt("xpReward", 40) ?: 40).coerceIn(0, 50000)
+                    val parsedCoins = (extraJson?.optInt("coinReward", 15) ?: 15).coerceIn(0, 50000)
                     val item = MissingLettersChallenge(
                         id = rc.id,
                         fullWord = rc.titleOrWord,
                         hint = rc.hintOrMeaning,
                         missingIndices = indices,
                         category = rc.category.ifBlank { "General" },
-                        createdBy = rc.createdBy
+                        createdBy = rc.createdBy,
+                        xpReward = parsedXp,
+                        coinReward = parsedCoins
                     )
                     if (rc.category.isNotBlank()) {
                         addMissingLettersCategory(rc.category)
@@ -6292,13 +6411,20 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
                 "LISTEN_CHOOSE" -> {
                     val idx = currentLc.indexOfFirst { it.id == rc.id }
+                    val extraJson = if (rc.extraData.trim().startsWith("{")) {
+                        try { org.json.JSONObject(rc.extraData) } catch (_: Exception) { null }
+                    } else null
+                    val parsedXp = (extraJson?.optInt("xpReward", 40) ?: 40).coerceIn(0, 50000)
+                    val parsedCoins = (extraJson?.optInt("coinReward", 15) ?: 15).coerceIn(0, 50000)
                     val item = ListenChooseChallenge(
                         id = rc.id,
                         audioScript = rc.titleOrWord,
                         question = rc.hintOrMeaning,
                         options = rc.options,
                         correctIndex = rc.correctIndex,
-                        createdBy = rc.createdBy
+                        createdBy = rc.createdBy,
+                        xpReward = parsedXp,
+                        coinReward = parsedCoins
                     )
                     if (idx >= 0) {
                         currentLc[idx] = item
@@ -6309,14 +6435,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
                 "PRONUNCIATION_BATTLE" -> {
                     val idx = currentPb.indexOfFirst { it.id == rc.id }
-                    val passingScore = rc.extraData.toIntOrNull() ?: 80
+                    val extraJson = if (rc.extraData.trim().startsWith("{")) {
+                        try { org.json.JSONObject(rc.extraData) } catch (_: Exception) { null }
+                    } else null
+                    val passingScore = if (extraJson != null && extraJson.has("passingScore")) {
+                        extraJson.optInt("passingScore", 80)
+                    } else {
+                        rc.extraData.toIntOrNull() ?: 80
+                    }
+                    val parsedXp = (extraJson?.optInt("xpReward", 60) ?: 60).coerceIn(0, 50000)
+                    val parsedCoins = (extraJson?.optInt("coinReward", 20) ?: 20).coerceIn(0, 50000)
                     val item = PronunciationBattleChallenge(
                         id = rc.id,
                         challengeSentence = rc.titleOrWord,
                         targetPhonemeFocus = rc.hintOrMeaning,
                         difficulty = rc.category.ifBlank { "Medium" },
                         passingScore = passingScore,
-                        createdBy = rc.createdBy
+                        createdBy = rc.createdBy,
+                        xpReward = parsedXp,
+                        coinReward = parsedCoins
                     )
                     if (idx >= 0) {
                         currentPb[idx] = item

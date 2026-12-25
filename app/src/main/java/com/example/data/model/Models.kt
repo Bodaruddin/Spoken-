@@ -606,7 +606,9 @@ data class MissingLettersChallenge(
     val hint: String,
     val missingIndices: List<Int>,
     val category: String = "General",
-    val createdBy: String = "System"
+    val createdBy: String = "System",
+    val xpReward: Int = 40,
+    val coinReward: Int = 15
 )
 
 data class SentenceBuilderPack(
@@ -633,7 +635,9 @@ data class ListenChooseChallenge(
     val question: String,
     val options: List<String>,
     val correctIndex: Int,
-    val createdBy: String = "System"
+    val createdBy: String = "System",
+    val xpReward: Int = 40,
+    val coinReward: Int = 15
 )
 
 data class PronunciationBattleChallenge(
@@ -642,7 +646,9 @@ data class PronunciationBattleChallenge(
     val targetPhonemeFocus: String,
     val difficulty: String = "Medium",
     val passingScore: Int = 80,
-    val createdBy: String = "System"
+    val createdBy: String = "System",
+    val xpReward: Int = 60,
+    val coinReward: Int = 20
 )
 
 data class FastVocabularyPack(
@@ -734,4 +740,11 @@ data class ClassTransitionRecap(
     val timestampMillis: Long = System.currentTimeMillis()
 )
 
-
+data class MaintenanceModeConfig(
+    val enabled: Boolean = false,
+    val message: String = "Our app is currently under maintenance to bring you a better experience.",
+    val subMessage: String = "Please check back later.",
+    val estimatedTime: String = "Soon",
+    val updatedBy: String = "",
+    val updatedAtMillis: Long = 0L
+)

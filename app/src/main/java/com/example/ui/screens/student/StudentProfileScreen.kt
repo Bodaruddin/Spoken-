@@ -54,6 +54,7 @@ fun StudentProfileScreen(
     val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
     val unlockedAvatarIds by viewModel.unlockedStudentAvatarIds.collectAsState()
     val avatarPurchaseEvent by viewModel.avatarPurchaseEvent.collectAsState()
+    val lastClassRecap by viewModel.lastClassRecap.collectAsState()
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -495,6 +496,16 @@ fun StudentProfileScreen(
                     subtitle = "Check your exam results",
                     onClick = { viewModel.selectStudentTab(StudentTab.EXAMS) }
                 )
+                lastClassRecap?.let { recap ->
+                    ProfileMenuActionRow(
+                        icon = Icons.Rounded.HistoryEdu,
+                        iconTint = Color(0xFFD97706),
+                        title = "Previous Class Recap",
+                        subtitle = "Review your ${recap.previousClass} achievements & stats",
+                        onClick = { viewModel.openSavedClassRecap() },
+                        modifier = Modifier.testTag("student_profile_previous_class_recap_row")
+                    )
+                }
                 ProfileMenuActionRow(
                     icon = Icons.Rounded.Settings,
                     iconTint = PastelTokens.VibrantViolet,
@@ -1394,7 +1405,8 @@ private fun ProfileMenuActionRow(
     iconTint: Color,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     PastelGlassCard(
         shape = RoundedCornerShape(22.dp),
@@ -1403,7 +1415,7 @@ private fun ProfileMenuActionRow(
         ),
         borderColor = PastelTokens.CardBorder,
         elevation = 5.dp,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() }
     ) {

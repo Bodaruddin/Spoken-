@@ -78,6 +78,9 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     val examAutoSubmitNotice by viewModel.examAutoSubmitNotice.collectAsState()
     val examSubmittedPendingNotice by viewModel.examSubmittedPendingNotice.collectAsState()
     val pendingClassRecap by viewModel.pendingClassRecap.collectAsState()
+    val maintenanceMode by viewModel.maintenanceMode.collectAsState()
+    val isCheckingMaintenance by viewModel.isCheckingMaintenance.collectAsState()
+    val showMaintenancePreview by viewModel.showMaintenancePreview.collectAsState()
 
     // Prevent screenshots, screen recording, and Recents thumbnails while taking or reviewing an exam
     ExamScreenshotProtectionEffect(enabled = activeStudentExam != null || activeExamReview != null)
@@ -107,6 +110,15 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
     if (!isLoggedIn) {
         // Dedicated Login Screen with Student, Teacher, and Admin options
         com.example.ui.screens.auth.LoginScreen(viewModel = viewModel)
+    } else if (currentUser.role == Role.STUDENT && !isAdminSession && maintenanceMode.enabled) {
+        // Strictly show ONLY Maintenance Mode page for students so zero student screens/downloads run
+        MaintenanceModeScreen(
+            config = maintenanceMode,
+            isChecking = isCheckingMaintenance,
+            isPreview = false,
+            onRefreshClick = { viewModel.refreshMaintenanceStatusFromStudent() },
+            onLogoutClick = { viewModel.logout() }
+        )
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
             val strongTopPurple = (currentUser.role == Role.STUDENT && currentStudentTab == StudentTab.HOME) ||
@@ -382,6 +394,15 @@ fun SpeaklyApp(viewModel: MainViewModel = viewModel()) {
                         onDismiss = { viewModel.dismissClassRecap() }
                     )
                 }
+            }
+
+            if (showMaintenancePreview) {
+                MaintenanceModeScreen(
+                    config = maintenanceMode,
+                    isChecking = false,
+                    isPreview = true,
+                    onClosePreview = { viewModel.setMaintenancePreviewVisible(false) }
+                )
             }
         }
     }

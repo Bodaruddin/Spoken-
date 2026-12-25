@@ -224,9 +224,17 @@ fun GamesHubScreen(
                     ActiveGameType.FAST_VOCABULARY -> fastVocabs.size
                     else -> null
                 }
+                val xpBadge = when (config.gameType) {
+                    ActiveGameType.MISSING_LETTERS -> missingLetters.firstOrNull()?.xpReward ?: 40
+                    ActiveGameType.LISTEN_CHOOSE -> listenChooses.firstOrNull()?.xpReward ?: 40
+                    ActiveGameType.PRONUNCIATION_BATTLE -> pronunciationBattles.firstOrNull()?.xpReward ?: 60
+                    ActiveGameType.PICTURE_VOCAB -> pictureVocabs.firstOrNull()?.xpReward ?: 40
+                    else -> 40
+                }
                 ArcadeGameCard(
                     config = config,
                     challengeCount = count,
+                    xpBadgeAmount = xpBadge,
                     onClick = { viewModel.launchGame(config.gameType) }
                 )
             }
@@ -524,6 +532,7 @@ val arcadeGameCatalog = listOf(
 fun ArcadeGameCard(
     config: ArcadeGameCardConfig,
     challengeCount: Int? = null,
+    xpBadgeAmount: Int = 40,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -599,7 +608,7 @@ fun ArcadeGameCard(
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
-                    "+40 XP",
+                    "+$xpBadgeAmount XP",
                     fontFamily = DisplayFontFamily,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -1906,7 +1915,7 @@ fun MissingLettersGame(
                                         completedWordIds = completedWordIds + current.id
                                         if (!hasAwarded) {
                                             hasAwarded = true
-                                            viewModel.rewardGameWin(40, 15)
+                                            viewModel.rewardGameWin(current.xpReward, current.coinReward)
                                         }
                                         viewModel.speakAudio(targetWord)
                                     } else {
@@ -1947,7 +1956,7 @@ fun MissingLettersGame(
                             ) {
                                 Text(
                                     text = if (correct) {
-                                        "🎉 Correct! Perfect spelling."
+                                        "🎉 Correct! Perfect spelling. (+${current.xpReward} XP & +${current.coinReward} Coins)"
                                     } else {
                                         "❌ Incorrect letter placed. Tap any placed tile to remove and retry!"
                                     },
@@ -2819,7 +2828,7 @@ fun ListenAndChooseGame(
                                         correctQuestionIds = correctQuestionIds + current.id
                                         if (!hasAwarded) {
                                             hasAwarded = true
-                                            viewModel.rewardGameWin(40, 15)
+                                            viewModel.rewardGameWin(current.xpReward, current.coinReward)
                                         }
                                     }
                                 },
@@ -2868,7 +2877,7 @@ fun ListenAndChooseGame(
                             ) {
                                 Text(
                                     text = if (correct) {
-                                        "🎉 Great listening! You earned +40 XP & +15 Coins."
+                                        "🎉 Great listening! You earned +${current.xpReward} XP & +${current.coinReward} Coins."
                                     } else {
                                         "❌ Not quite right. Tap another option or Clear All to try again!"
                                     },
@@ -3145,9 +3154,9 @@ fun PronunciationBattleGame(
         ) {
             hasAwarded = true
             wonBattleIds = wonBattleIds + current.id
-            earnedXpTotal += 60
-            earnedCoinsTotal += 20
-            viewModel.rewardGameWin(60, 20)
+            earnedXpTotal += current.xpReward
+            earnedCoinsTotal += current.coinReward
+            viewModel.rewardGameWin(current.xpReward, current.coinReward)
         }
     }
 
@@ -3442,7 +3451,7 @@ fun PronunciationBattleGame(
                                     text = if (wonBattleIds.isNotEmpty()) {
                                         "🎁 Total Earned: +$earnedXpTotal XP • +$earnedCoinsTotal Coins (incl. +50 XP Bonus!)"
                                     } else {
-                                        "Speak at least 75%+ on battles to earn +60 XP & +20 Coins per win!"
+                                        "Speak at least ${current.passingScore}%+ on battles to earn +${current.xpReward} XP & +${current.coinReward} Coins per win!"
                                     },
                                     fontFamily = BodyFontFamily,
                                     color = GamePastelColors.SuccessInk,
@@ -3995,7 +4004,7 @@ fun PronunciationBattleGame(
                                                 border = BorderStroke(1.1.dp, Color(0xFFF59E0B))
                                             ) {
                                                 Text(
-                                                    text = "🎉 +60 XP • +20 Coins Earned!",
+                                                    text = "🎉 +${current.xpReward} XP • +${current.coinReward} Coins Earned!",
                                                     fontFamily = BodyFontFamily,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.ExtraBold,

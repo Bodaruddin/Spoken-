@@ -121,6 +121,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val speakingPrompts by viewModel.speakingPrompts.collectAsState()
     val vocabularyWords by viewModel.vocabularyWords.collectAsState()
     val isAdminSession by viewModel.isAdminSession.collectAsState()
+    val maintenanceMode by viewModel.maintenanceMode.collectAsState()
 
     var selectedCohortScope by remember { mutableStateOf(DashboardMetricsInput.SCOPE_ALL_CLASSES) }
     var showCohortDropdown by remember { mutableStateOf(false) }
@@ -355,6 +356,25 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
+        }
+
+        // Maintenance Mode Control Card (Blocks all student downloads & shows maintenance page)
+        item(key = "teacher_maintenance_mode_card") {
+            com.example.ui.components.MaintenanceModeControlCard(
+                config = maintenanceMode,
+                onToggle = { enabled ->
+                    viewModel.updateMaintenanceMode(enabled = enabled)
+                },
+                onSaveDetails = { eta, msg, subMsg ->
+                    viewModel.updateMaintenanceMode(
+                        enabled = maintenanceMode.enabled,
+                        estimatedTime = eta,
+                        message = msg,
+                        subMessage = subMsg
+                    )
+                },
+                onPreviewClick = { viewModel.setMaintenancePreviewVisible(true) }
+            )
         }
 
         // Compact Premium AI Speech & Cloud Connection Card for Faculty
@@ -3152,11 +3172,25 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 }
             }
             GameCategoryFilter.MISSING_LETTERS -> {
+                item(key = "missing_letters_rewards_settings") {
+                    GameRewardSettingsCard(
+                        title = "Missing Letters Rewards",
+                        subtitle = "Set XP Points and Coins awarded per solved word (applies to all ${missingLetters.size} items)",
+                        itemCount = missingLetters.size,
+                        defaultXp = missingLetters.firstOrNull()?.xpReward ?: 40,
+                        defaultCoins = missingLetters.firstOrNull()?.coinReward ?: 15,
+                        testTagPrefix = "missing_letters",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllMissingLettersRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Missing Letters items!"
+                        }
+                    )
+                }
                 itemsIndexed(filteredMissingLetters) { index, item ->
                     GameItemCard(
                         title = item.fullWord,
                         subtitle = "Clue: ${item.hint}",
-                        tag = item.category,
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • ${item.category}",
                         createdBy = item.createdBy,
                         index = index,
                         onPlayAudio = { viewModel.speakAudio(item.fullWord) },
@@ -3167,9 +3201,22 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 field1 = item.fullWord,
                                 field2 = item.hint,
                                 field3 = item.category,
-                                onSave = { f1, f2, f3, _, _ ->
-                                    viewModel.updateMissingLettersChallenge(item.copy(fullWord = f1.uppercase(), hint = f2, category = f3.ifBlank { "General" }))
-                                    statusMsg = "Updated '${f1.uppercase()}' in category '${f3.ifBlank { "General" }}'!"
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, _, _, f6, f7 ->
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    val cat = f3.ifBlank { "General" }
+                                    viewModel.updateMissingLettersChallenge(
+                                        item.copy(
+                                            fullWord = f1.uppercase(),
+                                            hint = f2,
+                                            category = cat,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Updated '${f1.uppercase()}' (+$xp XP • +$coins Coins) in '$cat'!"
                                 }
                             )
                         },
@@ -3389,11 +3436,25 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 }
             }
             GameCategoryFilter.LISTEN_CHOOSE -> {
+                item(key = "listen_choose_rewards_settings") {
+                    GameRewardSettingsCard(
+                        title = "Listen & Choose Rewards",
+                        subtitle = "Set XP Points and Coins awarded per correct answer (applies to all ${listenChooses.size} items)",
+                        itemCount = listenChooses.size,
+                        defaultXp = listenChooses.firstOrNull()?.xpReward ?: 40,
+                        defaultCoins = listenChooses.firstOrNull()?.coinReward ?: 15,
+                        testTagPrefix = "listen_choose",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllListenChooseRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Listen & Choose items!"
+                        }
+                    )
+                }
                 itemsIndexed(filteredListenChooses) { index, item ->
                     GameItemCard(
                         title = item.question,
                         subtitle = "Audio Speech: \"${item.audioScript}\"",
-                        tag = "Answer: ${item.options.getOrNull(item.correctIndex) ?: ""}",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • Answer: ${item.options.getOrNull(item.correctIndex) ?: ""}",
                         createdBy = item.createdBy,
                         index = index,
                         onPlayAudio = { viewModel.speakAudio(item.audioScript) },
@@ -3406,10 +3467,22 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 field3 = item.options.getOrNull(0) ?: "",
                                 field4 = item.options.getOrNull(1) ?: "",
                                 field5 = item.options.getOrNull(2) ?: "",
-                                onSave = { f1, f2, f3, f4, f5 ->
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, f4, f5, f6, f7 ->
                                     val opts = listOf(f3.ifBlank { "Option 1" }, f4.ifBlank { "Option 2" }, f5.ifBlank { "Option 3" })
-                                    viewModel.updateListenChooseChallenge(item.copy(audioScript = f1, question = f2, options = opts))
-                                    statusMsg = "Updated Listen & Choose challenge!"
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    viewModel.updateListenChooseChallenge(
+                                        item.copy(
+                                            audioScript = f1,
+                                            question = f2,
+                                            options = opts,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Updated Listen & Choose (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },
@@ -3418,11 +3491,25 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 }
             }
             GameCategoryFilter.PRONUNCIATION_BATTLE -> {
+                item(key = "pronunciation_battle_rewards_settings") {
+                    GameRewardSettingsCard(
+                        title = "Pronunciation Battle Rewards",
+                        subtitle = "Set XP Points and Coins awarded per won battle (applies to all ${pronunciationBattles.size} items)",
+                        itemCount = pronunciationBattles.size,
+                        defaultXp = pronunciationBattles.firstOrNull()?.xpReward ?: 60,
+                        defaultCoins = pronunciationBattles.firstOrNull()?.coinReward ?: 20,
+                        testTagPrefix = "pronunciation_battle",
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllPronunciationBattleRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Pronunciation Battle items!"
+                        }
+                    )
+                }
                 itemsIndexed(filteredPronunciationBattles) { index, item ->
                     GameItemCard(
                         title = item.challengeSentence,
                         subtitle = "Phoneme Focus: ${item.targetPhonemeFocus}",
-                        tag = "Passing: ${item.passingScore}% (${item.difficulty})",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • Passing: ${item.passingScore}% (${item.difficulty})",
                         createdBy = item.createdBy,
                         index = index,
                         onPlayAudio = { viewModel.speakAudio(item.challengeSentence) },
@@ -3433,9 +3520,21 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 field1 = item.challengeSentence,
                                 field2 = item.targetPhonemeFocus,
                                 field3 = item.difficulty,
-                                onSave = { f1, f2, f3, _, _ ->
-                                    viewModel.updatePronunciationBattleChallenge(item.copy(challengeSentence = f1, targetPhonemeFocus = f2, difficulty = f3))
-                                    statusMsg = "Updated pronunciation battle challenge!"
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, _, _, f6, f7 ->
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 50000) ?: item.coinReward
+                                    viewModel.updatePronunciationBattleChallenge(
+                                        item.copy(
+                                            challengeSentence = f1,
+                                            targetPhonemeFocus = f2,
+                                            difficulty = f3,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Updated Pronunciation Battle (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },
@@ -4755,13 +4854,16 @@ fun GameItemCard(
 
 // Universal Edit Challenge Dialog
 @Composable
-fun PictureVocabRewardSettingsCard(
-    items: List<PictureVocabChallenge>,
+fun GameRewardSettingsCard(
+    title: String,
+    subtitle: String,
+    itemCount: Int,
+    defaultXp: Int,
+    defaultCoins: Int,
+    testTagPrefix: String,
     onApplyToAll: (xp: Int, coins: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val defaultXp = items.firstOrNull()?.xpReward ?: 40
-    val defaultCoins = items.firstOrNull()?.coinReward ?: 15
     var xpInput by remember(defaultXp) { mutableStateOf(defaultXp.toString()) }
     var coinInput by remember(defaultCoins) { mutableStateOf(defaultCoins.toString()) }
 
@@ -4781,7 +4883,7 @@ fun PictureVocabRewardSettingsCard(
     PastelGlassCard(
         shape = RoundedCornerShape(20.dp),
         borderColor = PastelTokens.SoftViolet.copy(alpha = 0.5f),
-        modifier = modifier.fillMaxWidth().testTag("picture_vocab_reward_settings_card")
+        modifier = modifier.fillMaxWidth().testTag("${testTagPrefix}_reward_settings_card")
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -4794,13 +4896,13 @@ fun PictureVocabRewardSettingsCard(
                 Text("🏆", fontSize = 20.sp)
                 Column {
                     Text(
-                        "Picture Vocabulary Rewards",
+                        title,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 14.sp,
                         color = PastelTokens.DeepIndigoText
                     )
                     Text(
-                        "Set XP and Coins awarded per correct picture (applies to all ${items.size} items)",
+                        subtitle,
                         fontSize = 11.sp,
                         color = PastelTokens.MidVioletText
                     )
@@ -4813,8 +4915,8 @@ fun PictureVocabRewardSettingsCard(
             ) {
                 OutlinedTextField(
                     value = xpInput,
-                    onValueChange = { v -> xpInput = v.filter { it.isDigit() }.take(4) },
-                    label = { Text("XP", color = PastelTokens.MidVioletText) },
+                    onValueChange = { v -> xpInput = v.filter { it.isDigit() }.take(5) },
+                    label = { Text("XP Points", color = PastelTokens.MidVioletText) },
                     singleLine = true,
                     textStyle = fieldStyle,
                     colors = fieldColors,
@@ -4822,11 +4924,11 @@ fun PictureVocabRewardSettingsCard(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                     ),
-                    modifier = Modifier.weight(1f).testTag("picture_vocab_global_xp_input")
+                    modifier = Modifier.weight(1f).testTag("${testTagPrefix}_global_xp_input")
                 )
                 OutlinedTextField(
                     value = coinInput,
-                    onValueChange = { v -> coinInput = v.filter { it.isDigit() }.take(4) },
+                    onValueChange = { v -> coinInput = v.filter { it.isDigit() }.take(5) },
                     label = { Text("Coins", color = PastelTokens.MidVioletText) },
                     singleLine = true,
                     textStyle = fieldStyle,
@@ -4835,12 +4937,12 @@ fun PictureVocabRewardSettingsCard(
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                     ),
-                    modifier = Modifier.weight(1f).testTag("picture_vocab_global_coin_input")
+                    modifier = Modifier.weight(1f).testTag("${testTagPrefix}_global_coin_input")
                 )
                 Button(
                     onClick = {
-                        val xp = xpInput.toIntOrNull()?.coerceIn(0, 5000) ?: 40
-                        val coins = coinInput.toIntOrNull()?.coerceIn(0, 5000) ?: 15
+                        val xp = xpInput.toIntOrNull()?.coerceIn(0, 50000) ?: defaultXp
+                        val coins = coinInput.toIntOrNull()?.coerceIn(0, 50000) ?: defaultCoins
                         onApplyToAll(xp, coins)
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -4848,14 +4950,32 @@ fun PictureVocabRewardSettingsCard(
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp),
-                    enabled = items.isNotEmpty(),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("picture_vocab_apply_rewards_btn")
+                    enabled = itemCount > 0,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("${testTagPrefix}_apply_rewards_btn")
                 ) {
                     Text("Apply All", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
     }
+}
+
+@Composable
+fun PictureVocabRewardSettingsCard(
+    items: List<PictureVocabChallenge>,
+    onApplyToAll: (xp: Int, coins: Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    GameRewardSettingsCard(
+        title = "Picture Vocabulary Rewards",
+        subtitle = "Set XP and Coins awarded per correct picture (applies to all ${items.size} items)",
+        itemCount = items.size,
+        defaultXp = items.firstOrNull()?.xpReward ?: 40,
+        defaultCoins = items.firstOrNull()?.coinReward ?: 15,
+        testTagPrefix = "picture_vocab",
+        onApplyToAll = onApplyToAll,
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -4909,6 +5029,32 @@ fun EditGameChallengeDialog(
                         OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Full Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Clue / Hint", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Category (e.g. Animals, Vegetables, Fruits)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = f6,
+                                onValueChange = { v -> f6 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_missing_letters_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = f7,
+                                onValueChange = { v -> f7 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_missing_letters_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.SENTENCE_BUILDER -> {
                         OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
@@ -4921,11 +5067,63 @@ fun EditGameChallengeDialog(
                         OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Correct Option", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Distractor Option 1", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Distractor Option 2", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = f6,
+                                onValueChange = { v -> f6 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_listen_choose_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = f7,
+                                onValueChange = { v -> f7 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_listen_choose_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.PRONUNCIATION_BATTLE -> {
                         OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Challenge Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f2, onValueChange = { f2 = it }, label = { Text("Phoneme Focus", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = f6,
+                                onValueChange = { v -> f6 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_pronunciation_battle_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = f7,
+                                onValueChange = { v -> f7 = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_pronunciation_battle_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.FAST_VOCABULARY -> {
                         OutlinedTextField(value = f1, onValueChange = { f1 = it }, label = { Text("Target Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
@@ -10703,8 +10901,8 @@ fun CreateGameChallengeDialog(
     var field3 by remember { mutableStateOf("") }
     var field4 by remember { mutableStateOf("") }
     var field5 by remember { mutableStateOf("") }
-    var pvXpInput by remember { mutableStateOf("40") }
-    var pvCoinInput by remember { mutableStateOf("15") }
+    var pvXpInput by remember(category) { mutableStateOf(if (category == GameCategoryFilter.PRONUNCIATION_BATTLE) "60" else "40") }
+    var pvCoinInput by remember(category) { mutableStateOf(if (category == GameCategoryFilter.PRONUNCIATION_BATTLE) "20" else "15") }
     var correctIndex by remember { mutableIntStateOf(0) }
     var addedSentencesCount by remember { mutableIntStateOf(0) }
 
@@ -10798,6 +10996,34 @@ fun CreateGameChallengeDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().testTag("missing_letters_category_input")
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = pvXpInput,
+                                onValueChange = { v -> pvXpInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_missing_letters_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = pvCoinInput,
+                                onValueChange = { v -> pvCoinInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_missing_letters_coin_input")
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -11043,11 +11269,67 @@ fun CreateGameChallengeDialog(
                         OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Option 1 (Correct by default)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = field4, onValueChange = { field4 = it }, label = { Text("Option 2 (Distractor)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = field5, onValueChange = { field5 = it }, label = { Text("Option 3 (Distractor)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = pvXpInput,
+                                onValueChange = { v -> pvXpInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_listen_choose_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = pvCoinInput,
+                                onValueChange = { v -> pvCoinInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_listen_choose_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.PRONUNCIATION_BATTLE -> {
                         OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Challenge Sentence", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = field2, onValueChange = { field2 = it }, label = { Text("Phoneme Focus (e.g. Voiced TH sound)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = field3, onValueChange = { field3 = it }, label = { Text("Difficulty (Easy, Medium, Hard)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = pvXpInput,
+                                onValueChange = { v -> pvXpInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("XP Points", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_pronunciation_battle_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = pvCoinInput,
+                                onValueChange = { v -> pvCoinInput = v.filter { it.isDigit() }.take(5) },
+                                label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_pronunciation_battle_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.FAST_VOCABULARY -> {
                         OutlinedTextField(value = field1, onValueChange = { field1 = it }, label = { Text("Target Word", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
@@ -11208,7 +11490,9 @@ fun CreateGameChallengeDialog(
                                     fullWord = field1,
                                     hint = field2.ifBlank { "English Vocabulary Word" },
                                     category = field3.ifBlank { "General" },
-                                    createdBy = authorName
+                                    createdBy = authorName,
+                                    xpReward = pvXpInput.toIntOrNull()?.coerceIn(0, 50000) ?: 40,
+                                    coinReward = pvCoinInput.toIntOrNull()?.coerceIn(0, 50000) ?: 15
                                 )
                                 onCreated()
                             }
@@ -11231,13 +11515,29 @@ fun CreateGameChallengeDialog(
                         GameCategoryFilter.LISTEN_CHOOSE -> {
                             if (field1.isNotBlank() && field2.isNotBlank()) {
                                 val opts = listOf(field3.ifBlank { "Option A" }, field4.ifBlank { "Option B" }, field5.ifBlank { "Option C" })
-                                viewModel.addListenChooseChallenge(field1, field2, opts, 0, authorName)
+                                viewModel.addListenChooseChallenge(
+                                    audioScript = field1,
+                                    question = field2,
+                                    options = opts,
+                                    correctIndex = 0,
+                                    createdBy = authorName,
+                                    xpReward = pvXpInput.toIntOrNull()?.coerceIn(0, 50000) ?: 40,
+                                    coinReward = pvCoinInput.toIntOrNull()?.coerceIn(0, 50000) ?: 15
+                                )
                                 onCreated()
                             }
                         }
                         GameCategoryFilter.PRONUNCIATION_BATTLE -> {
                             if (field1.isNotBlank()) {
-                                viewModel.addPronunciationBattleChallenge(field1, field2.ifBlank { "Clear pronunciation" }, field3.ifBlank { "Medium" }, 80, authorName)
+                                viewModel.addPronunciationBattleChallenge(
+                                    sentence = field1,
+                                    phonemeFocus = field2.ifBlank { "Clear pronunciation" },
+                                    difficulty = field3.ifBlank { "Medium" },
+                                    passingScore = 80,
+                                    createdBy = authorName,
+                                    xpReward = pvXpInput.toIntOrNull()?.coerceIn(0, 50000) ?: 60,
+                                    coinReward = pvCoinInput.toIntOrNull()?.coerceIn(0, 50000) ?: 20
+                                )
                                 onCreated()
                             }
                         }
