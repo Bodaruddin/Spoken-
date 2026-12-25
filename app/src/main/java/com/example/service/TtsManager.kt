@@ -249,6 +249,9 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     val cloudHumanVoiceEnabled: StateFlow<Boolean> = _cloudHumanVoiceEnabled.asStateFlow()
 
     private var isInitialized = false
+    private var ttsInitAttemptCount = 0
+    private var triedGoogleEngineFallback = false
+    private var lastTtsInitAttemptMillis = 0L
     private var primaryIndianVoice: Voice? = null
     private var localFallbackVoice: Voice? = null
     private var activeAndroidVoice: Voice? = null
@@ -388,31 +391,78 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
         _activeVoiceLabel.value = "$titlePrefix • $modeSuffix"
     }
 
+    private fun reinitTtsIfNeeded(tryGoogleEngine: Boolean = false, forceCooldownBypass: Boolean = false) {
+        if (isInitialized && tts != null) return
+        val now = System.currentTimeMillis()
+        if (!forceCooldownBypass && (now - lastTtsInitAttemptMillis) < 2500L) return
+        if (ttsInitAttemptCount >= 4 && !forceCooldownBypass) return
+        lastTtsInitAttemptMillis = now
+        ttsInitAttemptCount++
+        try {
+            tts?.shutdown()
+        } catch (_: Throwable) { }
+        tts = null
+        isInitialized = false
+        tts = try {
+            if (tryGoogleEngine) {
+                triedGoogleEngineFallback = true
+                TextToSpeech(appContext, this, "com.google.android.tts")
+            } else {
+                TextToSpeech(appContext, this)
+            }
+        } catch (_: Throwable) {
+            try {
+                TextToSpeech(appContext, this)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val engine = tts ?: return
-            val indiaLocale = Locale("en", "IN")
-            val inStatus = try {
-                engine.isLanguageAvailable(indiaLocale)
-            } catch (_: Throwable) {
-                TextToSpeech.LANG_NOT_SUPPORTED
-            }
-            val result = if (inStatus >= TextToSpeech.LANG_AVAILABLE) {
-                engine.setLanguage(indiaLocale)
-            } else {
-                val ukStatus = try {
-                    engine.isLanguageAvailable(Locale.UK)
+            val candidates = listOfNotNull(
+                Locale("en", "IN"),
+                Locale.UK,
+                Locale.US,
+                Locale.ENGLISH,
+                try { engine.defaultVoice?.locale } catch (_: Throwable) { null },
+                Locale.getDefault()
+            )
+            var result = TextToSpeech.LANG_NOT_SUPPORTED
+            for (loc in candidates) {
+                val avail = try {
+                    engine.isLanguageAvailable(loc)
                 } catch (_: Throwable) {
                     TextToSpeech.LANG_NOT_SUPPORTED
                 }
-                if (ukStatus >= TextToSpeech.LANG_AVAILABLE) {
-                    engine.setLanguage(Locale.UK)
-                } else {
-                    engine.setLanguage(Locale.US)
+                if (avail >= TextToSpeech.LANG_AVAILABLE) {
+                    result = try {
+                        engine.setLanguage(loc)
+                    } catch (_: Throwable) {
+                        TextToSpeech.LANG_NOT_SUPPORTED
+                    }
+                    if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+                        break
+                    }
                 }
             }
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                val fallbackResult = try {
+                    engine.setLanguage(Locale.ENGLISH)
+                } catch (_: Throwable) {
+                    TextToSpeech.LANG_NOT_SUPPORTED
+                }
+                result = fallbackResult
+            }
 
-            if (result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) {
+            val hasUsableVoices = try {
+                !engine.voices.isNullOrEmpty()
+            } catch (_: Throwable) {
+                false
+            }
+            if ((result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED) || hasUsableVoices) {
                 isInitialized = true
                 selectBestIndianFemaleVoices(engine)
                 applyBestVoiceForPersona()
@@ -443,7 +493,11 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
                 if (pending != null) {
                     speakWithAndroidProsody(pending.cleanText, pending.slowSpeed)
                 }
+            } else if (!triedGoogleEngineFallback) {
+                reinitTtsIfNeeded(tryGoogleEngine = true, forceCooldownBypass = true)
             }
+        } else if (!triedGoogleEngineFallback) {
+            reinitTtsIfNeeded(tryGoogleEngine = true, forceCooldownBypass = true)
         }
     }
 
@@ -853,6 +907,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private fun fallbackToAndroidSpeech(clean: String, slowSpeed: Boolean) {
         if (!isInitialized || tts == null) {
             pendingSpeechRequest = PendingSpeechRequest(clean, slowSpeed)
+            reinitTtsIfNeeded(tryGoogleEngine = !triedGoogleEngineFallback)
             return
         }
         pendingSpeechRequest = null

@@ -59,6 +59,14 @@ class SupabaseService {
     @Volatile
     var lastStudentLookupSawEmptyTable: Boolean = false
 
+    @Volatile var lastExamsFetchComplete: Boolean = false
+    @Volatile var lastChallengesFetchComplete: Boolean = false
+    @Volatile var lastVocabFetchComplete: Boolean = false
+    @Volatile var lastAssignmentsFetchComplete: Boolean = false
+    @Volatile var lastDrillsFetchComplete: Boolean = false
+    @Volatile var lastPromptsFetchComplete: Boolean = false
+    @Volatile var lastExamSubmissionsFetchComplete: Boolean = false
+
     private fun recordError(context: String, code: Int, body: String) {
         val snippet = body.take(220).replace("\n", " ").trim()
         val msg = "$context (HTTP $code)${if (snippet.isNotBlank()) ": $snippet" else ""}"
@@ -130,9 +138,9 @@ class SupabaseService {
 
     private val client = OkHttpClient.Builder()
         .dns(resilientDns)
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val request = chain.request()
             try {
@@ -1740,6 +1748,7 @@ class SupabaseService {
 
         // 2. Fallback channel ONLY if primary table failed or returned empty (avoids 2x egress)
         if (!primarySucceeded || list.isEmpty()) {
+            var fallbackSucceeded = false
             try {
                 val fbReq = Request.Builder()
                     .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.ASSIGNMENT_SYNC&select=target_phrase,spoken_text,feedback&limit=300")
@@ -1750,6 +1759,7 @@ class SupabaseService {
 
                 client.newCall(fbReq).execute().use { response ->
                     if (response.isSuccessful) {
+                        fallbackSucceeded = true
                         val body = response.body?.string() ?: ""
                         val jsonArray = JSONArray(body)
                         for (i in 0 until jsonArray.length()) {
@@ -1778,6 +1788,9 @@ class SupabaseService {
                     }
                 }
             } catch (_: Exception) {}
+            lastAssignmentsFetchComplete = primarySucceeded || fallbackSucceeded
+        } else {
+            lastAssignmentsFetchComplete = true
         }
 
         list
@@ -1978,8 +1991,10 @@ class SupabaseService {
 
         // 2. Fallback channel ONLY if primary failed or returned empty (prevents 2x huge vocab egress!)
         if (primarySucceeded && list.isNotEmpty()) {
+            lastVocabFetchComplete = true
             return@withContext list
         }
+        var fallbackSucceeded = false
         try {
             for (page in 0 until maxPages) {
                 val start = page * pageSize
@@ -1996,6 +2011,7 @@ class SupabaseService {
                 var pageCount = 0
                 client.newCall(fbReq).execute().use { response ->
                     if (response.isSuccessful) {
+                        fallbackSucceeded = true
                         val body = response.body?.string() ?: ""
                         if (body.trim().startsWith("[")) {
                             val jsonArray = JSONArray(body)
@@ -2043,6 +2059,7 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
+        lastVocabFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 
@@ -2412,8 +2429,10 @@ class SupabaseService {
 
         // 2. Fallback channel ONLY if primary failed or returned empty (avoids 2x huge challenge egress!)
         if (primarySucceeded && list.isNotEmpty()) {
+            lastChallengesFetchComplete = true
             return@withContext list
         }
+        var fallbackSucceeded = false
         try {
             var offset = 0
             var useOrder = true
@@ -2430,6 +2449,7 @@ class SupabaseService {
                 var shouldRetryWithoutOrder = false
                 client.newCall(fallbackReq).execute().use { response ->
                     if (response.isSuccessful) {
+                        fallbackSucceeded = true
                         val body = response.body?.string() ?: "[]"
                         val jsonArray = JSONArray(body)
                         fetchedPageCount = jsonArray.length()
@@ -2481,6 +2501,7 @@ class SupabaseService {
             Log.w("SupabaseService", "fetchGameChallenges fallback error: ${e.message}")
         }
 
+        lastChallengesFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 
@@ -2840,8 +2861,10 @@ class SupabaseService {
 
         // 2. Fallback channel ONLY if primary failed or returned empty
         if (primarySucceeded && list.isNotEmpty()) {
+            lastDrillsFetchComplete = true
             return@withContext list
         }
+        var fallbackSucceeded = false
         try {
             val fbReq = Request.Builder()
                 .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DRILL_SYNC&select=target_phrase,spoken_text,feedback&limit=500")
@@ -2852,6 +2875,7 @@ class SupabaseService {
 
             client.newCall(fbReq).execute().use { response ->
                 if (response.isSuccessful) {
+                    fallbackSucceeded = true
                     val body = response.body?.string() ?: ""
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
@@ -2882,6 +2906,7 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
+        lastDrillsFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 
@@ -3098,8 +3123,10 @@ class SupabaseService {
 
         // 2. Skip fallback channel when primary succeeded with metadata columns
         if (primarySucceeded && list.isNotEmpty() && primaryHasMetadata) {
+            lastPromptsFetchComplete = true
             return@withContext list
         }
+        var fallbackSucceeded = false
         try {
             val fbReq = Request.Builder()
                 .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.PROMPT_SYNC&select=target_phrase,feedback&limit=300")
@@ -3110,6 +3137,7 @@ class SupabaseService {
 
             client.newCall(fbReq).execute().use { response ->
                 if (response.isSuccessful) {
+                    fallbackSucceeded = true
                     val body = response.body?.string() ?: ""
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
@@ -3167,6 +3195,7 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
+        lastPromptsFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 
@@ -3317,7 +3346,7 @@ class SupabaseService {
         val list = mutableListOf<SpeakingWeek>()
         try {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.WEEK_SYNC&select=*&limit=200")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.WEEK_SYNC&select=target_phrase,spoken_text,feedback,overall_score&limit=200")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -4028,77 +4057,112 @@ class SupabaseService {
             )
         }
 
-        // 1. Try primary exams table
+        // 1. Try primary exams table with ordering and 1 lightweight retry for weak networks
         var primarySucceeded = false
         var primaryHasScheduleCols = true
-        try {
-            val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/exams?select=*&limit=200")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
+        lastExamsFetchComplete = false
+        var useOrder = true
+        for (attempt in 0..1) {
+            var shouldRetry = false
+            val orderParam = if (useOrder) "&order=id.desc" else ""
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/exams?select=*$orderParam&limit=200")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
 
-            client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    primarySucceeded = true
-                    val body = resp.body?.string() ?: ""
-                    val array = JSONArray(body)
-                    for (i in 0 until array.length()) {
-                        val obj = array.getJSONObject(i)
-                        if (!obj.has("available_from_millis") && !obj.has("availableFromMillis")) {
-                            primaryHasScheduleCols = false
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        primarySucceeded = true
+                        val body = resp.body?.string() ?: ""
+                        val array = JSONArray(body)
+                        for (i in 0 until array.length()) {
+                            val obj = array.getJSONObject(i)
+                            if (!obj.has("available_from_millis") && !obj.has("availableFromMillis")) {
+                                primaryHasScheduleCols = false
+                            }
+                            val exam = parseExamJson(obj)
+                            if (exam != null && seenIds.add(exam.id)) {
+                                list.add(exam)
+                            }
                         }
-                        val exam = parseExamJson(obj)
-                        if (exam != null && seenIds.add(exam.id)) {
-                            list.add(exam)
-                        }
+                    } else if (resp.code == 400 && useOrder) {
+                        useOrder = false
+                        shouldRetry = true
                     }
                 }
-            }
-        } catch (_: Exception) {}
-
-        // 2. Skip fallback channel when primary exams table already contains schedule metadata
-        if (primarySucceeded && list.isNotEmpty() && primaryHasScheduleCols) {
-            return@withContext list
+            } catch (_: IOException) {
+                if (attempt == 0) shouldRetry = true
+            } catch (_: Exception) {}
+            if (primarySucceeded || !shouldRetry) break
         }
-        try {
-            val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.EXAM_SYNC&select=target_phrase,feedback&limit=200")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
 
-            client.newCall(req).execute().use { resp ->
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string() ?: ""
-                    val array = JSONArray(body)
-                    for (i in 0 until array.length()) {
-                        val row = array.getJSONObject(i)
-                        val feedback = row.optString("feedback", "")
-                        val targetId = row.optString("target_phrase", "")
-                        if (feedback.isNotBlank()) {
-                            try {
-                                val obj = JSONObject(feedback)
-                                val exam = parseExamJson(obj, targetId)
-                                if (exam != null) {
-                                    if (seenIds.add(exam.id)) {
-                                        list.add(exam)
-                                    } else {
-                                        val existingIdx = list.indexOfFirst { it.id == exam.id }
-                                        if (existingIdx >= 0) {
-                                            list[existingIdx] = exam
+        // 2. Skip fallback channel when primary succeeded cleanly with schedule metadata
+        // AND the lightweight EXAM_SYNC count probe does not reveal extra fallback exams
+        if (primarySucceeded && list.isNotEmpty() && primaryHasScheduleCols) {
+            val syncSig = try {
+                fetchTableSignature(
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.EXAM_SYNC",
+                    keyColumn = "target_phrase",
+                    orderParam = null
+                )
+            } catch (_: Exception) {
+                null
+            }
+            val syncCount = syncSig?.substringBefore("|")?.toIntOrNull()
+            if (syncCount == null || syncCount <= list.size) {
+                lastExamsFetchComplete = true
+                return@withContext list
+            }
+        }
+        var fallbackSucceeded = false
+        for (attempt in 0..1) {
+            var shouldRetry = false
+            try {
+                val req = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.EXAM_SYNC&select=target_phrase,feedback&limit=200")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        fallbackSucceeded = true
+                        val body = resp.body?.string() ?: ""
+                        val array = JSONArray(body)
+                        for (i in 0 until array.length()) {
+                            val row = array.getJSONObject(i)
+                            val feedback = row.optString("feedback", "")
+                            val targetId = row.optString("target_phrase", "")
+                            if (feedback.isNotBlank()) {
+                                try {
+                                    val obj = JSONObject(feedback)
+                                    val exam = parseExamJson(obj, targetId)
+                                    if (exam != null) {
+                                        if (seenIds.add(exam.id)) {
+                                            list.add(exam)
+                                        } else {
+                                            val existingIdx = list.indexOfFirst { it.id == exam.id }
+                                            if (existingIdx >= 0) {
+                                                list[existingIdx] = exam
+                                            }
                                         }
                                     }
-                                }
-                            } catch (_: Exception) {}
+                                } catch (_: Exception) {}
+                            }
                         }
                     }
                 }
-            }
-        } catch (_: Exception) {}
+            } catch (_: IOException) {
+                if (attempt == 0) shouldRetry = true
+            } catch (_: Exception) {}
+            if (fallbackSucceeded || !shouldRetry) break
+        }
 
+        lastExamsFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 
@@ -4417,6 +4481,7 @@ class SupabaseService {
 
         var primarySucceeded = false
         var primaryHasGradingCol = true
+        lastExamSubmissionsFetchComplete = false
         try {
             val array = getJsonArrayWithFallback(
                 primaryUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*$primaryScopeFilter&order=completed_at.desc.nullslast&limit=$rowLimit",
@@ -4438,14 +4503,17 @@ class SupabaseService {
         // Only pull fallback channel when primary failed, returned empty, or lacked grading_status column
         // (For scoped student reads, we only check SUBMISSION_SYNC if primary missed rows/columns.)
         if (primarySucceeded && primaryHasGradingCol && (list.isNotEmpty() || !hasStudentScope)) {
+            lastExamSubmissionsFetchComplete = true
             return@withContext list
         }
+        var fallbackSucceeded = false
         try {
             val array = getJsonArrayWithFallback(
                 primaryUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=target_phrase,spoken_text,feedback&order=created_at.desc&limit=$rowLimit",
                 fallbackUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=target_phrase,spoken_text,feedback&limit=$rowLimit"
             )
             if (array != null) {
+                fallbackSucceeded = true
                 for (i in 0 until array.length()) {
                     val row = array.getJSONObject(i)
                     val feedback = row.optString("feedback", "")
@@ -4475,6 +4543,7 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
+        lastExamSubmissionsFetchComplete = primarySucceeded || fallbackSucceeded
         list
     }
 

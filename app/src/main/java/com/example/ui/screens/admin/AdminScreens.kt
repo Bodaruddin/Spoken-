@@ -1785,11 +1785,20 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
             }
             GameCategoryFilter.PICTURE_VOCAB -> {
                 item { Text("Picture Vocabulary (${pictureVocabs.size} items)", fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp, color = PastelTokens.DeepIndigoText) }
+                item(key = "admin_picture_vocab_rewards_settings") {
+                    com.example.ui.screens.teacher.PictureVocabRewardSettingsCard(
+                        items = pictureVocabs,
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllPictureVocabRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Picture Vocabulary items!"
+                        }
+                    )
+                }
                 items(pictureVocabs) { item ->
                     GameItemCard(
                         title = "${item.emoji} ${item.word}",
                         subtitle = "${item.phonetic} • ${item.clue}",
-                        tag = "Options: ${item.options.joinToString(", ")}",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • ${item.options.joinToString(", ")}",
                         createdBy = item.createdBy,
                         onPlayAudio = { viewModel.speakAudio(item.word) },
                         onEdit = {
@@ -1801,10 +1810,24 @@ fun AdminGamesManagement(viewModel: MainViewModel, modifier: Modifier = Modifier
                                 field3 = item.phonetic,
                                 field4 = item.clue,
                                 field5 = item.options.joinToString(", "),
-                                onSave = { f1, f2, f3, f4, f5 ->
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, f4, f5, f6, f7 ->
                                     val opts = f5.split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(f1) }
-                                    viewModel.updatePictureVocabChallenge(item.copy(word = f1, emoji = f2, phonetic = f3, clue = f4, options = opts))
-                                    statusMsg = "Dean Arthur Pendelton updated '${f1}' visual challenge!"
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 5000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 5000) ?: item.coinReward
+                                    viewModel.updatePictureVocabChallenge(
+                                        item.copy(
+                                            word = f1.trim(),
+                                            emoji = f2.trim().ifBlank { "🖼️" },
+                                            phonetic = f3.trim(),
+                                            clue = f4.trim(),
+                                            options = opts,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Dean Arthur Pendelton updated '${f1.trim()}' (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },

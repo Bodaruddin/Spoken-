@@ -1149,6 +1149,8 @@ class AppPreferences(context: Context) {
                 c.options.forEach { optArr.put(it) }
                 obj.put("options", optArr)
                 obj.put("createdBy", c.createdBy)
+                obj.put("xpReward", c.xpReward.coerceIn(0, 5000))
+                obj.put("coinReward", c.coinReward.coerceIn(0, 5000))
                 array.put(obj)
             }
             prefs.edit().putString(KEY_PICTURE_VOCAB_LIST, array.toString()).apply()
@@ -1175,7 +1177,9 @@ class AppPreferences(context: Context) {
                         phonetic = obj.optString("phonetic", ""),
                         clue = obj.optString("clue", ""),
                         options = options,
-                        createdBy = obj.optString("createdBy", "System")
+                        createdBy = obj.optString("createdBy", "System"),
+                        xpReward = obj.optInt("xpReward", 40).coerceIn(0, 5000),
+                        coinReward = obj.optInt("coinReward", 15).coerceIn(0, 5000)
                     )
                 )
             }

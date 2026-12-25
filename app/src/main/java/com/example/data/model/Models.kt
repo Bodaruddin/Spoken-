@@ -710,6 +710,8 @@ data class PictureVocabChallenge(
     val phonetic: String,
     val clue: String,
     val options: List<String>,
-    val createdBy: String = "System"
+    val createdBy: String = "System",
+    val xpReward: Int = 40,
+    val coinReward: Int = 15
 )
 

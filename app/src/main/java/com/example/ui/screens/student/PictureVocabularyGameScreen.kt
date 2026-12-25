@@ -101,7 +101,9 @@ private data class PictureVocabUiItem(
     val correctWord: String,
     val phonetic: String,
     val clue: String,
-    val options: List<String>
+    val options: List<String>,
+    val xpReward: Int = 40,
+    val coinReward: Int = 15
 )
 
 private const val PICTURE_VOCAB_ROUND_SIZE = 10
@@ -246,7 +248,9 @@ fun PictureVocabGame(
                     correctWord = it.word,
                     phonetic = it.phonetic,
                     clue = it.clue,
-                    options = if (it.options.contains(it.word)) it.options else (it.options + it.word)
+                    options = if (it.options.contains(it.word)) it.options else (it.options + it.word),
+                    xpReward = it.xpReward,
+                    coinReward = it.coinReward
                 )
             }
         } else {
@@ -559,7 +563,7 @@ fun PictureVocabGame(
                             val bannerText = when {
                                 isVerified == true -> {
                                     val phoneticPart = current.phonetic.takeIf { it.isNotBlank() }?.let { "  •  $it" }.orEmpty()
-                                    "Correct! ${current.correctWord}$phoneticPart  (+40 XP)"
+                                    "Correct! ${current.correctWord}$phoneticPart  (+${current.xpReward} XP • +${current.coinReward} Coins)"
                                 }
                                 isVerified == false -> "Not quite right — select another option or tap Clear All to retry."
                                 else -> "Please select an option before verifying your answer."
@@ -724,7 +728,7 @@ fun PictureVocabGame(
                                                     completedItemIds = completedItemIds + current.id
                                                     if (!hasAwarded) {
                                                         hasAwarded = true
-                                                        viewModel.rewardGameWin(40, 15)
+                                                        viewModel.rewardGameWin(current.xpReward, current.coinReward)
                                                     }
                                                     viewModel.speakAudio(current.correctWord)
                                                 }

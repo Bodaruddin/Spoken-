@@ -5216,7 +5216,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         phonetic: String,
         clue: String,
         options: List<String>,
-        createdBy: String
+        createdBy: String,
+        xpReward: Int = 40,
+        coinReward: Int = 15
     ): PictureVocabChallenge {
         val id = "pv_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(8)}"
         val item = PictureVocabChallenge(
@@ -5226,7 +5228,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             phonetic = phonetic.trim().ifBlank { "/${word.trim().lowercase()}/" },
             clue = clue.trim(),
             options = options.map { it.trim() }.filter { it.isNotBlank() },
-            createdBy = createdBy
+            createdBy = createdBy,
+            xpReward = xpReward.coerceIn(0, 5000),
+            coinReward = coinReward.coerceIn(0, 5000)
         )
         _pictureVocabChallenges.update { it + item }
         appPreferences?.savePictureVocabChallenges(_pictureVocabChallenges.value)
@@ -5251,7 +5255,9 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 phonetic = row.phonetic.trim().ifBlank { "/${cleanWord.lowercase()}/" },
                 clue = row.clue.trim(),
                 options = opts,
-                createdBy = createdBy
+                createdBy = createdBy,
+                xpReward = row.xpReward.coerceIn(0, 5000),
+                coinReward = row.coinReward.coerceIn(0, 5000)
             )
         }
         if (newItems.isNotEmpty()) {
@@ -5267,10 +5273,25 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
     }
 
     fun updatePictureVocabChallenge(updated: PictureVocabChallenge) {
+        val sanitized = updated.copy(
+            xpReward = updated.xpReward.coerceIn(0, 5000),
+            coinReward = updated.coinReward.coerceIn(0, 5000)
+        )
         _pictureVocabChallenges.update { list ->
-            list.map { if (it.id == updated.id) updated else it }
+            list.map { if (it.id == sanitized.id) sanitized else it }
         }
         appPreferences?.savePictureVocabChallenges(_pictureVocabChallenges.value)
+    }
+
+    fun updateAllPictureVocabRewards(xpReward: Int, coinReward: Int): List<PictureVocabChallenge> {
+        val safeXp = xpReward.coerceIn(0, 5000)
+        val safeCoins = coinReward.coerceIn(0, 5000)
+        val updatedList = _pictureVocabChallenges.value.map {
+            it.copy(xpReward = safeXp, coinReward = safeCoins)
+        }
+        _pictureVocabChallenges.value = updatedList
+        appPreferences?.savePictureVocabChallenges(updatedList)
+        return updatedList
     }
 
     // Admin: Add Teacher with Security PIN
@@ -6288,14 +6309,31 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
                 "PICTURE_VOCAB" -> {
                     val idx = currentPv.indexOfFirst { it.id == rc.id || (it.word.isNotBlank() && it.word.equals(rc.titleOrWord, ignoreCase = true)) }
+                    val extraJson = if (rc.extraData.trim().startsWith("{")) {
+                        try { org.json.JSONObject(rc.extraData) } catch (_: Exception) { null }
+                    } else null
+                    val parsedPhonetic = extraJson?.optString("phonetic", "")?.ifBlank { null }
+                        ?: rc.extraData.takeIf { it.isNotBlank() && !it.trim().startsWith("{") }
+                        ?: "/${rc.titleOrWord.lowercase()}/"
+                    val parsedXp = (
+                        if (extraJson != null && extraJson.has("xpReward")) extraJson.optInt("xpReward", 40)
+                        else if (rc.correctIndex > 0) rc.correctIndex
+                        else 40
+                    ).coerceIn(0, 5000)
+                    val parsedCoins = (
+                        if (extraJson != null && extraJson.has("coinReward")) extraJson.optInt("coinReward", 15)
+                        else 15
+                    ).coerceIn(0, 5000)
                     val item = PictureVocabChallenge(
                         id = rc.id,
                         emoji = if (rc.category.isNotBlank() && rc.category != "General") rc.category else "🖼️",
                         word = rc.titleOrWord,
-                        phonetic = rc.extraData.ifBlank { "/${rc.titleOrWord.lowercase()}/" },
+                        phonetic = parsedPhonetic,
                         clue = rc.hintOrMeaning,
                         options = if (rc.options.isNotEmpty()) rc.options else listOf(rc.titleOrWord),
-                        createdBy = rc.createdBy
+                        createdBy = rc.createdBy,
+                        xpReward = parsedXp,
+                        coinReward = parsedCoins
                     )
                     if (idx >= 0) {
                         currentPv[idx] = item

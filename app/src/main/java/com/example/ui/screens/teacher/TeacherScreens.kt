@@ -1813,7 +1813,10 @@ data class ActiveEditingChallenge(
     val field3: String = "",
     val field4: String = "",
     val field5: String = "",
-    val onSave: (f1: String, f2: String, f3: String, f4: String, f5: String) -> Unit
+    val field6: String = "",
+    val field7: String = "",
+    val onSaveWithExtras: ((f1: String, f2: String, f3: String, f4: String, f5: String, f6: String, f7: String) -> Unit)? = null,
+    val onSave: (f1: String, f2: String, f3: String, f4: String, f5: String) -> Unit = { _, _, _, _, _ -> }
 )
 
 @Composable
@@ -3804,11 +3807,20 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                 }
             }
             GameCategoryFilter.PICTURE_VOCAB -> {
+                item(key = "picture_vocab_rewards_settings") {
+                    PictureVocabRewardSettingsCard(
+                        items = pictureVocabs,
+                        onApplyToAll = { xp, coins ->
+                            val count = viewModel.updateAllPictureVocabRewards(xp, coins)
+                            statusMsg = "Updated rewards to +$xp XP & +$coins Coins for all $count Picture Vocabulary items!"
+                        }
+                    )
+                }
                 itemsIndexed(filteredPictureVocabs) { index, item ->
                     GameItemCard(
                         title = "${item.emoji} ${item.word}",
                         subtitle = "${item.phonetic} • ${item.clue}",
-                        tag = "Options: ${item.options.joinToString(", ")}",
+                        tag = "+${item.xpReward} XP • +${item.coinReward} Coins • ${item.options.joinToString(", ")}",
                         createdBy = item.createdBy,
                         index = index,
                         onPlayAudio = { viewModel.speakAudio(item.word) },
@@ -3821,10 +3833,24 @@ fun TeacherGameCreator(viewModel: MainViewModel, modifier: Modifier = Modifier) 
                                 field3 = item.phonetic,
                                 field4 = item.clue,
                                 field5 = item.options.joinToString(", "),
-                                onSave = { f1, f2, f3, f4, f5 ->
+                                field6 = item.xpReward.toString(),
+                                field7 = item.coinReward.toString(),
+                                onSaveWithExtras = { f1, f2, f3, f4, f5, f6, f7 ->
                                     val opts = f5.split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(f1) }
-                                    viewModel.updatePictureVocabChallenge(item.copy(word = f1, emoji = f2, phonetic = f3, clue = f4, options = opts))
-                                    statusMsg = "Updated picture vocabulary item '${f1}'!"
+                                    val xp = f6.trim().toIntOrNull()?.coerceIn(0, 5000) ?: item.xpReward
+                                    val coins = f7.trim().toIntOrNull()?.coerceIn(0, 5000) ?: item.coinReward
+                                    viewModel.updatePictureVocabChallenge(
+                                        item.copy(
+                                            word = f1.trim(),
+                                            emoji = f2.trim().ifBlank { "🖼️" },
+                                            phonetic = f3.trim(),
+                                            clue = f4.trim(),
+                                            options = opts,
+                                            xpReward = xp,
+                                            coinReward = coins
+                                        )
+                                    )
+                                    statusMsg = "Updated '${f1.trim()}' (+$xp XP • +$coins Coins)!"
                                 }
                             )
                         },
@@ -4663,6 +4689,110 @@ fun GameItemCard(
 
 // Universal Edit Challenge Dialog
 @Composable
+fun PictureVocabRewardSettingsCard(
+    items: List<PictureVocabChallenge>,
+    onApplyToAll: (xp: Int, coins: Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val defaultXp = items.firstOrNull()?.xpReward ?: 40
+    val defaultCoins = items.firstOrNull()?.coinReward ?: 15
+    var xpInput by remember(defaultXp) { mutableStateOf(defaultXp.toString()) }
+    var coinInput by remember(defaultCoins) { mutableStateOf(defaultCoins.toString()) }
+
+    val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = Color.White.copy(alpha = 0.9f),
+        focusedBorderColor = PastelTokens.RoyalPurple,
+        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+        focusedTextColor = PastelTokens.DeepIndigoText,
+        unfocusedTextColor = PastelTokens.DeepIndigoText,
+        focusedLabelColor = PastelTokens.RoyalPurple,
+        unfocusedLabelColor = PastelTokens.MidVioletText,
+        cursorColor = PastelTokens.RoyalPurple
+    )
+
+    PastelGlassCard(
+        shape = RoundedCornerShape(20.dp),
+        borderColor = PastelTokens.SoftViolet.copy(alpha = 0.5f),
+        modifier = modifier.fillMaxWidth().testTag("picture_vocab_reward_settings_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("🏆", fontSize = 20.sp)
+                Column {
+                    Text(
+                        "Picture Vocabulary Rewards",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp,
+                        color = PastelTokens.DeepIndigoText
+                    )
+                    Text(
+                        "Set XP and Coins awarded per correct picture (applies to all ${items.size} items)",
+                        fontSize = 11.sp,
+                        color = PastelTokens.MidVioletText
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = xpInput,
+                    onValueChange = { v -> xpInput = v.filter { it.isDigit() }.take(4) },
+                    label = { Text("XP", color = PastelTokens.MidVioletText) },
+                    singleLine = true,
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
+                    modifier = Modifier.weight(1f).testTag("picture_vocab_global_xp_input")
+                )
+                OutlinedTextField(
+                    value = coinInput,
+                    onValueChange = { v -> coinInput = v.filter { it.isDigit() }.take(4) },
+                    label = { Text("Coins", color = PastelTokens.MidVioletText) },
+                    singleLine = true,
+                    textStyle = fieldStyle,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                    ),
+                    modifier = Modifier.weight(1f).testTag("picture_vocab_global_coin_input")
+                )
+                Button(
+                    onClick = {
+                        val xp = xpInput.toIntOrNull()?.coerceIn(0, 5000) ?: 40
+                        val coins = coinInput.toIntOrNull()?.coerceIn(0, 5000) ?: 15
+                        onApplyToAll(xp, coins)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = PastelTokens.RoyalPurple,
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = items.isNotEmpty(),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("picture_vocab_apply_rewards_btn")
+                ) {
+                    Text("Apply All", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun EditGameChallengeDialog(
     editing: ActiveEditingChallenge,
     onDismiss: () -> Unit,
@@ -4673,6 +4803,8 @@ fun EditGameChallengeDialog(
     var f3 by remember { mutableStateOf(editing.field3) }
     var f4 by remember { mutableStateOf(editing.field4) }
     var f5 by remember { mutableStateOf(editing.field5) }
+    var f6 by remember { mutableStateOf(editing.field6.ifBlank { "40" }) }
+    var f7 by remember { mutableStateOf(editing.field7.ifBlank { "15" }) }
 
     val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -4749,6 +4881,32 @@ fun EditGameChallengeDialog(
                         OutlinedTextField(value = f3, onValueChange = { f3 = it }, label = { Text("Phonetic Guide (e.g. /ˈtel.ɪ.skəʊp/)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f4, onValueChange = { f4 = it }, label = { Text("Clue / Definition", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = f5, onValueChange = { f5 = it }, label = { Text("Options (comma separated, must include target word)", color = PastelTokens.MidVioletText) }, textStyle = fieldStyle, colors = fieldColors, modifier = Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = f6,
+                                onValueChange = { v -> f6 = v.filter { it.isDigit() }.take(4) },
+                                label = { Text("XP Reward", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_picture_vocab_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = f7,
+                                onValueChange = { v -> f7 = v.filter { it.isDigit() }.take(4) },
+                                label = { Text("Coin Reward", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("edit_picture_vocab_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.ENGLISH_ADVENTURE -> {
                         Text("Manage English Adventure missions directly from the world cards.", color = PastelTokens.MidVioletText)
@@ -4759,7 +4917,12 @@ fun EditGameChallengeDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    editing.onSave(f1, f2, f3, f4, f5)
+                    val extrasSaver = editing.onSaveWithExtras
+                    if (extrasSaver != null) {
+                        extrasSaver(f1, f2, f3, f4, f5, f6, f7)
+                    } else {
+                        editing.onSave(f1, f2, f3, f4, f5)
+                    }
                     onSaved()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
@@ -10474,6 +10637,8 @@ fun CreateGameChallengeDialog(
     var field3 by remember { mutableStateOf("") }
     var field4 by remember { mutableStateOf("") }
     var field5 by remember { mutableStateOf("") }
+    var pvXpInput by remember { mutableStateOf("40") }
+    var pvCoinInput by remember { mutableStateOf("15") }
     var correctIndex by remember { mutableIntStateOf(0) }
     var addedSentencesCount by remember { mutableIntStateOf(0) }
 
@@ -10880,6 +11045,34 @@ fun CreateGameChallengeDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = pvXpInput,
+                                onValueChange = { v -> pvXpInput = v.filter { it.isDigit() }.take(4) },
+                                label = { Text("XP Reward (e.g. 40)", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_picture_vocab_xp_input")
+                            )
+                            OutlinedTextField(
+                                value = pvCoinInput,
+                                onValueChange = { v -> pvCoinInput = v.filter { it.isDigit() }.take(4) },
+                                label = { Text("Coin Reward (e.g. 15)", color = PastelTokens.MidVioletText) },
+                                singleLine = true,
+                                textStyle = fieldStyle,
+                                colors = fieldColors,
+                                shape = RoundedCornerShape(12.dp),
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                                ),
+                                modifier = Modifier.weight(1f).testTag("create_picture_vocab_coin_input")
+                            )
+                        }
                     }
                     GameCategoryFilter.ENGLISH_ADVENTURE -> {
                         OutlinedTextField(
@@ -11011,7 +11204,9 @@ fun CreateGameChallengeDialog(
                                     phonetic = field3.ifBlank { "/${field1.trim().lowercase()}/" }.trim(),
                                     clue = field4.ifBlank { "Visual object recognition challenge" }.trim(),
                                     options = opts,
-                                    createdBy = authorName
+                                    createdBy = authorName,
+                                    xpReward = pvXpInput.toIntOrNull()?.coerceIn(0, 5000) ?: 40,
+                                    coinReward = pvCoinInput.toIntOrNull()?.coerceIn(0, 5000) ?: 15
                                 )
                                 onCreated()
                             }

@@ -82,11 +82,13 @@ sealed interface ParsedGameImportRow {
         val emoji: String,
         val phonetic: String,
         val clue: String,
-        val options: List<String>
+        val options: List<String>,
+        val xpReward: Int = 40,
+        val coinReward: Int = 15
     ) : ParsedGameImportRow {
         override val previewTitle: String get() = "$emoji $word"
         override val previewSubtitle: String get() = "$phonetic • $clue"
-        override val previewBadge: String get() = "${options.size} Options"
+        override val previewBadge: String get() = "+$xpReward XP • +$coinReward Coins"
     }
 
     data class GrammarChallengeRow(
@@ -571,6 +573,8 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
         var phoneticCol = 2
         var clueCol = 3
         var optionsCol = 4
+        var xpCol = -1
+        var coinCol = -1
 
         val dataRows = if (hasHeader) {
             val offset = if (isSerialHeader(firstRow.firstOrNull() ?: "")) 1 else 0
@@ -587,6 +591,8 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
                     h.contains("phonetic") || h.contains("ipa") -> phoneticCol = idx
                     h.contains("clue") || h.contains("hint") || h.contains("meaning") || h.contains("def") -> clueCol = idx
                     h.contains("option") || h.contains("choice") -> optionsCol = idx
+                    h == "xp" || h.contains("xp reward") || h.contains("xp_reward") -> xpCol = idx
+                    h.contains("coin") -> coinCol = idx
                 }
             }
             table.drop(1)
@@ -603,7 +609,7 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
             val clue = cells.getOrNull(clueCol)?.trim()?.ifBlank { "Visual vocabulary recognition challenge" }
                 ?: "Visual vocabulary recognition challenge"
 
-            val rawOptList = if (cells.size > optionsCol + 1) {
+            val rawOptList = if (cells.size > optionsCol + 1 && xpCol == -1 && coinCol == -1) {
                 // Teacher placed options across separate columns
                 cells.drop(optionsCol).map { it.trim() }.filter { it.isNotBlank() }
             } else {
@@ -619,12 +625,21 @@ Stage Confidence Peak,Deliver a short self-introduction with steady rhythm,Hello
                     if (list.size >= 2) list else listOf(word, "Notebook", "Compass", "Lantern").distinct()
                 }
 
+            val xpReward = if (xpCol >= 0) {
+                cells.getOrNull(xpCol)?.trim()?.toIntOrNull()?.coerceIn(0, 5000) ?: 40
+            } else 40
+            val coinReward = if (coinCol >= 0) {
+                cells.getOrNull(coinCol)?.trim()?.toIntOrNull()?.coerceIn(0, 5000) ?: 15
+            } else 15
+
             ParsedGameImportRow.PictureVocabRow(
                 word = word,
                 emoji = emoji,
                 phonetic = phonetic,
                 clue = clue,
-                options = options
+                options = options,
+                xpReward = xpReward,
+                coinReward = coinReward
             )
         }
     }
