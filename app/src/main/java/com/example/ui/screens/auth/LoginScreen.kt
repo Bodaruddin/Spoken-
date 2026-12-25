@@ -107,7 +107,7 @@ fun LoginScreen(
     // Academic Classes from Repository (kept fresh from Supabase)
     val academicClasses by viewModel.academicClasses.collectAsState()
     LaunchedEffect(Unit) {
-        viewModel.refreshAcademicClassesFromCloud(force = true)
+        viewModel.refreshAcademicClassesFromCloud(force = false)
     }
     LaunchedEffect(authMode) {
         if (authMode == AuthMode.CREATE_ACCOUNT) {

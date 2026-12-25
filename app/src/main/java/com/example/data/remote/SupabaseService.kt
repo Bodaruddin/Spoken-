@@ -172,6 +172,67 @@ class SupabaseService {
             !cleanKey.contains("your-anon-key", ignoreCase = true)
     }
 
+    /**
+     * Lightweight ~40-byte table change probe using PostgREST `Prefer: count=exact` and `limit=1`.
+     * Returns "<totalCount>|<newestKey>" or null if unavailable (caller fails open safely).
+     */
+    suspend fun fetchTableSignature(
+        tablePathWithFilter: String,
+        keyColumn: String = "id",
+        orderParam: String? = "id.desc"
+    ): String? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val sep = if (tablePathWithFilter.contains("?")) "&" else "?"
+        val baseUrl = cleanRestBaseUrl()
+        val candidates = buildList {
+            if (!orderParam.isNullOrBlank()) {
+                add("$baseUrl/rest/v1/$tablePathWithFilter${sep}select=$keyColumn&order=$orderParam&limit=1")
+            }
+            add("$baseUrl/rest/v1/$tablePathWithFilter${sep}select=$keyColumn&limit=1")
+        }
+        for (url in candidates) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "count=exact")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val contentRange = resp.header("Content-Range").orEmpty()
+                        val totalCount = contentRange.substringAfter("/", "").trim().takeIf {
+                            it.isNotEmpty() && it != "*"
+                        } ?: "?"
+                        val body = resp.body?.string().orEmpty().ifBlank { "[]" }
+                        val arr = JSONArray(body)
+                        val topVal = if (arr.length() > 0) {
+                            val obj = arr.optJSONObject(0)
+                            obj?.optString(keyColumn.substringBefore(",").trim(), "").orEmpty()
+                        } else {
+                            ""
+                        }
+                        val secondaryVal = if (arr.length() > 0 && keyColumn.contains(",")) {
+                            val secondCol = keyColumn.substringAfter(",").trim()
+                            arr.optJSONObject(0)?.optString(secondCol, "").orEmpty()
+                        } else {
+                            ""
+                        }
+                        if (totalCount != "?" || arr.length() == 0) {
+                            return@withContext "$totalCount|$topVal|$secondaryVal"
+                        }
+                    } else if (resp.code != 400) {
+                        return@withContext null
+                    }
+                }
+            } catch (_: Exception) {
+                return@withContext null
+            }
+        }
+        null
+    }
+
     internal fun normalizeSupabaseUrl(raw: String): String {
         return com.example.util.SecurityUtils.validateSupabaseEndpointUrl(raw).getOrDefault("")
     }
@@ -827,15 +888,15 @@ class SupabaseService {
         }
     }
 
-    suspend fun fetchStudents(): List<StudentManagementInfo> = withContext(Dispatchers.IO) {
+    suspend fun fetchStudents(includePrivateFields: Boolean = true): List<StudentManagementInfo> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<StudentManagementInfo>()
         try {
-            // Best-effort fetch of progress records so XP / speaking scores stay accurate across devices
+            // Narrow select on student_progress to avoid downloading unused columns
             val progressByKey = mutableMapOf<String, Pair<Int, Int>>()
             try {
                 val progReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/student_progress?select=*&limit=1000")
+                    .url("$supabaseUrl/rest/v1/student_progress?select=student_id,xp_points,speaking_score&limit=500")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -856,8 +917,13 @@ class SupabaseService {
                 }
             } catch (_: Exception) {}
 
+            val studentSelect = if (includePrivateFields) {
+                "id,name,email,batch,security_pin,is_active,xp_points,created_at"
+            } else {
+                "id,name,batch,is_active,xp_points,created_at"
+            }
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/students?select=*&limit=1000")
+                .url("$supabaseUrl/rest/v1/students?select=$studentSelect&limit=500")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -881,12 +947,17 @@ class SupabaseService {
         list
     }
 
-    suspend fun fetchTeachers(): List<User> = withContext(Dispatchers.IO) {
+    suspend fun fetchTeachers(includePrivateFields: Boolean = true): List<User> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<User>()
         try {
+            val teacherSelect = if (includePrivateFields) {
+                "id,name,email,department,security_pin,is_active,created_at"
+            } else {
+                "id,name,department,is_active,created_at"
+            }
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/teachers?select=*&limit=1000")
+                .url("$supabaseUrl/rest/v1/teachers?select=$teacherSelect&limit=200")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -1385,16 +1456,22 @@ class SupabaseService {
         allOk
     }
 
-    suspend fun fetchDeletedEntityTombstones(): Set<String> = withContext(Dispatchers.IO) {
-        fetchDeletedTombstoneTimestamps().keys
+    suspend fun fetchDeletedEntityTombstones(prefixFilter: String? = null): Set<String> = withContext(Dispatchers.IO) {
+        fetchDeletedTombstoneTimestamps(prefixFilter).keys
     }
 
-    suspend fun fetchDeletedTombstoneTimestamps(): Map<String, Long> = withContext(Dispatchers.IO) {
+    suspend fun fetchDeletedTombstoneTimestamps(prefixFilter: String? = null): Map<String, Long> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyMap()
         val result = mutableMapOf<String, Long>()
         try {
+            val prefixQuery = if (!prefixFilter.isNullOrBlank()) {
+                "&target_phrase=like.${encodeQueryParam("${prefixFilter.trim()}*")}"
+            } else {
+                ""
+            }
+            val limit = if (!prefixFilter.isNullOrBlank()) 200 else 500
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC&select=target_phrase,created_at&limit=2000")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC$prefixQuery&select=target_phrase,created_at&order=created_at.desc&limit=$limit")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -1620,9 +1697,10 @@ class SupabaseService {
         val seenIds = mutableSetOf<String>()
 
         // 1. Primary assignments table
+        var primarySucceeded = false
         try {
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/assignments?select=*")
+                .url("$supabaseUrl/rest/v1/assignments?select=id,title,teacher_name,batch,due_date,instructions,max_points&limit=300")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -1630,6 +1708,7 @@ class SupabaseService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
+                    primarySucceeded = true
                     val body = response.body?.string() ?: ""
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
@@ -1659,45 +1738,47 @@ class SupabaseService {
             Log.e("SupabaseService", "Error fetching primary assignments: ${e.message}")
         }
 
-        // 2. Fallback channel in speaking_evaluations
-        try {
-            val fbReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.ASSIGNMENT_SYNC&select=*")
-                .addHeader("apikey", supabaseAnonKey)
-                .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .get()
-                .build()
+        // 2. Fallback channel ONLY if primary table failed or returned empty (avoids 2x egress)
+        if (!primarySucceeded || list.isEmpty()) {
+            try {
+                val fbReq = Request.Builder()
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.ASSIGNMENT_SYNC&select=target_phrase,spoken_text,feedback&limit=300")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
 
-            client.newCall(fbReq).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: ""
-                    val jsonArray = JSONArray(body)
-                    for (i in 0 until jsonArray.length()) {
-                        val row = jsonArray.getJSONObject(i)
-                        val targetId = row.optString("target_phrase", "")
-                        val feedback = row.optString("feedback", "")
-                        if (targetId.isNotBlank() && targetId !in seenIds) {
-                            val obj = try { JSONObject(feedback) } catch (_: Exception) { JSONObject() }
-                            list.add(
-                                Assignment(
-                                    id = targetId,
-                                    title = obj.optString("title", row.optString("spoken_text", "Assignment")),
-                                    teacherName = obj.optString("teacher_name", "Faculty Instructor"),
-                                    batch = obj.optString("batch", AcademicClasses.DEFAULT_CLASS),
-                                    dueDate = obj.optString("due_date", "In 3 Days"),
-                                    instructions = obj.optString("instructions", ""),
-                                    topicType = "Speaking & Academic",
-                                    maxPoints = obj.optInt("max_points", 100),
-                                    submissionsCount = 0,
-                                    totalAssigned = 25
+                client.newCall(fbReq).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string() ?: ""
+                        val jsonArray = JSONArray(body)
+                        for (i in 0 until jsonArray.length()) {
+                            val row = jsonArray.getJSONObject(i)
+                            val targetId = row.optString("target_phrase", "")
+                            val feedback = row.optString("feedback", "")
+                            if (targetId.isNotBlank() && targetId !in seenIds) {
+                                val obj = try { JSONObject(feedback) } catch (_: Exception) { JSONObject() }
+                                list.add(
+                                    Assignment(
+                                        id = targetId,
+                                        title = obj.optString("title", row.optString("spoken_text", "Assignment")),
+                                        teacherName = obj.optString("teacher_name", "Faculty Instructor"),
+                                        batch = obj.optString("batch", AcademicClasses.DEFAULT_CLASS),
+                                        dueDate = obj.optString("due_date", "In 3 Days"),
+                                        instructions = obj.optString("instructions", ""),
+                                        topicType = "Speaking & Academic",
+                                        maxPoints = obj.optInt("max_points", 100),
+                                        submissionsCount = 0,
+                                        totalAssigned = 25
+                                    )
                                 )
-                            )
-                            seenIds.add(targetId)
+                                seenIds.add(targetId)
+                            }
                         }
                     }
                 }
-            }
-        } catch (_: Exception) {}
+            } catch (_: Exception) {}
+        }
 
         list
     }
@@ -1834,12 +1915,13 @@ class SupabaseService {
         val maxPages = 5
 
         // 1. Primary vocabulary_words table (paginated to support >1000 uploaded words)
+        var primarySucceeded = false
         try {
             for (page in 0 until maxPages) {
                 val start = page * pageSize
                 val end = start + pageSize - 1
                 val request = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/vocabulary_words?select=*&order=id.asc")
+                    .url("$supabaseUrl/rest/v1/vocabulary_words?select=id,word,phonetic,part_of_speech,meaning,example_sentence,category,is_favorite,is_mastered,assamese_meaning,assamese_transliteration,syllables,coaching_tip,added_by_teacher&order=id.asc")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Range-Unit", "items")
@@ -1850,6 +1932,7 @@ class SupabaseService {
                 var pageCount = 0
                 client.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
+                        primarySucceeded = true
                         val body = response.body?.string() ?: ""
                         if (body.trim().startsWith("[")) {
                             val jsonArray = JSONArray(body)
@@ -1883,6 +1966,7 @@ class SupabaseService {
                             }
                         }
                     } else if (response.code == 416) {
+                        primarySucceeded = true
                         pageCount = 0
                     }
                 }
@@ -1892,13 +1976,16 @@ class SupabaseService {
             Log.e("SupabaseService", "Primary vocabulary_words fetch notice: ${e.message}")
         }
 
-        // 2. Also fetch from speaking_evaluations sync channel (paginated)
+        // 2. Fallback channel ONLY if primary failed or returned empty (prevents 2x huge vocab egress!)
+        if (primarySucceeded && list.isNotEmpty()) {
+            return@withContext list
+        }
         try {
             for (page in 0 until maxPages) {
                 val start = page * pageSize
                 val end = start + pageSize - 1
                 val fbReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.VOCABULARY_SYNC&select=*")
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.VOCABULARY_SYNC&select=target_phrase,feedback")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Range-Unit", "items")
@@ -2261,13 +2348,14 @@ class SupabaseService {
         val pageSize = 1000
 
         // 1. First fetch from dedicated game_challenges table with pagination
+        var primarySucceeded = false
         try {
             var offset = 0
             var useOrder = true
             while (true) {
                 val orderParam = if (useOrder) "&order=id.asc" else ""
                 val request = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/game_challenges?select=*$orderParam&limit=$pageSize&offset=$offset")
+                    .url("$supabaseUrl/rest/v1/game_challenges?select=id,type,title_or_word,hint_or_meaning,category,options,correct_index,extra_data,created_by$orderParam&limit=$pageSize&offset=$offset")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -2277,6 +2365,7 @@ class SupabaseService {
                 var shouldRetryWithoutOrder = false
                 client.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {
+                        primarySucceeded = true
                         val body = response.body?.string() ?: "[]"
                         val jsonArray = JSONArray(body)
                         fetchedPageCount = jsonArray.length()
@@ -2321,14 +2410,17 @@ class SupabaseService {
             Log.w("SupabaseService", "fetchGameChallenges primary error: ${e.message}")
         }
 
-        // 2. Query fallback channel in speaking_evaluations with pagination
+        // 2. Fallback channel ONLY if primary failed or returned empty (avoids 2x huge challenge egress!)
+        if (primarySucceeded && list.isNotEmpty()) {
+            return@withContext list
+        }
         try {
             var offset = 0
             var useOrder = true
             while (true) {
                 val orderParam = if (useOrder) "&order=id.asc" else ""
                 val fallbackReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&select=*$orderParam&limit=$pageSize&offset=$offset")
+                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&select=target_phrase,spoken_text,feedback,overall_score$orderParam&limit=$pageSize&offset=$offset")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .get()
@@ -2711,9 +2803,10 @@ class SupabaseService {
         val seenIds = mutableSetOf<String>()
 
         // 1. Try dedicated pronunciation_drills table
+        var primarySucceeded = false
         try {
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/pronunciation_drills?select=*")
+                .url("$supabaseUrl/rest/v1/pronunciation_drills?select=id,word_or_sentence,ipa_phonetic,audio_focus,difficulty,tips&limit=500")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -2721,6 +2814,7 @@ class SupabaseService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
+                    primarySucceeded = true
                     val body = response.body?.string() ?: ""
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
@@ -2744,10 +2838,13 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
-        // 2. Query speaking_evaluations sync channel
+        // 2. Fallback channel ONLY if primary failed or returned empty
+        if (primarySucceeded && list.isNotEmpty()) {
+            return@withContext list
+        }
         try {
             val fbReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DRILL_SYNC&select=*")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.DRILL_SYNC&select=target_phrase,spoken_text,feedback&limit=500")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -2946,9 +3043,11 @@ class SupabaseService {
         val seenIds = mutableSetOf<String>()
 
         // 1. Try dedicated table
+        var primarySucceeded = false
+        var primaryHasMetadata = true
         try {
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_prompts?select=*&limit=500")
+                .url("$supabaseUrl/rest/v1/speaking_prompts?select=*&limit=300")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -2956,12 +3055,19 @@ class SupabaseService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
+                    primarySucceeded = true
                     val body = response.body?.string() ?: ""
                     val jsonArray = JSONArray(body)
                     for (i in 0 until jsonArray.length()) {
                         val obj = jsonArray.getJSONObject(i)
                         val id = obj.optString("id", "")
                         if (id.isNotBlank()) {
+                            if (!obj.has("milestone_turns") && !obj.has("milestoneTurns")) {
+                                primaryHasMetadata = false
+                            }
+                            if (!obj.has("week_number") && !obj.has("weekNumber")) {
+                                primaryHasMetadata = false
+                            }
                             val kwArr = obj.optJSONArray("keywords")
                             val kwList = mutableListOf<String>()
                             if (kwArr != null) {
@@ -2990,10 +3096,13 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
-        // 2. Query speaking_evaluations sync channel
+        // 2. Skip fallback channel when primary succeeded with metadata columns
+        if (primarySucceeded && list.isNotEmpty() && primaryHasMetadata) {
+            return@withContext list
+        }
         try {
             val fbReq = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.PROMPT_SYNC&select=*&limit=500")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.PROMPT_SYNC&select=target_phrase,feedback&limit=300")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -3460,7 +3569,7 @@ class SupabaseService {
         val newestTimestamp = mutableMapOf<String, String>()
         try {
             val req = Request.Builder()
-                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.AVATAR_SYNC&select=target_phrase,feedback,created_at&limit=1000")
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.AVATAR_SYNC&select=target_phrase,feedback,created_at&order=created_at.desc&limit=300")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -3920,9 +4029,11 @@ class SupabaseService {
         }
 
         // 1. Try primary exams table
+        var primarySucceeded = false
+        var primaryHasScheduleCols = true
         try {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/exams?select=*&limit=500")
+                .url("$supabaseUrl/rest/v1/exams?select=*&limit=200")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -3930,10 +4041,15 @@ class SupabaseService {
 
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
+                    primarySucceeded = true
                     val body = resp.body?.string() ?: ""
                     val array = JSONArray(body)
                     for (i in 0 until array.length()) {
-                        val exam = parseExamJson(array.getJSONObject(i))
+                        val obj = array.getJSONObject(i)
+                        if (!obj.has("available_from_millis") && !obj.has("availableFromMillis")) {
+                            primaryHasScheduleCols = false
+                        }
+                        val exam = parseExamJson(obj)
                         if (exam != null && seenIds.add(exam.id)) {
                             list.add(exam)
                         }
@@ -3942,10 +4058,13 @@ class SupabaseService {
             }
         } catch (_: Exception) {}
 
-        // 2. Query fallback channel in speaking_evaluations (also carries schedule window metadata)
+        // 2. Skip fallback channel when primary exams table already contains schedule metadata
+        if (primarySucceeded && list.isNotEmpty() && primaryHasScheduleCols) {
+            return@withContext list
+        }
         try {
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.EXAM_SYNC&select=*&limit=500")
+                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.EXAM_SYNC&select=target_phrase,feedback&limit=200")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .get()
@@ -4202,7 +4321,10 @@ class SupabaseService {
         saved
     }
 
-    suspend fun fetchExamSubmissions(): List<ExamSubmission> = withContext(Dispatchers.IO) {
+    suspend fun fetchExamSubmissions(
+        studentIdFilter: String? = null,
+        studentNameFilter: String? = null
+    ): List<ExamSubmission> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<ExamSubmission>()
         val seenIds = mutableSetOf<String>()
@@ -4281,23 +4403,47 @@ class SupabaseService {
             return null
         }
 
+        val cleanStudentId = studentIdFilter?.trim().orEmpty().replace(Regex("[,()]"), "")
+        val cleanStudentName = studentNameFilter?.trim().orEmpty().replace(Regex("[,()]"), "")
+        val hasStudentScope = cleanStudentId.isNotBlank() || cleanStudentName.isNotBlank()
+        val primaryScopeFilter = when {
+            cleanStudentId.isNotBlank() && cleanStudentName.isNotBlank() ->
+                "&or=(student_id.eq.${encodeQueryParam(cleanStudentId)},student_name.ilike.${encodeQueryParam(cleanStudentName)})"
+            cleanStudentId.isNotBlank() -> "&student_id=eq.${encodeQueryParam(cleanStudentId)}"
+            cleanStudentName.isNotBlank() -> "&student_name=ilike.${encodeQueryParam(cleanStudentName)}"
+            else -> ""
+        }
+        val rowLimit = if (hasStudentScope) 100 else 250
+
+        var primarySucceeded = false
+        var primaryHasGradingCol = true
         try {
             val array = getJsonArrayWithFallback(
-                primaryUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*&order=completed_at.desc.nullslast&limit=500",
-                fallbackUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*&limit=500"
+                primaryUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*$primaryScopeFilter&order=completed_at.desc.nullslast&limit=$rowLimit",
+                fallbackUrl = "$supabaseUrl/rest/v1/exam_submissions?select=*$primaryScopeFilter&limit=$rowLimit"
             )
             if (array != null) {
+                primarySucceeded = true
                 for (i in 0 until array.length()) {
-                    val sub = parseSubJson(array.getJSONObject(i))
+                    val obj = array.getJSONObject(i)
+                    if (!obj.has("grading_status") && !obj.has("gradingStatus")) {
+                        primaryHasGradingCol = false
+                    }
+                    val sub = parseSubJson(obj)
                     if (sub != null && seenIds.add(sub.id)) list.add(sub)
                 }
             }
         } catch (_: Exception) {}
 
+        // Only pull fallback channel when primary failed, returned empty, or lacked grading_status column
+        // (For scoped student reads, we only check SUBMISSION_SYNC if primary missed rows/columns.)
+        if (primarySucceeded && primaryHasGradingCol && (list.isNotEmpty() || !hasStudentScope)) {
+            return@withContext list
+        }
         try {
             val array = getJsonArrayWithFallback(
-                primaryUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=*&order=created_at.desc&limit=500",
-                fallbackUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=*&limit=500"
+                primaryUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=target_phrase,spoken_text,feedback&order=created_at.desc&limit=$rowLimit",
+                fallbackUrl = "$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.SUBMISSION_SYNC&select=target_phrase,spoken_text,feedback&limit=$rowLimit"
             )
             if (array != null) {
                 for (i in 0 until array.length()) {

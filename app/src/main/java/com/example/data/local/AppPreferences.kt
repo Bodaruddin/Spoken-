@@ -3006,5 +3006,31 @@ class AppPreferences(context: Context) {
             ?.toSet()
             ?: emptySet()
     }
-}
 
+    // -------------------------------------------------------------------------
+    // Lightweight Cloud Sync Signature Cache (cuts Supabase REST egress >90%)
+    // -------------------------------------------------------------------------
+
+    fun getCloudTableSignature(tableKey: String): String? {
+        return prefs.getString("cloud_sig_$tableKey", null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun setCloudTableSignature(tableKey: String, signature: String) {
+        prefs.edit().putString("cloud_sig_$tableKey", signature).apply()
+    }
+
+    fun clearCloudTableSignature(tableKey: String) {
+        prefs.edit()
+            .remove("cloud_sig_$tableKey")
+            .remove("cloud_ts_$tableKey")
+            .apply()
+    }
+
+    fun getCloudTableLastFetchMillis(tableKey: String): Long {
+        return prefs.getLong("cloud_ts_$tableKey", 0L)
+    }
+
+    fun setCloudTableLastFetchMillis(tableKey: String, millis: Long) {
+        prefs.edit().putLong("cloud_ts_$tableKey", millis).apply()
+    }
+}

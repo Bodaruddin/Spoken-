@@ -126,7 +126,7 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     var showCohortDropdown by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.syncWithSupabase()
+        viewModel.triggerCloudSync(force = false)
     }
 
     val cohortOptions = remember(academicClasses) {

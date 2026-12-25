@@ -122,7 +122,7 @@ fun AdminDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     var showScopeDropdown by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.syncWithSupabase()
+        viewModel.triggerCloudSync(force = false)
     }
 
     val scopeOptions = remember(academicClasses) {

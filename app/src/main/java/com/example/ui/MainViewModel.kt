@@ -126,6 +126,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val submissionUploadMutex = Mutex()
     @Volatile
     private var lastCloudSyncMillis: Long = 0L
+    @Volatile
+    private var lastGameChallengesFetchMillis: Long = 0L
+    @Volatile
+    private var lastExamsFetchMillis: Long = 0L
 
     private val _isSyncingCloud = MutableStateFlow(false)
     val isSyncingCloud: StateFlow<Boolean> = _isSyncingCloud.asStateFlow()
@@ -216,11 +220,44 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val now = System.currentTimeMillis()
-        if (!force && (now - lastCloudSyncMillis < 4_000L || _isSyncingCloud.value)) {
+        val lastPersisted = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
+        val minCooldown = if (hasStaffAuthority()) 2 * 60_000L else 15 * 60_000L
+        if (!force && (now - lastPersisted < minCooldown || _isSyncingCloud.value)) {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            syncWithSupabase()
+            syncWithSupabase(force = force)
+        }
+    }
+
+    private suspend fun shouldPullCloudTable(
+        cacheKey: String,
+        tablePathWithFilter: String,
+        keyColumn: String = "id",
+        orderParam: String? = "id.desc",
+        force: Boolean = false,
+        maxCacheAgeMillis: Long = 6 * 60 * 60_000L
+    ): Pair<Boolean, String?> {
+        if (force) return true to null
+        val now = System.currentTimeMillis()
+        val lastFetch = appPreferences.getCloudTableLastFetchMillis(cacheKey)
+        val cachedSig = appPreferences.getCloudTableSignature(cacheKey)
+        val sig = try {
+            supabaseService.fetchTableSignature(tablePathWithFilter, keyColumn, orderParam)
+        } catch (_: Exception) {
+            null
+        }
+        if (sig != null && cachedSig == sig && (now - lastFetch) < maxCacheAgeMillis) {
+            return false to sig
+        }
+        return true to sig
+    }
+
+    private fun markCloudTableSynced(cacheKey: String, signature: String?) {
+        val now = System.currentTimeMillis()
+        appPreferences.setCloudTableLastFetchMillis(cacheKey, now)
+        if (!signature.isNullOrBlank()) {
+            appPreferences.setCloudTableSignature(cacheKey, signature)
         }
     }
 
@@ -392,17 +429,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun syncWithSupabase() {
+    suspend fun syncWithSupabase(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
         if (!cloudSyncMutex.tryLock()) return
+        val nowStart = System.currentTimeMillis()
+        val isStaff = hasStaffAuthority()
+        val fullCooldownMs = if (isStaff) 2 * 60_000L else 15 * 60_000L
+        val lastFull = maxOf(lastCloudSyncMillis, appPreferences.getCloudTableLastFetchMillis("full_sync"))
+        if (!force && lastFull > 0L && (nowStart - lastFull) < fullCooldownMs) {
+            cloudSyncMutex.unlock()
+            return
+        }
         _isSyncingCloud.value = true
         supabaseService.lastSyncError = null
         try {
             try { flushPendingDeletedTombstones() } catch (_: Exception) { }
-            var remoteDeleted = emptySet<String>()
-            try {
-                remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
-            } catch (_: Exception) { }
             try { flushPendingClassSyncs() } catch (_: Exception) { }
             try { flushPendingTeacherSyncs() } catch (_: Exception) { }
             try { flushPendingStudentSyncs() } catch (_: Exception) { }
@@ -413,9 +454,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try { flushPendingDrillSyncs() } catch (_: Exception) { }
             try { flushPendingGameChallengeSyncs() } catch (_: Exception) { }
             try { flushPendingVocabularySyncs() } catch (_: Exception) { }
-            val remoteClasses = try { supabaseService.fetchAcademicClasses() } catch (_: Exception) { emptyList() }
-            val remoteTeachers = try { supabaseService.fetchTeachers() } catch (_: Exception) { emptyList() }
-            val remoteStudents = try { supabaseService.fetchStudents() } catch (_: Exception) { emptyList() }
+
+            val maxStaticAge = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+            val (pullDeleted, deletedSig) = shouldPullCloudTable(
+                cacheKey = "deleted_tombstones",
+                tablePathWithFilter = "speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC",
+                keyColumn = "target_phrase,created_at",
+                orderParam = "created_at.desc",
+                force = force,
+                maxCacheAgeMillis = maxStaticAge
+            )
+            var remoteDeleted = emptySet<String>()
+            if (pullDeleted) {
+                try {
+                    remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                    markCloudTableSynced("deleted_tombstones", deletedSig)
+                } catch (_: Exception) { }
+            }
+
+            val (pullClasses, classesSig) = shouldPullCloudTable(
+                cacheKey = "academic_classes",
+                tablePathWithFilter = "speaking_evaluations?student_id=eq.ACADEMIC_CLASS_SYNC",
+                keyColumn = "target_phrase,created_at",
+                orderParam = "created_at.desc",
+                force = force,
+                maxCacheAgeMillis = maxStaticAge
+            )
+            val remoteClasses = if (pullClasses) {
+                try {
+                    supabaseService.fetchAcademicClasses().also {
+                        if (it.isNotEmpty()) markCloudTableSynced("academic_classes", classesSig)
+                    }
+                } catch (_: Exception) { emptyList() }
+            } else emptyList()
+
+            val (pullTeachers, teachersSig) = shouldPullCloudTable(
+                cacheKey = "teachers_${if (isStaff) "staff" else "std"}",
+                tablePathWithFilter = "teachers",
+                keyColumn = "id",
+                orderParam = "id.desc",
+                force = force,
+                maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 12 * 60 * 60_000L
+            )
+            val remoteTeachers = if (pullTeachers) {
+                try {
+                    supabaseService.fetchTeachers(includePrivateFields = isStaff).also {
+                        if (it.isNotEmpty()) markCloudTableSynced("teachers_${if (isStaff) "staff" else "std"}", teachersSig)
+                    }
+                } catch (_: Exception) { emptyList() }
+            } else emptyList()
+
+            val (pullStudents, studentsSig) = shouldPullCloudTable(
+                cacheKey = "students_${if (isStaff) "staff" else "std"}",
+                tablePathWithFilter = "students",
+                keyColumn = "id",
+                orderParam = "id.desc",
+                force = force || isStaff,
+                maxCacheAgeMillis = if (isStaff) 5 * 60_000L else 30 * 60_000L
+            )
+            val remoteStudents = if (pullStudents) {
+                try {
+                    supabaseService.fetchStudents(includePrivateFields = isStaff).also {
+                        if (it.isNotEmpty()) markCloudTableSynced("students_${if (isStaff) "staff" else "std"}", studentsSig)
+                    }
+                } catch (_: Exception) { emptyList() }
+            } else emptyList()
+
             val pendingClassNames = appPreferences.getPendingClassSyncs()
             val staleEmailTombstones = mutableSetOf<String>()
             var effectiveDeleted = remoteDeleted
@@ -464,7 +568,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
-            if (hasStaffAuthority()) {
+            if (isStaff && pullClasses) {
                 val remoteLower = remoteClasses.map { it.trim().lowercase(java.util.Locale.US) }.toSet()
                 val defaultsLower = AcademicClasses.DEFAULT_CLASSES.map { it.lowercase(java.util.Locale.US) }.toSet()
                 val localCustomToBackfill = repository.academicClasses.value.filter { cls ->
@@ -501,63 +605,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             try {
-                val remoteAssignments = supabaseService.fetchAssignments()
-                if (remoteAssignments.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteAssignments(remoteAssignments)
-                    }
-                }
-            } catch (_: Exception) { }
-            try {
-                val remoteVocab = supabaseService.fetchVocabularyWords()
-                if (remoteVocab.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteVocabulary(remoteVocab)
-                    }
-                }
-            } catch (_: Exception) { }
-            try {
-                val remoteChallenges = supabaseService.fetchGameChallenges()
-                if (remoteChallenges.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteGameChallenges(remoteChallenges)
-                    }
-                }
-            } catch (_: Exception) { }
-            try {
-                val remoteDrills = supabaseService.fetchPronunciationDrills()
-                if (remoteDrills.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemotePronunciationDrills(remoteDrills)
-                    }
-                }
-            } catch (_: Exception) { }
-            try {
-                val remotePrompts = supabaseService.fetchSpeakingPrompts()
-                if (remotePrompts.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        val previousPrompts = repository.speakingPrompts.value
-                        repository.mergeRemoteSpeakingPrompts(remotePrompts)
-                        val updatedPrompts = repository.speakingPrompts.value
-                        updatedPrompts.forEach { updated ->
-                            val prev = previousPrompts.firstOrNull { it.id == updated.id }
-                            if (prev != null && (
-                                    !prev.title.trim().equals(updated.title.trim(), ignoreCase = true) ||
-                                        !prev.question.trim().equals(updated.question.trim(), ignoreCase = true)
-                                    )
-                            ) {
-                                appPreferences.clearNovaSessionsForTopic(updated.id)
-                            }
+                val (pullAssignments, assignSig) = shouldPullCloudTable(
+                    cacheKey = "assignments",
+                    tablePathWithFilter = "assignments",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = maxStaticAge
+                )
+                if (pullAssignments) {
+                    val remoteAssignments = supabaseService.fetchAssignments()
+                    markCloudTableSynced("assignments", assignSig)
+                    if (remoteAssignments.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteAssignments(remoteAssignments)
                         }
-                        val currentActive = _activeConversationTopic.value
-                        if (currentActive != null) {
-                            val refreshed = updatedPrompts.firstOrNull { it.id == currentActive.id }
-                            if (refreshed != null && refreshed != currentActive) {
-                                _activeConversationTopic.value = refreshed
-                                if (!refreshed.title.trim().equals(currentActive.title.trim(), ignoreCase = true) ||
-                                    !refreshed.question.trim().equals(currentActive.question.trim(), ignoreCase = true)
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val (pullVocab, vocabSig) = shouldPullCloudTable(
+                    cacheKey = "vocabulary_words",
+                    tablePathWithFilter = "vocabulary_words",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 12 * 60 * 60_000L
+                )
+                if (pullVocab) {
+                    val remoteVocab = supabaseService.fetchVocabularyWords()
+                    markCloudTableSynced("vocabulary_words", vocabSig)
+                    if (remoteVocab.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteVocabulary(remoteVocab)
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val (pullChallenges, chalSig) = shouldPullCloudTable(
+                    cacheKey = "game_challenges",
+                    tablePathWithFilter = "game_challenges",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                )
+                if (pullChallenges) {
+                    val remoteChallenges = supabaseService.fetchGameChallenges()
+                    markCloudTableSynced("game_challenges", chalSig)
+                    lastGameChallengesFetchMillis = System.currentTimeMillis()
+                    if (remoteChallenges.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteGameChallenges(remoteChallenges)
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val (pullDrills, drillSig) = shouldPullCloudTable(
+                    cacheKey = "pronunciation_drills",
+                    tablePathWithFilter = "pronunciation_drills",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = maxStaticAge
+                )
+                if (pullDrills) {
+                    val remoteDrills = supabaseService.fetchPronunciationDrills()
+                    markCloudTableSynced("pronunciation_drills", drillSig)
+                    if (remoteDrills.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemotePronunciationDrills(remoteDrills)
+                        }
+                    }
+                }
+            } catch (_: Exception) { }
+            try {
+                val (pullPrompts, promptSig) = shouldPullCloudTable(
+                    cacheKey = "speaking_prompts",
+                    tablePathWithFilter = "speaking_prompts",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = maxStaticAge
+                )
+                if (pullPrompts) {
+                    val remotePrompts = supabaseService.fetchSpeakingPrompts()
+                    markCloudTableSynced("speaking_prompts", promptSig)
+                    if (remotePrompts.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            val previousPrompts = repository.speakingPrompts.value
+                            repository.mergeRemoteSpeakingPrompts(remotePrompts)
+                            val updatedPrompts = repository.speakingPrompts.value
+                            updatedPrompts.forEach { updated ->
+                                val prev = previousPrompts.firstOrNull { it.id == updated.id }
+                                if (prev != null && (
+                                        !prev.title.trim().equals(updated.title.trim(), ignoreCase = true) ||
+                                            !prev.question.trim().equals(updated.question.trim(), ignoreCase = true)
+                                        )
                                 ) {
-                                    loadNovaSession(refreshed, autoSpeak = false)
+                                    appPreferences.clearNovaSessionsForTopic(updated.id)
+                                }
+                            }
+                            val currentActive = _activeConversationTopic.value
+                            if (currentActive != null) {
+                                val refreshed = updatedPrompts.firstOrNull { it.id == currentActive.id }
+                                if (refreshed != null && refreshed != currentActive) {
+                                    _activeConversationTopic.value = refreshed
+                                    if (!refreshed.title.trim().equals(currentActive.title.trim(), ignoreCase = true) ||
+                                        !refreshed.question.trim().equals(currentActive.question.trim(), ignoreCase = true)
+                                    ) {
+                                        loadNovaSession(refreshed, autoSpeak = false)
+                                    }
                                 }
                             }
                         }
@@ -565,10 +725,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: Exception) { }
             try {
-                val remoteWeeks = supabaseService.fetchSpeakingWeeks()
-                if (remoteWeeks.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteSpeakingWeeks(remoteWeeks)
+                val (pullWeeks, weekSig) = shouldPullCloudTable(
+                    cacheKey = "speaking_weeks",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.WEEK_SYNC",
+                    keyColumn = "target_phrase,created_at",
+                    orderParam = "created_at.desc",
+                    force = force,
+                    maxCacheAgeMillis = maxStaticAge
+                )
+                if (pullWeeks) {
+                    val remoteWeeks = supabaseService.fetchSpeakingWeeks()
+                    markCloudTableSynced("speaking_weeks", weekSig)
+                    if (remoteWeeks.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteSpeakingWeeks(remoteWeeks)
+                        }
                     }
                 }
             } catch (_: Exception) { }
@@ -582,31 +753,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: Exception) { }
             try {
-                val remoteAvatars = supabaseService.fetchStudentAvatars()
+                val (pullAvatars, avatarSig) = shouldPullCloudTable(
+                    cacheKey = "student_avatars",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.AVATAR_SYNC",
+                    keyColumn = "target_phrase,created_at",
+                    orderParam = "created_at.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                )
                 val curStudentId = repository.currentUser.value.id.trim()
                 val curLocalAvatar = if (curStudentId.isNotBlank()) {
                     appPreferences.getStudentAvatarId(curStudentId)
                 } else {
                     null
                 }
-                if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank()) {
-                    val needsUpload = pendingAvatarSyncIds.contains(curStudentId) || !remoteAvatars.containsKey(curStudentId)
-                    if (needsUpload && supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
-                        pendingAvatarSyncIds.remove(curStudentId)
-                    }
-                }
-                if (remoteAvatars.isNotEmpty()) {
-                    remoteAvatars.forEach { (studentId, avatarId) ->
-                        if (studentId.isNotBlank() && avatarId.isNotBlank() && !pendingAvatarSyncIds.contains(studentId)) {
-                            appPreferences.setStudentAvatarId(studentId, avatarId)
+                if (pullAvatars || pendingAvatarSyncIds.contains(curStudentId)) {
+                    val remoteAvatars = supabaseService.fetchStudentAvatars()
+                    markCloudTableSynced("student_avatars", avatarSig)
+                    if (curStudentId.isNotBlank() && !curLocalAvatar.isNullOrBlank()) {
+                        val needsUpload = pendingAvatarSyncIds.contains(curStudentId) || !remoteAvatars.containsKey(curStudentId)
+                        if (needsUpload && supabaseService.syncStudentAvatar(curStudentId, curLocalAvatar)) {
+                            pendingAvatarSyncIds.remove(curStudentId)
                         }
                     }
-                    val mergedAvatars = appPreferences.getAllStudentAvatarIds()
-                    withContext(Dispatchers.Main) {
-                        _studentAvatarsById.value = mergedAvatars
-                        if (curStudentId.isNotBlank() && !pendingAvatarSyncIds.contains(curStudentId)) {
-                            mergedAvatars[curStudentId]?.let { remoteOwnAvatar ->
-                                _selectedStudentAvatarId.value = remoteOwnAvatar
+                    if (remoteAvatars.isNotEmpty()) {
+                        remoteAvatars.forEach { (studentId, avatarId) ->
+                            if (studentId.isNotBlank() && avatarId.isNotBlank() && !pendingAvatarSyncIds.contains(studentId)) {
+                                appPreferences.setStudentAvatarId(studentId, avatarId)
+                            }
+                        }
+                        val mergedAvatars = appPreferences.getAllStudentAvatarIds()
+                        withContext(Dispatchers.Main) {
+                            _studentAvatarsById.value = mergedAvatars
+                            if (curStudentId.isNotBlank() && !pendingAvatarSyncIds.contains(curStudentId)) {
+                                mergedAvatars[curStudentId]?.let { remoteOwnAvatar ->
+                                    _selectedStudentAvatarId.value = remoteOwnAvatar
+                                }
                             }
                         }
                     }
@@ -637,16 +819,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 try { flushPendingExamSyncs() } catch (_: Exception) { }
                 try { flushPendingExamSubmissionSyncs() } catch (_: Exception) { }
                 try {
-                    val remoteExams = supabaseService.fetchExams()
-                    if (remoteExams.isNotEmpty()) {
-                        val protectedExamIds = appPreferences.getPendingExamSyncIds()
-                        withContext(Dispatchers.Main) {
-                            repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                    val (pullExams, examSig) = shouldPullCloudTable(
+                        cacheKey = "exams",
+                        tablePathWithFilter = "exams",
+                        keyColumn = "id,title",
+                        orderParam = "id.desc",
+                        force = force,
+                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 15 * 60_000L
+                    )
+                    if (pullExams) {
+                        val remoteExams = supabaseService.fetchExams()
+                        markCloudTableSynced("exams", examSig)
+                        if (remoteExams.isNotEmpty()) {
+                            val protectedExamIds = appPreferences.getPendingExamSyncIds()
+                            withContext(Dispatchers.Main) {
+                                repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                            }
                         }
                     }
                 } catch (_: Exception) { }
                 try {
-                    val remoteSubmissions = supabaseService.fetchExamSubmissions()
+                    val curUser = repository.currentUser.value
+                    val remoteSubmissions = if (isStaff) {
+                        supabaseService.fetchExamSubmissions()
+                    } else {
+                        supabaseService.fetchExamSubmissions(
+                            studentIdFilter = curUser.id,
+                            studentNameFilter = curUser.name
+                        )
+                    }
                     if (remoteSubmissions.isNotEmpty()) {
                         val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
                         val protectedStudentIds = protectedSubmissionStudentIds()
@@ -658,9 +859,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                     }
+                    lastExamsFetchMillis = System.currentTimeMillis()
                 } catch (_: Exception) { }
             }
             lastCloudSyncMillis = System.currentTimeMillis()
+            appPreferences.setCloudTableLastFetchMillis("full_sync", lastCloudSyncMillis)
             _lastCloudSyncAtMillis.value = lastCloudSyncMillis
             _lastCloudSyncError.value = supabaseService.lastSyncError
         } finally {
@@ -669,41 +872,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshGameChallengesFromCloud() {
+    fun refreshGameChallengesFromCloud(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
+        val isStaff = hasStaffAuthority()
+        val now = System.currentTimeMillis()
+        val lastFetch = maxOf(lastGameChallengesFetchMillis, appPreferences.getCloudTableLastFetchMillis("game_challenges"))
+        val cooldownMs = if (isStaff) 2 * 60_000L else 10 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                flushPendingDeletedTombstones()
-                val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
-                if (remoteDeleted.isNotEmpty()) {
-                    val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
-                    val protectedStdIds = protectedSubmissionStudentIds()
-                    withContext(Dispatchers.Main) {
-                        repository.applyDeletedTombstones(
-                            remoteKeys = remoteDeleted,
-                            protectedSubmissionIds = protectedSubIds,
-                            protectedStudentIds = protectedStdIds
-                        )
-                    }
-                }
+                // Always flush outbound writes immediately even during read cooldown
                 flushPendingGameChallengeSyncs()
-                val remoteChallenges = supabaseService.fetchGameChallenges()
-                if (remoteChallenges.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        repository.mergeRemoteGameChallenges(remoteChallenges)
-                    }
-                }
-            } catch (_: Exception) {}
-        }
-    }
+                if (!force && lastFetch > 0L && (now - lastFetch) < cooldownMs) return@launch
 
-    fun refreshExamsFromCloud() {
-        if (!supabaseService.isConfigured()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            examSyncMutex.withLock {
-                try {
-                    flushPendingDeletedTombstones()
+                flushPendingDeletedTombstones()
+                val (pullDeleted, deletedSig) = shouldPullCloudTable(
+                    cacheKey = "deleted_tombstones",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC",
+                    keyColumn = "target_phrase,created_at",
+                    orderParam = "created_at.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                )
+                if (pullDeleted) {
                     val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                    markCloudTableSynced("deleted_tombstones", deletedSig)
                     if (remoteDeleted.isNotEmpty()) {
                         val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
                         val protectedStdIds = protectedSubmissionStudentIds()
@@ -715,20 +907,101 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             )
                         }
                     }
-                } catch (_: Exception) {}
+                }
+                val (pullChallenges, chalSig) = shouldPullCloudTable(
+                    cacheKey = "game_challenges",
+                    tablePathWithFilter = "game_challenges",
+                    keyColumn = "id",
+                    orderParam = "id.desc",
+                    force = force,
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                )
+                if (pullChallenges) {
+                    val remoteChallenges = supabaseService.fetchGameChallenges()
+                    markCloudTableSynced("game_challenges", chalSig)
+                    lastGameChallengesFetchMillis = System.currentTimeMillis()
+                    if (remoteChallenges.isNotEmpty()) {
+                        withContext(Dispatchers.Main) {
+                            repository.mergeRemoteGameChallenges(remoteChallenges)
+                        }
+                    }
+                } else {
+                    lastGameChallengesFetchMillis = System.currentTimeMillis()
+                    appPreferences.setCloudTableLastFetchMillis("game_challenges", lastGameChallengesFetchMillis)
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun refreshExamsFromCloud(force: Boolean = false) {
+        if (!supabaseService.isConfigured()) return
+        val isStaff = hasStaffAuthority()
+        val now = System.currentTimeMillis()
+        val cooldownMs = if (isStaff) 45_000L else 2 * 60_000L
+        viewModelScope.launch(Dispatchers.IO) {
+            examSyncMutex.withLock {
+                // Always flush outbound exam/submission writes immediately (never risk losing submissions)
                 try { flushPendingExamSyncs() } catch (_: Exception) {}
                 try { flushPendingExamSubmissionSyncs() } catch (_: Exception) {}
+                if (!force && lastExamsFetchMillis > 0L && (now - lastExamsFetchMillis) < cooldownMs) {
+                    return@withLock
+                }
                 try {
-                    val remoteExams = supabaseService.fetchExams()
-                    if (remoteExams.isNotEmpty()) {
-                        val protectedExamIds = appPreferences.getPendingExamSyncIds()
-                        withContext(Dispatchers.Main) {
-                            repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                    flushPendingDeletedTombstones()
+                    val (pullDeleted, deletedSig) = shouldPullCloudTable(
+                        cacheKey = "deleted_tombstones",
+                        tablePathWithFilter = "speaking_evaluations?student_id=eq.DELETED_ENTITY_SYNC",
+                        keyColumn = "target_phrase,created_at",
+                        orderParam = "created_at.desc",
+                        force = force,
+                        maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 60 * 60_000L
+                    )
+                    if (pullDeleted) {
+                        val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
+                        markCloudTableSynced("deleted_tombstones", deletedSig)
+                        if (remoteDeleted.isNotEmpty()) {
+                            val protectedSubIds = appPreferences.getPendingExamSubmissionSyncIds()
+                            val protectedStdIds = protectedSubmissionStudentIds()
+                            withContext(Dispatchers.Main) {
+                                repository.applyDeletedTombstones(
+                                    remoteKeys = remoteDeleted,
+                                    protectedSubmissionIds = protectedSubIds,
+                                    protectedStudentIds = protectedStdIds
+                                )
+                            }
                         }
                     }
                 } catch (_: Exception) {}
                 try {
-                    val remoteSubmissions = supabaseService.fetchExamSubmissions()
+                    val (pullExams, examSig) = shouldPullCloudTable(
+                        cacheKey = "exams",
+                        tablePathWithFilter = "exams",
+                        keyColumn = "id,title",
+                        orderParam = "id.desc",
+                        force = force,
+                        maxCacheAgeMillis = if (isStaff) 5 * 60_000L else 15 * 60_000L
+                    )
+                    if (pullExams) {
+                        val remoteExams = supabaseService.fetchExams()
+                        markCloudTableSynced("exams", examSig)
+                        if (remoteExams.isNotEmpty()) {
+                            val protectedExamIds = appPreferences.getPendingExamSyncIds()
+                            withContext(Dispatchers.Main) {
+                                repository.mergeRemoteExams(remoteExams, protectedExamIds)
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+                try {
+                    val curUser = repository.currentUser.value
+                    val remoteSubmissions = if (isStaff) {
+                        supabaseService.fetchExamSubmissions()
+                    } else {
+                        supabaseService.fetchExamSubmissions(
+                            studentIdFilter = curUser.id,
+                            studentNameFilter = curUser.name
+                        )
+                    }
                     if (remoteSubmissions.isNotEmpty()) {
                         val protectedSubmissionIds = appPreferences.getPendingExamSubmissionSyncIds()
                         val protectedStudentIds = protectedSubmissionStudentIds()
@@ -741,6 +1014,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 } catch (_: Exception) {}
+                lastExamsFetchMillis = System.currentTimeMillis()
             }
         }
     }
@@ -768,7 +1042,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (result is com.example.data.remote.SupabaseConnectionState.Connected) {
                 val cleanKey = com.example.data.remote.SupabaseService.stripInvisibleChars(key).trim()
                 appPreferences.saveSupabaseConfig(result.url, cleanKey)
-                syncWithSupabase()
+                syncWithSupabase(force = true)
                 val p = studentProfile.value
                 supabaseService.syncStudentProgress(p.userId, p.xpPoints, p.coins, p.speakingScore, p.completedStagesCount)
             }
@@ -842,13 +1116,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshAcademicClassesFromCloud(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
         val now = System.currentTimeMillis()
-        if (!force && now - lastClassRefreshMillis < 3_000L) return
+        val lastPersisted = maxOf(lastClassRefreshMillis, appPreferences.getCloudTableLastFetchMillis("academic_classes"))
+        if (!force && lastPersisted > 0L && (now - lastPersisted) < 10 * 60_000L) return
         lastClassRefreshMillis = now
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 flushPendingClassSyncs()
+                val (pullClasses, classesSig) = shouldPullCloudTable(
+                    cacheKey = "academic_classes",
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.ACADEMIC_CLASS_SYNC",
+                    keyColumn = "target_phrase,created_at",
+                    orderParam = "created_at.desc",
+                    force = force,
+                    maxCacheAgeMillis = 60 * 60_000L
+                )
+                if (!pullClasses) return@launch
                 val remoteDeleted = try {
-                    supabaseService.fetchDeletedEntityTombstones()
+                    supabaseService.fetchDeletedEntityTombstones(prefixFilter = DeletedEntityKeys.PREFIX_CLASS)
                 } catch (_: Exception) {
                     emptySet()
                 }
@@ -856,6 +1140,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     supabaseService.fetchAcademicClasses()
                 } catch (_: Exception) {
                     emptyList()
+                }
+                if (remoteClasses.isNotEmpty()) {
+                    markCloudTableSynced("academic_classes", classesSig)
                 }
                 val deletedClassKeys = remoteDeleted.filter {
                     it.startsWith(DeletedEntityKeys.PREFIX_CLASS)
