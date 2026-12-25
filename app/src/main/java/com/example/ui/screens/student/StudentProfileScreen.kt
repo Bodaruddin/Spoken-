@@ -52,6 +52,8 @@ fun StudentProfileScreen(
     val badges by viewModel.badges.collectAsState()
     val isStreakBonusClaimedToday by viewModel.dailyStreakBonusClaimedToday.collectAsState()
     val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
+    val unlockedAvatarIds by viewModel.unlockedStudentAvatarIds.collectAsState()
+    val avatarPurchaseEvent by viewModel.avatarPurchaseEvent.collectAsState()
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -1318,16 +1320,38 @@ fun StudentProfileScreen(
         )
     }
 
-    // Student Avatar Picker Dialog
+    // Student Avatar Picker Dialog (with Free Claim & Points Shop)
     if (showAvatarPicker) {
         StudentAvatarPickerDialog(
             currentAvatarId = selectedAvatarId,
+            unlockedAvatarIds = unlockedAvatarIds,
+            studentPoints = profile.xpPoints,
             onDismiss = { showAvatarPicker = false },
-            onConfirm = { chosenId ->
+            onEquip = { chosenId ->
                 viewModel.updateOwnStudentAvatar(chosenId)
                 showAvatarPicker = false
-                Toast.makeText(context, "Avatar updated!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Avatar equipped!", Toast.LENGTH_SHORT).show()
+            },
+            onClaimFree = { chosenId ->
+                viewModel.claimFreeStudentAvatar(chosenId)
+                showAvatarPicker = false
+                Toast.makeText(context, "Free avatar claimed!", Toast.LENGTH_SHORT).show()
+            },
+            onBuy = { option ->
+                val result = viewModel.buyStudentAvatar(option.id, option.pricePoints)
+                if (result is MainViewModel.AvatarBuyResult.Success) {
+                    showAvatarPicker = false
+                }
+                result
             }
+        )
+    }
+
+    // Premium Avatar Purchase Animation Popup
+    avatarPurchaseEvent?.let { purchaseEvent ->
+        AvatarPurchaseSuccessDialog(
+            event = purchaseEvent,
+            onDismiss = { viewModel.dismissAvatarPurchaseEvent() }
         )
     }
 }

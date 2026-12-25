@@ -86,6 +86,7 @@ class AppPreferences(context: Context) {
         private const val KEY_NOVA_VOICE_PERSONA = "key_nova_voice_persona"
         private const val KEY_STUDENT_VOICE_PERSONA_PREFIX = "key_student_voice_persona_"
         private const val KEY_STUDENT_AVATAR_PREFIX = "key_student_avatar_"
+        private const val KEY_STUDENT_UNLOCKED_AVATARS_PREFIX = "key_student_unlocked_avatars_"
         private const val KEY_CLOUD_HUMAN_VOICE = "key_cloud_human_voice"
         private const val KEY_NOVA_VOICE_SPEED = "key_nova_voice_speed"
         private const val KEY_PENDING_GAME_CHALLENGE_SYNCS = "key_pending_game_challenge_syncs"
@@ -2571,6 +2572,26 @@ class AppPreferences(context: Context) {
         val cleanAvatar = avatarId.trim()
         if (cleanId.isNotBlank() && cleanAvatar.isNotBlank()) {
             prefs.edit().putString("$KEY_STUDENT_AVATAR_PREFIX$cleanId", cleanAvatar).apply()
+        }
+    }
+
+    fun getUnlockedStudentAvatars(studentId: String): Set<String> {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return emptySet()
+        return prefs.getStringSet("$KEY_STUDENT_UNLOCKED_AVATARS_PREFIX$cleanId", emptySet())
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet()
+    }
+
+    fun addUnlockedStudentAvatar(studentId: String, avatarId: String) {
+        val cleanId = studentId.trim()
+        val cleanAvatar = avatarId.trim()
+        if (cleanId.isBlank() || cleanAvatar.isBlank()) return
+        val updated = getUnlockedStudentAvatars(cleanId).toMutableSet()
+        if (updated.add(cleanAvatar)) {
+            prefs.edit().putStringSet("$KEY_STUDENT_UNLOCKED_AVATARS_PREFIX$cleanId", updated).apply()
         }
     }
 

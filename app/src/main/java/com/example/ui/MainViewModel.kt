@@ -112,6 +112,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _studentAvatarsById = MutableStateFlow<Map<String, String>>(appPreferences.getAllStudentAvatarIds())
     val studentAvatarsById: StateFlow<Map<String, String>> = _studentAvatarsById.asStateFlow()
 
+    private val _unlockedStudentAvatarIds = MutableStateFlow<Set<String>>(emptySet())
+    val unlockedStudentAvatarIds: StateFlow<Set<String>> = _unlockedStudentAvatarIds.asStateFlow()
+
+    data class AvatarPurchaseEvent(
+        val avatarId: String,
+        val pricePaid: Int,
+        val remainingPoints: Int,
+        val isFreeClaim: Boolean,
+        val timestampMillis: Long = System.currentTimeMillis()
+    )
+
+    sealed class AvatarBuyResult {
+        data class Success(val remainingPoints: Int) : AvatarBuyResult()
+        data object AlreadyOwned : AvatarBuyResult()
+        data class InsufficientPoints(val neededMore: Int) : AvatarBuyResult()
+    }
+
+    private val _avatarPurchaseEvent = MutableStateFlow<AvatarPurchaseEvent?>(null)
+    val avatarPurchaseEvent: StateFlow<AvatarPurchaseEvent?> = _avatarPurchaseEvent.asStateFlow()
+    fun dismissAvatarPurchaseEvent() {
+        _avatarPurchaseEvent.value = null
+    }
+
     private val pendingAvatarSyncIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     private val _pendingVocabularySyncCount = MutableStateFlow(0)
@@ -172,6 +195,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appPreferences.getStudentAvatarId(initialUser.id)
         } else {
             null
+        }
+        _unlockedStudentAvatarIds.value = if (initialUser.id.isNotBlank()) {
+            loadEffectiveUnlockedAvatars(initialUser.id, _selectedStudentAvatarId.value)
+        } else {
+            emptySet()
         }
         ttsManager.setVoiceSpeedPreset(
             com.example.service.VoiceSpeedPreset.fromId(appPreferences.getNovaVoiceSpeedPreset())
@@ -4077,6 +4105,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyVoicePersonaForStudent(studentId: String) {
         val savedId = appPreferences.getStudentVoicePersona(studentId)
         ttsManager.setVoicePersona(com.example.service.NovaVoicePersona.fromId(savedId))
+        val cleanId = studentId.trim()
+        val avatarId = if (cleanId.isNotBlank()) appPreferences.getStudentAvatarId(cleanId) else null
+        _selectedStudentAvatarId.value = avatarId
+        _unlockedStudentAvatarIds.value = if (cleanId.isNotBlank()) {
+            loadEffectiveUnlockedAvatars(cleanId, avatarId)
+        } else {
+            emptySet()
+        }
     }
 
     fun setNovaVoicePersona(persona: com.example.service.NovaVoicePersona) {
@@ -4088,12 +4124,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ttsManager.setVoicePersona(persona)
     }
 
+    private fun loadEffectiveUnlockedAvatars(studentId: String, currentAvatarId: String?): Set<String> {
+        val saved = appPreferences.getUnlockedStudentAvatars(studentId).toMutableSet()
+        if (!currentAvatarId.isNullOrBlank()) {
+            saved.add(currentAvatarId.trim())
+        }
+        return saved
+    }
+
+    fun refreshUnlockedAvatarsForCurrentStudent() {
+        val studentId = repository.currentUser.value.id.trim()
+        _unlockedStudentAvatarIds.value = if (studentId.isNotBlank()) {
+            loadEffectiveUnlockedAvatars(studentId, _selectedStudentAvatarId.value)
+        } else {
+            emptySet()
+        }
+    }
+
+    fun claimFreeStudentAvatar(avatarId: String): Boolean {
+        val cleanId = avatarId.trim()
+        if (cleanId.isBlank()) return false
+        val studentId = repository.currentUser.value.id.trim()
+        if (studentId.isNotBlank()) {
+            appPreferences.addUnlockedStudentAvatar(studentId, cleanId)
+            _unlockedStudentAvatarIds.value = loadEffectiveUnlockedAvatars(studentId, cleanId)
+        }
+        updateOwnStudentAvatar(cleanId)
+        return true
+    }
+
+    fun buyStudentAvatar(avatarId: String, pricePoints: Int): AvatarBuyResult {
+        val cleanId = avatarId.trim()
+        if (cleanId.isBlank()) return AvatarBuyResult.InsufficientPoints(pricePoints.coerceAtLeast(0))
+        val studentId = repository.currentUser.value.id.trim()
+        val currentUnlocked = if (studentId.isNotBlank()) {
+            loadEffectiveUnlockedAvatars(studentId, _selectedStudentAvatarId.value)
+        } else {
+            _unlockedStudentAvatarIds.value
+        }
+        if (cleanId in currentUnlocked) {
+            updateOwnStudentAvatar(cleanId)
+            return AvatarBuyResult.AlreadyOwned
+        }
+        if (pricePoints <= 0) {
+            claimFreeStudentAvatar(cleanId)
+            _avatarPurchaseEvent.value = AvatarPurchaseEvent(
+                avatarId = cleanId,
+                pricePaid = 0,
+                remainingPoints = repository.studentProfile.value.xpPoints,
+                isFreeClaim = true
+            )
+            return AvatarBuyResult.Success(repository.studentProfile.value.xpPoints)
+        }
+        val currentPoints = repository.studentProfile.value.xpPoints
+        if (currentPoints < pricePoints) {
+            return AvatarBuyResult.InsufficientPoints(pricePoints - currentPoints)
+        }
+        val ok = repository.spendXpPoints(pricePoints)
+        if (!ok) {
+            return AvatarBuyResult.InsufficientPoints(pricePoints - repository.studentProfile.value.xpPoints)
+        }
+        if (studentId.isNotBlank()) {
+            appPreferences.addUnlockedStudentAvatar(studentId, cleanId)
+            _unlockedStudentAvatarIds.value = loadEffectiveUnlockedAvatars(studentId, cleanId)
+        }
+        updateOwnStudentAvatar(cleanId)
+        val remaining = repository.studentProfile.value.xpPoints
+        _avatarPurchaseEvent.value = AvatarPurchaseEvent(
+            avatarId = cleanId,
+            pricePaid = pricePoints,
+            remainingPoints = remaining,
+            isFreeClaim = false
+        )
+        return AvatarBuyResult.Success(remaining)
+    }
+
     fun updateOwnStudentAvatar(avatarId: String) {
         val cleanId = avatarId.trim()
         if (cleanId.isBlank()) return
         val studentId = repository.currentUser.value.id.trim()
         if (studentId.isNotBlank()) {
             appPreferences.setStudentAvatarId(studentId, cleanId)
+            appPreferences.addUnlockedStudentAvatar(studentId, cleanId)
+            _unlockedStudentAvatarIds.value = loadEffectiveUnlockedAvatars(studentId, cleanId)
             _studentAvatarsById.value = _studentAvatarsById.value + (studentId to cleanId)
             pendingAvatarSyncIds.add(studentId)
             viewModelScope.launch {

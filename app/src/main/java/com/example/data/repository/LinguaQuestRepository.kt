@@ -4009,6 +4009,33 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         refreshLeaderboard()
     }
 
+    fun spendXpPoints(points: Int): Boolean {
+        if (points <= 0) return true
+        var deducted = false
+        _studentProfile.update { current ->
+            if (current.xpPoints < points) {
+                current
+            } else {
+                deducted = true
+                val newXp = current.xpPoints - points
+                current.copy(xpPoints = newXp)
+            }
+        }
+        if (!deducted) return false
+        appPreferences?.saveStudentProfile(_studentProfile.value)
+        val curId = _currentUser.value.id
+        _adminStudents.update { list ->
+            list.map {
+                if (it.id == curId || it.email.equals(_currentUser.value.email, ignoreCase = true)) {
+                    it.copy(xpPoints = _studentProfile.value.xpPoints)
+                } else it
+            }
+        }
+        appPreferences?.saveStudents(_adminStudents.value)
+        refreshLeaderboard()
+        return true
+    }
+
     // Official CEFR Diagnostic assessment
     fun runCefrDiagnostic(
         speaking: Int,
