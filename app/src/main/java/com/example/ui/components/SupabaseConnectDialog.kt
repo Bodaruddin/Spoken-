@@ -192,8 +192,8 @@ fun SupabaseConnectDialog(
                 OutlinedTextField(
                     value = inputUrl,
                     onValueChange = { inputUrl = it },
-                    label = { Text("Supabase Project URL") },
-                    placeholder = { Text("https://your-project.supabase.co") },
+                    label = { Text("Supabase Project URL", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("https://your-project.supabase.co", color = PastelTokens.MutedLavenderText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -204,8 +204,8 @@ fun SupabaseConnectDialog(
                 OutlinedTextField(
                     value = inputKey,
                     onValueChange = { inputKey = it },
-                    label = { Text("Supabase Anon Key (Public)") },
-                    placeholder = { Text("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...") },
+                    label = { Text("Supabase Anon Key (Public)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...", color = PastelTokens.MutedLavenderText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -301,7 +301,12 @@ fun SupabaseConnectDialog(
                                 ),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text(if (copiedFeedback) "Copied to Clipboard!" else "Copy SQL Schema", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    if (copiedFeedback) "Copied to Clipboard!" else "Copy SQL Schema",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
                             }
                         }
                     }
@@ -325,7 +330,7 @@ fun SupabaseConnectDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Done", fontWeight = FontWeight.Bold)
+                Text("Done", fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     )

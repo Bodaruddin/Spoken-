@@ -463,7 +463,14 @@ fun BulkGameExcelImportDialog(
                         selectedContentColor = PastelTokens.RoyalPurple,
                         unselectedContentColor = PastelTokens.MidVioletText,
                         modifier = Modifier.testTag("bulk_excel_upload_tab"),
-                        text = { Text("📁 Upload .xlsx / .csv", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📁 Upload .xlsx / .csv",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                     Tab(
                         selected = selectedTab == 1,
@@ -471,7 +478,14 @@ fun BulkGameExcelImportDialog(
                         selectedContentColor = PastelTokens.RoyalPurple,
                         unselectedContentColor = PastelTokens.MidVioletText,
                         modifier = Modifier.testTag("bulk_excel_paste_tab"),
-                        text = { Text("📋 Paste / Template", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📋 Paste / Template",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 1) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                 }
 
@@ -754,7 +768,7 @@ fun BulkGameExcelImportDialog(
                             ) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Load Sample", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Load Sample", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                             }
                         }
 
@@ -767,7 +781,8 @@ fun BulkGameExcelImportDialog(
                             placeholder = {
                                 Text(
                                     text = columnGuide.joinToString(","),
-                                    fontSize = 11.sp
+                                    fontSize = 11.sp,
+                                    color = PastelTokens.MutedLavenderText
                                 )
                             },
                             textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.sp),

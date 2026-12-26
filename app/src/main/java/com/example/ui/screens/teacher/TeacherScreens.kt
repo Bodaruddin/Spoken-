@@ -5524,6 +5524,7 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
     var selectedSubmissionForCert by remember { mutableStateOf<ExamSubmission?>(null) }
     var toastMsg by remember { mutableStateOf<String?>(null) }
     var selectedClassFilter by remember { mutableStateOf("All Classes") }
+    var selectedExamStatusTab by remember { mutableStateOf("Live") } // "Live", "Scheduled", "Closed"
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {
@@ -5537,6 +5538,42 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
     val filteredExams = remember(exams, selectedClassFilter) {
         if (selectedClassFilter == "All Classes") exams
         else exams.filter { it.targetClass == selectedClassFilter || it.targetClass == "All Classes" }
+    }
+
+    val liveExams = remember(filteredExams, currentTimeMillis) {
+        filteredExams
+            .filter { it.isOpenForStudentAt(currentTimeMillis) }
+            .sortedWith(
+                compareBy<Exam>(
+                    { if (it.availableUntilMillis > 0L) 0 else 1 },
+                    { if (it.availableUntilMillis > 0L) it.availableUntilMillis else Long.MAX_VALUE }
+                )
+            )
+    }
+    val scheduledExams = remember(filteredExams, currentTimeMillis) {
+        filteredExams
+            .filter { it.isPublished && it.isBeforeStartAt(currentTimeMillis) && !it.isExpiredAt(currentTimeMillis) }
+            .sortedBy { it.availableFromMillis }
+    }
+    val closedExams = remember(filteredExams, currentTimeMillis) {
+        filteredExams
+            .filter { !it.isPublished || it.isExpiredAt(currentTimeMillis) }
+            .sortedByDescending { it.availableUntilMillis }
+    }
+    val totalLiveCount = remember(exams, currentTimeMillis) {
+        exams.count { it.isOpenForStudentAt(currentTimeMillis) }
+    }
+
+    LaunchedEffect(scheduledExams.isEmpty(), selectedExamStatusTab) {
+        if (selectedExamStatusTab == "Scheduled" && scheduledExams.isEmpty()) {
+            selectedExamStatusTab = "Live"
+        }
+    }
+
+    val displayedExams = when (selectedExamStatusTab) {
+        "Closed" -> closedExams
+        "Scheduled" -> scheduledExams
+        else -> liveExams
     }
 
     val totalSubmissions = examSubmissions.size
@@ -5624,10 +5661,10 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 TeacherExamStatBox(
-                    label = "Active Exams",
-                    value = "${exams.size}",
+                    label = "Live Exams",
+                    value = "$totalLiveCount",
                     icon = Icons.Rounded.Quiz,
-                    color = PastelTokens.SkyBlueDeep,
+                    color = PastelTokens.MintGreenDeep,
                     modifier = Modifier.weight(1f)
                 )
                 TeacherExamStatBox(
@@ -5691,15 +5728,172 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
             }
         }
 
-        if (filteredExams.isEmpty()) {
-            item {
-                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("📋", fontSize = 32.sp)
-                            Text("No exams scheduled for $selectedClassFilter yet.", fontSize = 13.sp, color = PastelTokens.MidVioletText, fontWeight = FontWeight.Medium)
-                            TextButton(onClick = { showCreateExamDialog = true }) {
-                                Text("+ Click to Create First MCQ Exam", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+        // --- Separate Live vs Closed Exams Switcher ---
+        item {
+            PastelGlassCard(
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("exam_status_tabs_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isLiveSelected = selectedExamStatusTab == "Live"
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isLiveSelected) Color(0xFF059669) else Color.White.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isLiveSelected) Color(0xFF047857) else PastelTokens.CardBorder
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable { selectedExamStatusTab = "Live" }
+                            .testTag("teacher_exams_tab_live")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isLiveSelected) Color(0xFFA7F3D0) else Color(0xFF10B981))
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Live",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLiveSelected) Color.White else PastelTokens.DeepIndigoText,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isLiveSelected) Color.White.copy(alpha = 0.22f) else PastelTokens.TintGreenBg
+                            ) {
+                                Text(
+                                    text = "${liveExams.size}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isLiveSelected) Color.White else Color(0xFF065F46),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (scheduledExams.isNotEmpty()) {
+                        val isSchedSelected = selectedExamStatusTab == "Scheduled"
+                        Surface(
+                            shape = RoundedCornerShape(13.dp),
+                            color = if (isSchedSelected) PastelTokens.SkyBlueDeep else Color.White.copy(alpha = 0.72f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSchedSelected) PastelTokens.SkyBlueDeep else PastelTokens.CardBorder
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .clickable { selectedExamStatusTab = "Scheduled" }
+                                .testTag("teacher_exams_tab_scheduled")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = if (isSchedSelected) Color.White else PastelTokens.SkyBlueDeep,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Soon",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSchedSelected) Color.White else PastelTokens.DeepIndigoText,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSchedSelected) Color.White.copy(alpha = 0.22f) else PastelTokens.TintBlueBg
+                                ) {
+                                    Text(
+                                        text = "${scheduledExams.size}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isSchedSelected) Color.White else PastelTokens.SkyBlueDeep,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val isClosedSelected = selectedExamStatusTab == "Closed"
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isClosedSelected) Color(0xFFE11D48) else Color.White.copy(alpha = 0.72f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isClosedSelected) Color(0xFFBE123C) else PastelTokens.CardBorder
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable { selectedExamStatusTab = "Closed" }
+                            .testTag("teacher_exams_tab_closed")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = if (isClosedSelected) Color.White else Color(0xFFBE123C),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Closed",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isClosedSelected) Color.White else PastelTokens.DeepIndigoText,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isClosedSelected) Color.White.copy(alpha = 0.22f) else Color(0xFFFFE4EC)
+                            ) {
+                                Text(
+                                    text = "${closedExams.size}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isClosedSelected) Color.White else Color(0xFFBE123C),
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
                             }
                         }
                     }
@@ -5707,8 +5901,66 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
             }
         }
 
-        // --- Exam Cards List ---
-        items(filteredExams) { exam ->
+        if (displayedExams.isEmpty()) {
+            item {
+                PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(
+                                imageVector = when (selectedExamStatusTab) {
+                                    "Closed" -> Icons.Rounded.EventBusy
+                                    "Scheduled" -> Icons.Rounded.Schedule
+                                    else -> Icons.Rounded.Assignment
+                                },
+                                contentDescription = null,
+                                tint = when (selectedExamStatusTab) {
+                                    "Closed" -> Color(0xFFBE123C)
+                                    "Scheduled" -> PastelTokens.SkyBlueDeep
+                                    else -> PastelTokens.RoyalPurple
+                                },
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Text(
+                                text = when (selectedExamStatusTab) {
+                                    "Closed" -> "No closed exams for $selectedClassFilter yet."
+                                    "Scheduled" -> "No upcoming scheduled exams for $selectedClassFilter."
+                                    else -> "No live exams running for $selectedClassFilter right now."
+                                },
+                                fontSize = 13.sp,
+                                color = PastelTokens.MidVioletText,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center
+                            )
+                            if (selectedExamStatusTab == "Live" && closedExams.isNotEmpty()) {
+                                OutlinedButton(
+                                    onClick = { selectedExamStatusTab = "Closed" },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFFB7185).copy(alpha = 0.6f)),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        "View Closed Exams (${closedExams.size})",
+                                        color = Color(0xFFBE123C),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            } else if (selectedExamStatusTab != "Closed") {
+                                TextButton(
+                                    onClick = { showCreateExamDialog = true },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text("+ Create New Exam", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Exam Cards List (Strictly Separated by Status Tab) ---
+        items(displayedExams, key = { it.id }) { exam ->
             val submissionsForThisExam = examSubmissions.filter { it.examId == exam.id }
 
             PastelGlassCard(
@@ -5849,28 +6101,31 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
                     }
 
                     // Student Access Window Status Banner
-                    if (exam.hasTimeWindow) {
+                    run {
                         val isExpired = exam.isExpiredAt(currentTimeMillis)
+                        val isUnpublished = !exam.isPublished
                         val isBeforeStart = exam.isBeforeStartAt(currentTimeMillis)
                         val statusBg = when {
-                            isExpired -> Color(0xFFFFE4EC)
+                            isExpired || isUnpublished -> Color(0xFFFFE4EC)
                             isBeforeStart -> PastelTokens.TintBlueBg
                             else -> PastelTokens.TintGreenBg
                         }
                         val statusBorder = when {
-                            isExpired -> Color(0xFFFB7185)
+                            isExpired || isUnpublished -> Color(0xFFFB7185)
                             isBeforeStart -> PastelTokens.SkyBlue
                             else -> PastelTokens.MintGreenDeep
                         }
                         val statusText = when {
-                            isExpired -> "🔒 Time Over • Hidden from Student Panel (Ended ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)})"
+                            isUnpublished -> "🔒 Closed • Unpublished (Hidden from Student Panel)"
+                            isExpired -> "🔒 Closed • Ended ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)}"
                             isBeforeStart && exam.availableUntilMillis > 0L -> "🕒 Scheduled • Auto-publishes ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)} → ${ExamTimeFormatter.formatShortDateTime(exam.availableUntilMillis)}"
                             isBeforeStart -> "🕒 Scheduled • Auto-publishes ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)} (in ${ExamTimeFormatter.formatCountdown(exam.availableFromMillis - currentTimeMillis)})"
                             exam.availableUntilMillis > 0L -> "🟢 Live Window • Closes in ${ExamTimeFormatter.formatCountdown(exam.availableUntilMillis - currentTimeMillis)} (${ExamTimeFormatter.formatTimeOnly(exam.availableUntilMillis)})"
-                            else -> "🟢 Live Since ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
+                            exam.hasTimeWindow -> "🟢 Live Since ${ExamTimeFormatter.formatShortDateTime(exam.availableFromMillis)}"
+                            else -> "🟢 Live • Always Open to Students"
                         }
                         val statusColor = when {
-                            isExpired -> Color(0xFFBE123C)
+                            isExpired || isUnpublished -> Color(0xFFBE123C)
                             isBeforeStart -> PastelTokens.SkyBlueDeep
                             else -> Color(0xFF065F46)
                         }
@@ -6062,6 +6317,12 @@ fun TeacherExamsManagementScreen(viewModel: MainViewModel, modifier: Modifier = 
             onDismiss = { showCreateExamDialog = false },
             onExamSaved = { savedExam ->
                 showCreateExamDialog = false
+                val now = System.currentTimeMillis()
+                selectedExamStatusTab = when {
+                    !savedExam.isPublished || savedExam.isExpiredAt(now) -> "Closed"
+                    savedExam.isBeforeStartAt(now) -> "Scheduled"
+                    else -> "Live"
+                }
                 toastMsg = "Published exam '${savedExam.title}' (${savedExam.questionBreakdownLabel}, ${savedExam.durationMinutes} mins)!"
             },
             viewModel = viewModel
@@ -8345,13 +8606,27 @@ private fun ExamScheduleDateTimePickerDialog(
                     FilterChip(
                         selected = customDateMillis == null && dayOffset == 0,
                         onClick = { customDateMillis = null; dayOffset = 0 },
-                        label = { Text("Today", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        label = {
+                            Text(
+                                "Today",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (customDateMillis == null && dayOffset == 0) Color.White else PastelTokens.DeepIndigoText
+                            )
+                        },
                         colors = chipColors
                     )
                     FilterChip(
                         selected = customDateMillis == null && dayOffset == 1,
                         onClick = { customDateMillis = null; dayOffset = 1 },
-                        label = { Text("Tomorrow", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        label = {
+                            Text(
+                                "Tomorrow",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (customDateMillis == null && dayOffset == 1) Color.White else PastelTokens.DeepIndigoText
+                            )
+                        },
                         colors = chipColors
                     )
                     OutlinedButton(
@@ -8576,7 +8851,14 @@ fun StudentDetailDialog(
                             FilterChip(
                                 selected = isSel,
                                 onClick = { selectedLevel = lvl },
-                                label = { Text("${lvl.cefr} ${lvl.displayName}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                                label = {
+                                    Text(
+                                        "${lvl.cefr} ${lvl.displayName}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                    )
+                                },
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = PastelTokens.BgSoftLavender,
                                     labelColor = PastelTokens.DeepIndigoText,
@@ -10042,7 +10324,12 @@ fun SentencePackEditorDialog(
                                     "Medium" -> "⭐⭐"
                                     else -> "⭐"
                                 }
-                                Text("$stars $level", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "$stars $level",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             colors = chipColors,
                             modifier = Modifier.weight(1f)
@@ -10082,7 +10369,11 @@ fun SentencePackEditorDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("save_sentence_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
+                Text(
+                    if (initialPack == null) "Create Challenge 🚀" else "Save Changes",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.trim().isNotEmpty()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -10191,7 +10482,12 @@ fun GrammarPackEditorDialog(
                             selected = isSel,
                             onClick = { themeStyle = styleName },
                             label = {
-                                Text("$iconEmoji $styleName", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "$iconEmoji $styleName",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             colors = chipColors
                         )
@@ -10230,7 +10526,11 @@ fun GrammarPackEditorDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("save_grammar_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
+                Text(
+                    if (initialPack == null) "Create Challenge 🚀" else "Save Changes",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.trim().isNotEmpty()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -10391,7 +10691,12 @@ fun GrammarQuestionEditorDialog(
                             selected = correctIndex == idx,
                             onClick = { correctIndex = idx },
                             label = {
-                                Text(letter, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(
+                                    letter,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (correctIndex == idx) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = PastelTokens.BgSoftLavender,
@@ -10438,13 +10743,15 @@ fun GrammarQuestionEditorDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("save_grammar_question_btn")
             ) {
+                val canSubmit = payload != null || (!isEditing && addedCount > 0 && questionText.isBlank())
                 Text(
                     when {
                         isEditing -> "Save Changes"
                         addedCount > 0 && questionText.isBlank() -> "Done ✓"
                         else -> "Publish Question 🚀"
                     },
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (canSubmit) Color.White else PastelTokens.MutedLavenderText
                 )
             }
         },
@@ -10580,7 +10887,12 @@ fun FastVocabPackEditorDialog(
                             selected = isSel,
                             onClick = { themeStyle = styleName },
                             label = {
-                                Text("$iconEmoji $styleName", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "$iconEmoji $styleName",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             colors = chipColors
                         )
@@ -10633,7 +10945,11 @@ fun FastVocabPackEditorDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("save_fast_vocab_pack_btn")
             ) {
-                Text(if (initialPack == null) "Create Challenge 🚀" else "Save Changes", fontWeight = FontWeight.Bold)
+                Text(
+                    if (initialPack == null) "Create Challenge 🚀" else "Save Changes",
+                    fontWeight = FontWeight.Bold,
+                    color = if (title.trim().isNotEmpty()) Color.White else PastelTokens.MutedLavenderText
+                )
             }
         },
         dismissButton = {
@@ -10804,7 +11120,12 @@ fun FastVocabQuestionEditorDialog(
                             selected = correctIndex == idx,
                             onClick = { correctIndex = idx },
                             label = {
-                                Text(letter, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(
+                                    letter,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = if (correctIndex == idx) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = PastelTokens.BgSoftLavender,
@@ -10840,13 +11161,15 @@ fun FastVocabQuestionEditorDialog(
                 ),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("save_fast_vocab_question_btn")
             ) {
+                val canSubmit = payload != null || (!isEditing && addedCount > 0 && wordText.isBlank())
                 Text(
                     when {
                         isEditing -> "Save Changes"
                         addedCount > 0 && wordText.isBlank() -> "Done ✓"
                         else -> "Publish Question 🚀"
                     },
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = if (canSubmit) Color.White else PastelTokens.MutedLavenderText
                 )
             }
         },

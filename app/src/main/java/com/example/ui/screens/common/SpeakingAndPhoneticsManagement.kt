@@ -3823,14 +3823,28 @@ fun ImportAssameseWordsExcelDialog(
                         onClick = { selectedTab = 0 },
                         selectedContentColor = PastelTokens.RoyalPurple,
                         unselectedContentColor = PastelTokens.MidVioletText,
-                        text = { Text("📁 File (.xlsx / .csv)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📁 File (.xlsx / .csv)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = { selectedTab = 1 },
                         selectedContentColor = PastelTokens.RoyalPurple,
                         unselectedContentColor = PastelTokens.MidVioletText,
-                        text = { Text("📋 Paste Rows", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) }
+                        text = {
+                            Text(
+                                "📋 Paste Rows",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selectedTab == 1) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                            )
+                        }
                     )
                 }
 

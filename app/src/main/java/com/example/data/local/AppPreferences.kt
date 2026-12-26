@@ -47,6 +47,7 @@ class AppPreferences(context: Context) {
 
         // Teacher Uploaded & Created Content Keys
         private const val KEY_EXAMS_LIST = "key_exams_list"
+        private const val KEY_PURGED_LOCAL_EXAMS_V1 = "key_purged_local_exams_v1"
         private const val KEY_EXAM_SUBMISSIONS = "key_exam_submissions"
         private const val KEY_ASSIGNMENTS_LIST = "key_assignments_list"
         private const val KEY_WORD_MATCH_LIST = "key_word_match_list"
@@ -445,6 +446,18 @@ class AppPreferences(context: Context) {
             android.util.Log.e("AppPreferences", "getExams failed", e)
             null
         }
+    }
+
+    fun clearExams() {
+        prefs.edit().remove(KEY_EXAMS_LIST).commit()
+        clearCloudTableSignature("exams")
+    }
+
+    fun hasPurgedLegacyLocalExams(): Boolean =
+        prefs.getBoolean(KEY_PURGED_LOCAL_EXAMS_V1, false)
+
+    fun markLegacyLocalExamsPurged() {
+        prefs.edit().putBoolean(KEY_PURGED_LOCAL_EXAMS_V1, true).commit()
     }
 
     fun saveExamSubmissions(submissions: List<ExamSubmission>) {

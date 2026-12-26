@@ -744,26 +744,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             } catch (_: Exception) { }
             try {
-                val (pullChallenges, chalSig) = shouldPullCloudTable(
-                    cacheKey = "game_challenges",
-                    tablePathWithFilter = "game_challenges",
-                    keyColumn = "id",
-                    orderParam = "id.desc",
-                    force = force,
-                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 12 * 60 * 60_000L
-                )
-                if (pullChallenges) {
-                    val remoteChallenges = supabaseService.fetchGameChallenges()
-                    if (supabaseService.lastChallengesFetchComplete) {
-                        markCloudTableSynced("game_challenges", chalSig)
-                        lastGameChallengesFetchMillis = System.currentTimeMillis()
-                    }
-                    if (remoteChallenges.isNotEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            repository.mergeRemoteGameChallenges(remoteChallenges)
-                        }
-                    }
-                }
+                syncGameChallengesInternal(isStaff = isStaff, force = force)
             } catch (_: Exception) { }
             try {
                 val (pullDrills, drillSig) = shouldPullCloudTable(
@@ -1034,18 +1015,169 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun parseSigCount(sig: String?): Int? =
+        sig?.substringBefore("|")?.trim()?.toIntOrNull()
+
+    private fun parseSigSecondary(sig: String?): String? =
+        sig?.split("|")?.getOrNull(2)?.trim()?.takeIf { it.isNotBlank() }
+
+    private fun invalidateGameChallengesCloudCache() {
+        lastGameChallengesFetchMillis = 0L
+        appPreferences.clearCloudTableSignature("game_challenges")
+        appPreferences.clearCloudTableSignature("game_challenges_primary")
+        appPreferences.clearCloudTableSignature("game_challenges_fallback")
+    }
+
+    private suspend fun syncGameChallengesInternal(isStaff: Boolean, force: Boolean) {
+        if (!supabaseService.isConfigured()) return
+        val now = System.currentTimeMillis()
+        val maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+        val lastFetch = appPreferences.getCloudTableLastFetchMillis("game_challenges")
+        val cachedPrimarySig = appPreferences.getCloudTableSignature("game_challenges_primary")
+        val cachedFallbackSig = appPreferences.getCloudTableSignature("game_challenges_fallback")
+        val cachedFallbackIso = appPreferences.getCloudTableSignature("game_challenges_fallback_iso")
+        val cacheExpired = lastFetch <= 0L || (now - lastFetch) >= maxCacheAgeMillis
+
+        // 1. Two lightweight ~45-byte probes (primary game_challenges + CHALLENGE_SYNC mirror)
+        // Detects new uploads (any ID order), edits (fresh created_at), and fallback-only saves.
+        val primarySig = if (force) {
+            null
+        } else {
+            try {
+                supabaseService.fetchTableSignature(
+                    tablePathWithFilter = "game_challenges",
+                    keyColumn = "id,created_at",
+                    orderParam = "created_at.desc"
+                ) ?: supabaseService.fetchTableSignature(
+                    tablePathWithFilter = "game_challenges",
+                    keyColumn = "id",
+                    orderParam = "id.desc"
+                )
+            } catch (_: Exception) { null }
+        }
+        val fallbackSig = if (force) {
+            null
+        } else {
+            try {
+                supabaseService.fetchTableSignature(
+                    tablePathWithFilter = "speaking_evaluations?student_id=eq.CHALLENGE_SYNC",
+                    keyColumn = "id,created_at",
+                    orderParam = "created_at.desc"
+                )
+            } catch (_: Exception) { null }
+        }
+
+        val primaryChanged = primarySig != null && primarySig != cachedPrimarySig
+        val fallbackChanged = fallbackSig != null && fallbackSig != cachedFallbackSig
+        val primaryCount = parseSigCount(primarySig)
+        val fallbackCount = parseSigCount(fallbackSig)
+        val cachedPrimaryCount = parseSigCount(cachedPrimarySig)
+        val cachedFallbackCount = parseSigCount(cachedFallbackSig)
+        val isFirstSync = cachedPrimarySig == null && cachedFallbackSig == null
+        val hasFallbackCursor = !cachedFallbackIso.isNullOrBlank()
+
+        val fetchPrimary: Boolean
+        val fetchFallbackFull: Boolean
+        val fallbackSinceIso: String?
+
+        when {
+            force -> {
+                fetchPrimary = true
+                fetchFallbackFull = true
+                fallbackSinceIso = null
+            }
+            primarySig == null && fallbackSig == null -> {
+                // Weak/offline network: skip hammering full tables unless cache is expired
+                if (!cacheExpired) {
+                    lastGameChallengesFetchMillis = now
+                    return
+                }
+                fetchPrimary = true
+                fetchFallbackFull = false
+                fallbackSinceIso = null
+            }
+            !primaryChanged && !fallbackChanged -> {
+                // Both signatures match what we already synced (or one was null while the other matched unchanged)
+                lastGameChallengesFetchMillis = now
+                if (primarySig != null || fallbackSig != null) {
+                    appPreferences.setCloudTableLastFetchMillis("game_challenges", now)
+                }
+                return
+            }
+            isFirstSync -> {
+                fetchPrimary = true
+                fetchFallbackFull = (fallbackCount ?: 0) > 0 || fallbackSig == null
+                fallbackSinceIso = null
+            }
+            fallbackChanged && hasFallbackCursor &&
+                (fallbackCount == null || fallbackCount >= (cachedFallbackCount ?: 0)) &&
+                !((primaryCount ?: 0) > (fallbackCount ?: 0) && primaryChanged && (primaryCount ?: 0) > (cachedPrimaryCount ?: 0)) -> {
+                // Fast incremental delta path (~300 bytes per added/edited game instead of full table!)
+                fetchPrimary = false
+                fetchFallbackFull = false
+                fallbackSinceIso = cachedFallbackIso
+            }
+            fallbackChanged -> {
+                val primaryHasExtraRows = primaryCount != null && fallbackCount != null && primaryCount > fallbackCount
+                fetchPrimary = primaryChanged || primaryHasExtraRows || cacheExpired
+                fetchFallbackFull = true
+                fallbackSinceIso = null
+            }
+            else -> {
+                // Only primary changed (e.g., direct edit in Supabase dashboard or CHALLENGE_SYNC unchanged/empty)
+                fetchPrimary = true
+                fetchFallbackFull = false
+                fallbackSinceIso = null
+            }
+        }
+
+        val remoteChallenges = supabaseService.fetchGameChallenges(
+            fetchPrimary = fetchPrimary,
+            fetchFallbackFull = fetchFallbackFull,
+            fallbackSinceIso = fallbackSinceIso
+        )
+
+        if (supabaseService.lastChallengesFetchComplete) {
+            val doneAt = System.currentTimeMillis()
+            lastGameChallengesFetchMillis = doneAt
+            appPreferences.setCloudTableLastFetchMillis("game_challenges", doneAt)
+            if (primarySig != null && (!fetchPrimary || supabaseService.lastChallengesPrimarySucceeded)) {
+                appPreferences.setCloudTableSignature("game_challenges_primary", primarySig)
+            }
+            val ranFallback = !fetchPrimary || fetchFallbackFull || !fallbackSinceIso.isNullOrBlank() ||
+                !supabaseService.lastChallengesPrimarySucceeded || supabaseService.lastChallengesFallbackSucceeded
+            if (fallbackSig != null && (!ranFallback || supabaseService.lastChallengesFallbackSucceeded)) {
+                appPreferences.setCloudTableSignature("game_challenges_fallback", fallbackSig)
+            }
+            if (supabaseService.lastChallengesFallbackSucceeded) {
+                val newCursor = supabaseService.lastChallengesFallbackMaxCreatedAt
+                    ?.takeIf { it.isNotBlank() }
+                    ?: if (remoteChallenges.isEmpty()) parseSigSecondary(fallbackSig) else null
+                if (!newCursor.isNullOrBlank()) {
+                    appPreferences.setCloudTableSignature("game_challenges_fallback_iso", newCursor)
+                }
+            }
+        }
+
+        if (remoteChallenges.isNotEmpty()) {
+            withContext(Dispatchers.Main) {
+                repository.mergeRemoteGameChallenges(remoteChallenges)
+            }
+        }
+    }
+
     fun refreshGameChallengesFromCloud(force: Boolean = false) {
         if (!supabaseService.isConfigured()) return
         val isStaff = hasStaffAuthority()
         if (!isStaff && _maintenanceMode.value.enabled) return
         val now = System.currentTimeMillis()
-        val lastFetch = maxOf(lastGameChallengesFetchMillis, appPreferences.getCloudTableLastFetchMillis("game_challenges"))
-        val cooldownMs = if (isStaff) 5 * 60_000L else 60 * 60_000L
+        val lastProbe = lastGameChallengesFetchMillis
+        val cooldownMs = if (isStaff) 60_000L else 3 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 // Always flush outbound writes immediately even during read cooldown
                 flushPendingGameChallengeSyncs()
-                if (!force && lastFetch > 0L && (now - lastFetch) < cooldownMs) return@launch
+                if (!force && lastProbe > 0L && (now - lastProbe) < cooldownMs) return@launch
 
                 flushPendingDeletedTombstones()
                 val (pullDeleted, deletedSig) = shouldPullCloudTable(
@@ -1073,29 +1205,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                val (pullChallenges, chalSig) = shouldPullCloudTable(
-                    cacheKey = "game_challenges",
-                    tablePathWithFilter = "game_challenges",
-                    keyColumn = "id",
-                    orderParam = "id.desc",
-                    force = force,
-                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 12 * 60 * 60_000L
-                )
-                if (pullChallenges) {
-                    val remoteChallenges = supabaseService.fetchGameChallenges()
-                    if (supabaseService.lastChallengesFetchComplete) {
-                        markCloudTableSynced("game_challenges", chalSig)
-                        lastGameChallengesFetchMillis = System.currentTimeMillis()
-                    }
-                    if (remoteChallenges.isNotEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            repository.mergeRemoteGameChallenges(remoteChallenges)
-                        }
-                    }
-                } else {
-                    lastGameChallengesFetchMillis = System.currentTimeMillis()
-                    appPreferences.setCloudTableLastFetchMillis("game_challenges", lastGameChallengesFetchMillis)
-                }
+                syncGameChallengesInternal(isStaff = isStaff, force = force)
             } catch (_: Exception) {}
         }
     }
@@ -2034,6 +2144,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = supabaseService.saveGameChallengesBatch(pending)
             val succeededIds = pending.map { it.id }.filterNot { it in result.failedIds }.toSet()
             appPreferences.removePendingGameChallengeSyncIds(succeededIds)
+            if (succeededIds.isNotEmpty()) {
+                invalidateGameChallengesCloudCache()
+            }
             result
         }
     }
@@ -2044,24 +2157,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         if (challenges.isEmpty()) return
         appPreferences.enqueuePendingGameChallengeSyncs(challenges)
-        if (!supabaseService.isConfigured()) return
+        if (!supabaseService.isConfigured()) {
+            _cloudSyncNotice.value = "Saved locally. Connect Supabase in Admin Panel to sync games to students."
+            return
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             val result = pendingGameSyncMutex.withLock {
-                val res = supabaseService.saveGameChallengesBatch(challenges)
-                val succeededIds = challenges.map { it.id }.filterNot { it in res.failedIds }.toSet()
+                val pending = appPreferences.getPendingGameChallengeSyncs().ifEmpty { challenges }
+                val res = supabaseService.saveGameChallengesBatch(pending)
+                val succeededIds = pending.map { it.id }.filterNot { it in res.failedIds }.toSet()
                 appPreferences.removePendingGameChallengeSyncIds(succeededIds)
+                if (succeededIds.isNotEmpty()) {
+                    invalidateGameChallengesCloudCache()
+                }
                 res
             }
             withContext(Dispatchers.Main) {
-                _cloudSyncNotice.value = if (result.allSucceeded) {
-                    if (result.savedCount == 1) {
-                        "Synced $itemLabel to Supabase database! 🚀"
-                    } else {
-                        "Synced ${result.savedCount} $itemLabel to Supabase database! 🚀"
+                val warningText = result.warning?.takeIf { it.isNotBlank() }
+                _cloudSyncNotice.value = when {
+                    result.allSucceeded && warningText == null -> {
+                        if (result.savedCount == 1) {
+                            "Synced $itemLabel to Supabase database! 🚀"
+                        } else {
+                            "Synced ${result.savedCount} $itemLabel to Supabase database! 🚀"
+                        }
                     }
-                } else {
-                    "Saved locally; ${result.failedIds.size}/${result.totalCount} failed DB sync (${result.errorSummary ?: "network error"}). Will retry automatically."
+                    result.allSucceeded -> {
+                        "Synced ${result.savedCount} $itemLabel (backup active: $warningText)"
+                    }
+                    else -> {
+                        "Saved locally; ${result.failedIds.size}/${result.totalCount} failed DB sync (${result.errorSummary ?: "network error"}). Will retry automatically."
+                    }
                 }
             }
         }
@@ -2074,10 +2201,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         persistDeletedTombstonesToCloud(cleanIds.map { DeletedEntityKeys.challenge(it) })
         if (!supabaseService.isConfigured()) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (cleanIds.size == 1) {
+            val deleted = if (cleanIds.size == 1) {
                 supabaseService.deleteGameChallenge(cleanIds.first())
             } else {
                 supabaseService.deleteGameChallengesBatch(cleanIds)
+            }
+            invalidateGameChallengesCloudCache()
+            if (!deleted) {
+                withContext(Dispatchers.Main) {
+                    _cloudSyncNotice.value = "Removed locally; cloud delete queued via tombstone sync."
+                }
             }
         }
     }
@@ -2230,7 +2363,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         coinReward: Int = 15
     ) {
         val created = repository.addMissingLettersChallenge(fullWord, hint, category, createdBy, xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "'${created.fullWord}'")
     }
     fun deleteMissingLettersChallenge(id: String) {
@@ -2327,7 +2459,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         coinReward: Int = 15
     ) {
         val created = repository.addListenChooseChallenge(audioScript, question, options, correctIndex, createdBy, xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "Listen & Choose item")
     }
     fun deleteListenChooseChallenge(id: String) {
@@ -2345,7 +2476,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         coinReward: Int = 20
     ) {
         val created = repository.addPronunciationBattleChallenge(sentence, phonemeFocus, difficulty, passingScore, createdBy, xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "Pronunciation Battle item")
     }
     fun deletePronunciationBattleChallenge(id: String) {
@@ -2441,12 +2571,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updateMissingLettersChallenge(updated: MissingLettersChallenge) {
         repository.updateMissingLettersChallenge(updated)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "'${updated.fullWord}'")
     }
     fun updateAllMissingLettersRewards(xpReward: Int, coinReward: Int): Int {
         val updatedList = repository.updateAllMissingLettersRewards(xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         if (updatedList.isNotEmpty()) {
             syncGameChallengesWithFallback(
                 updatedList.map { it.toSupabaseChallenge() },
@@ -2461,12 +2589,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updateListenChooseChallenge(updated: ListenChooseChallenge) {
         repository.updateListenChooseChallenge(updated)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "Listen & Choose item")
     }
     fun updateAllListenChooseRewards(xpReward: Int, coinReward: Int): Int {
         val updatedList = repository.updateAllListenChooseRewards(xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         if (updatedList.isNotEmpty()) {
             syncGameChallengesWithFallback(
                 updatedList.map { it.toSupabaseChallenge() },
@@ -2477,12 +2603,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun updatePronunciationBattleChallenge(updated: PronunciationBattleChallenge) {
         repository.updatePronunciationBattleChallenge(updated)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "Pronunciation Battle item")
     }
     fun updateAllPronunciationBattleRewards(xpReward: Int, coinReward: Int): Int {
         val updatedList = repository.updateAllPronunciationBattleRewards(xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         if (updatedList.isNotEmpty()) {
             syncGameChallengesWithFallback(
                 updatedList.map { it.toSupabaseChallenge() },
@@ -2511,22 +2635,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         coinReward: Int = 15
     ) {
         val created = repository.addPictureVocabChallenge(emoji, word, phonetic, clue, options, createdBy, xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(created.toSupabaseChallenge()), "'${created.word}'")
     }
     fun deletePictureVocabChallenge(id: String) {
         repository.deletePictureVocabChallenge(id)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         deleteGameChallengesWithCloud(listOf(id))
     }
     fun updatePictureVocabChallenge(updated: com.example.data.model.PictureVocabChallenge) {
         repository.updatePictureVocabChallenge(updated)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         syncGameChallengesWithFallback(listOf(updated.toSupabaseChallenge()), "'${updated.word}'")
     }
     fun updateAllPictureVocabRewards(xpReward: Int, coinReward: Int): Int {
         val updatedList = repository.updateAllPictureVocabRewards(xpReward, coinReward)
-        lastGameChallengesFetchMillis = System.currentTimeMillis()
         if (updatedList.isNotEmpty()) {
             syncGameChallengesWithFallback(
                 updatedList.map { it.toSupabaseChallenge() },

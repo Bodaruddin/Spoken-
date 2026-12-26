@@ -215,7 +215,14 @@ fun AiApiKeyIntegrationDialog(
                             },
                             selectedContentColor = PastelTokens.RoyalPurple,
                             unselectedContentColor = PastelTokens.MidVioletText,
-                            text = { Text("Google Gemini", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            text = {
+                                Text(
+                                    "Google Gemini",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedTab == 0) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                                )
+                            }
                         )
                         Tab(
                             selected = selectedTab == 1,
@@ -225,7 +232,14 @@ fun AiApiKeyIntegrationDialog(
                             },
                             selectedContentColor = PastelTokens.RoyalPurple,
                             unselectedContentColor = PastelTokens.MidVioletText,
-                            text = { Text("Custom / Proxy Endpoint", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            text = {
+                                Text(
+                                    "Custom / Proxy Endpoint",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selectedTab == 1) PastelTokens.RoyalPurple else PastelTokens.MidVioletText
+                                )
+                            }
                         )
                     }
 
@@ -284,7 +298,11 @@ fun AiApiKeyIntegrationDialog(
                                 value = inputKey,
                                 onValueChange = { inputKey = it },
                                 placeholder = {
-                                    Text("Enter Gemini API key (e.g. AIzaSy... or AQ...)", fontSize = 13.sp)
+                                    Text(
+                                        "Enter Gemini API key (e.g. AIzaSy... or AQ...)",
+                                        fontSize = 13.sp,
+                                        color = PastelTokens.MutedLavenderText
+                                    )
                                 },
                                 textStyle = fieldStyle,
                                 singleLine = true,
@@ -387,7 +405,13 @@ fun AiApiKeyIntegrationDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Test Connection to Gemini", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                val canTestGemini = !isTesting && (inputKey.isNotBlank() || isConfigured)
+                                Text(
+                                    "Test Connection to Gemini",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canTestGemini) Color.White else PastelTokens.MutedLavenderText
+                                )
                             }
                         }
                     } else {
@@ -408,7 +432,7 @@ fun AiApiKeyIntegrationDialog(
                             OutlinedTextField(
                                 value = inputCustomUrl,
                                 onValueChange = { inputCustomUrl = it },
-                                placeholder = { Text("https://api.openai.com/v1", fontSize = 13.sp) },
+                                placeholder = { Text("https://api.openai.com/v1", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
                                 textStyle = fieldStyle,
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
@@ -429,7 +453,7 @@ fun AiApiKeyIntegrationDialog(
                             OutlinedTextField(
                                 value = inputKey,
                                 onValueChange = { inputKey = it },
-                                placeholder = { Text("cc_... or sk-...", fontSize = 13.sp) },
+                                placeholder = { Text("cc_... or sk-...", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
                                 textStyle = fieldStyle,
                                 singleLine = true,
                                 visualTransformation = if (isKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -460,7 +484,7 @@ fun AiApiKeyIntegrationDialog(
                             OutlinedTextField(
                                 value = inputCustomModel,
                                 onValueChange = { inputCustomModel = it },
-                                placeholder = { Text("gpt-4o-mini", fontSize = 13.sp) },
+                                placeholder = { Text("gpt-4o-mini", fontSize = 13.sp, color = PastelTokens.MutedLavenderText) },
                                 textStyle = fieldStyle,
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
@@ -503,7 +527,13 @@ fun AiApiKeyIntegrationDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
-                                Text("Test Custom Endpoint", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                val canTestCustom = !isTesting && inputCustomUrl.isNotBlank() && inputKey.isNotBlank()
+                                Text(
+                                    "Test Custom Endpoint",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canTestCustom) Color.White else PastelTokens.MutedLavenderText
+                                )
                             }
                         }
                     }
@@ -599,7 +629,7 @@ fun AiApiKeyIntegrationDialog(
                                     .heightIn(min = 48.dp)
                                     .testTag("clear_api_key_btn")
                             ) {
-                                Text("Clear Key", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Clear Key", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFBE123C))
                             }
                         }
 

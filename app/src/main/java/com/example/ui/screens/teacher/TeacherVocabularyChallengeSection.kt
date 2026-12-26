@@ -282,7 +282,8 @@ fun TeacherVocabularyChallengeManagementHeader(
                         Text(
                             text = "All (${allChallenges.size})",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            color = if (isAll) Color.White else PastelTokens.DeepIndigoText
                         )
                     },
                     border = FilterChipDefaults.filterChipBorder(
@@ -312,7 +313,8 @@ fun TeacherVocabularyChallengeManagementHeader(
                         Text(
                             text = "${type.emoji} ${type.title} ($count)",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSel) Color.White else PastelTokens.DeepIndigoText
                         )
                     },
                     border = FilterChipDefaults.filterChipBorder(
@@ -398,7 +400,7 @@ fun VocabularyChallengeModeConfigDialog(
                         title = it
                         errorMsg = null
                     },
-                    label = { Text("Activity Title") },
+                    label = { Text("Activity Title", color = PastelTokens.MidVioletText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -411,7 +413,7 @@ fun VocabularyChallengeModeConfigDialog(
                 OutlinedTextField(
                     value = subtitle,
                     onValueChange = { subtitle = it },
-                    label = { Text("Student Subtitle / Description") },
+                    label = { Text("Student Subtitle / Description", color = PastelTokens.MidVioletText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -429,7 +431,7 @@ fun VocabularyChallengeModeConfigDialog(
                             questionsPerRoundText = it.filter { ch -> ch.isDigit() }
                             errorMsg = null
                         },
-                        label = { Text("Questions/Round") },
+                        label = { Text("Questions/Round", color = PastelTokens.MidVioletText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -446,7 +448,7 @@ fun VocabularyChallengeModeConfigDialog(
                             xpRewardText = it.filter { ch -> ch.isDigit() }
                             errorMsg = null
                         },
-                        label = { Text("XP Reward") },
+                        label = { Text("XP Reward", color = PastelTokens.MidVioletText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -521,7 +523,7 @@ fun VocabularyChallengeModeConfigDialog(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold)
+                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
                     }
                     Button(
                         onClick = {
@@ -722,7 +724,12 @@ fun VocabularyChallengeEditorDialog(
                                 errorMsg = null
                             },
                             label = {
-                                Text("${type.emoji} ${type.title}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${type.emoji} ${type.title}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSel) Color.White else PastelTokens.DeepIndigoText
+                                )
                             },
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
@@ -747,8 +754,8 @@ fun VocabularyChallengeEditorDialog(
                         word = it
                         errorMsg = null
                     },
-                    label = { Text("English Word *") },
-                    placeholder = { Text("e.g., Telescope, Eloquent, Ancient") },
+                    label = { Text("English Word *", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g., Telescope, Eloquent, Ancient", color = PastelTokens.MutedLavenderText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -764,7 +771,7 @@ fun VocabularyChallengeEditorDialog(
                     OutlinedTextField(
                         value = pictureEmoji,
                         onValueChange = { pictureEmoji = it },
-                        label = { Text("Picture / Visual Emoji") },
+                        label = { Text("Picture / Visual Emoji", color = PastelTokens.MidVioletText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -804,8 +811,8 @@ fun VocabularyChallengeEditorDialog(
                             synonym = it
                             errorMsg = null
                         },
-                        label = { Text("Correct Synonym *") },
-                        placeholder = { Text("Word with same/similar meaning") },
+                        label = { Text("Correct Synonym *", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("Word with same/similar meaning", color = PastelTokens.MutedLavenderText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -827,20 +834,22 @@ fun VocabularyChallengeEditorDialog(
                         },
                         label = {
                             Text(
-                                if (activityType == VocabularyActivityType.ANTONYMS) {
+                                text = if (activityType == VocabularyActivityType.ANTONYMS) {
                                     "Correct Antonym *"
                                 } else {
                                     "Correct Opposite Word (Antonym) *"
-                                }
+                                },
+                                color = PastelTokens.MidVioletText
                             )
                         },
                         placeholder = {
                             Text(
-                                if (activityType == VocabularyActivityType.ANTONYMS) {
+                                text = if (activityType == VocabularyActivityType.ANTONYMS) {
                                     "Word with contrasting / antonym meaning"
                                 } else {
                                     "Word with opposite meaning"
-                                }
+                                },
+                                color = PastelTokens.MutedLavenderText
                             )
                         },
                         textStyle = fieldStyle,
@@ -860,8 +869,8 @@ fun VocabularyChallengeEditorDialog(
                             scrambleHint = it
                             errorMsg = null
                         },
-                        label = { Text("Scramble Clue / Hint *") },
-                        placeholder = { Text("Clue shown while unscrambling tiles") },
+                        label = { Text("Scramble Clue / Hint *", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("Clue shown while unscrambling tiles", color = PastelTokens.MutedLavenderText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -880,11 +889,12 @@ fun VocabularyChallengeEditorDialog(
                     },
                     label = {
                         Text(
-                            if (activityType == VocabularyActivityType.MEANING_MATCHING) "Meaning / Definition *"
-                            else "Meaning / Extra Clue (Optional)"
+                            text = if (activityType == VocabularyActivityType.MEANING_MATCHING) "Meaning / Definition *"
+                            else "Meaning / Extra Clue (Optional)",
+                            color = PastelTokens.MidVioletText
                         )
                     },
-                    placeholder = { Text("Clear definition shown as feedback or clue") },
+                    placeholder = { Text("Clear definition shown as feedback or clue", color = PastelTokens.MutedLavenderText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -898,8 +908,8 @@ fun VocabularyChallengeEditorDialog(
                     OutlinedTextField(
                         value = distractorsText,
                         onValueChange = { distractorsText = it },
-                        label = { Text("Wrong Options (Comma-separated, optional)") },
-                        placeholder = { Text("Auto-filled if left blank (up to 3)") },
+                        label = { Text("Wrong Options (Comma-separated, optional)", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("Auto-filled if left blank (up to 3)", color = PastelTokens.MutedLavenderText) },
                         textStyle = fieldStyle,
                         colors = fieldColors,
                         shape = RoundedCornerShape(14.dp),
@@ -913,8 +923,8 @@ fun VocabularyChallengeEditorDialog(
                 OutlinedTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category") },
-                    placeholder = { Text("e.g., Science, Adjectives, Communication") },
+                    label = { Text("Category", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g., Science, Adjectives, Communication", color = PastelTokens.MutedLavenderText) },
                     textStyle = fieldStyle,
                     colors = fieldColors,
                     shape = RoundedCornerShape(14.dp),
@@ -952,7 +962,7 @@ fun VocabularyChallengeEditorDialog(
                             .heightIn(min = 48.dp)
                             .testTag("vocab_editor_save_add_another_btn")
                     ) {
-                        Text("Save & Add Another", fontWeight = FontWeight.Bold)
+                        Text("Save & Add Another", fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
                     }
                 }
 
@@ -969,7 +979,7 @@ fun VocabularyChallengeEditorDialog(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold)
+                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
                     }
                     Button(
                         onClick = { trySubmit(keepOpen = false) },

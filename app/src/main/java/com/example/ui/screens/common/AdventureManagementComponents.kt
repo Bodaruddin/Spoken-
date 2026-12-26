@@ -135,7 +135,7 @@ fun AdventureWorldsManagementList(
                         ) {
                             Icon(Icons.Filled.Refresh, contentDescription = "Reset Defaults", modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Reset", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
                         }
 
                         Button(
@@ -152,7 +152,7 @@ fun AdventureWorldsManagementList(
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Add World", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Add World", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
                     }
                 }
@@ -597,8 +597,8 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("World Name") },
-                        placeholder = { Text("e.g. Vocabulary Island") },
+                        label = { Text("World Name", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("e.g. Vocabulary Island", color = PastelTokens.MutedLavenderText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -608,8 +608,8 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = tagline,
                         onValueChange = { tagline = it },
-                        label = { Text("Tagline") },
-                        placeholder = { Text("e.g. Realm of Lexical Discovery") },
+                        label = { Text("Tagline", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("e.g. Realm of Lexical Discovery", color = PastelTokens.MutedLavenderText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -619,7 +619,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = { Text("Description", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -633,7 +633,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = emoji,
                             onValueChange = { emoji = it },
-                            label = { Text("Emoji") },
+                            label = { Text("Emoji", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -643,7 +643,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = reqStars,
                             onValueChange = { reqStars = it },
-                            label = { Text("Required Stars") },
+                            label = { Text("Required Stars", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -702,8 +702,8 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Level Title") },
-                        placeholder = { Text("e.g. Coral Reef Sanctuary") },
+                        label = { Text("Level Title", color = PastelTokens.MidVioletText) },
+                        placeholder = { Text("e.g. Coral Reef Sanctuary", color = PastelTokens.MutedLavenderText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -713,7 +713,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = { Text("Description", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -727,7 +727,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = emoji,
                             onValueChange = { emoji = it },
-                            label = { Text("Emoji") },
+                            label = { Text("Emoji", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -737,7 +737,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = xp,
                             onValueChange = { xp = it },
-                            label = { Text("XP Reward") },
+                            label = { Text("XP Reward", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -748,7 +748,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = coins,
                         onValueChange = { coins = it },
-                        label = { Text("Coins Reward") },
+                        label = { Text("Coins Reward", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -776,7 +776,7 @@ fun AdventureWorldsManagementList(
                     colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Add Level", fontWeight = FontWeight.Bold)
+                    Text("Add Level", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -840,7 +840,7 @@ fun AdventureWorldsManagementList(
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE123C), contentColor = Color.White),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Delete", fontWeight = FontWeight.Bold)
+                    Text("Delete", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -871,7 +871,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("World Name") },
+                        label = { Text("World Name", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -881,7 +881,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = tagline,
                         onValueChange = { tagline = it },
-                        label = { Text("Tagline") },
+                        label = { Text("Tagline", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -891,7 +891,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = { Text("Description", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -902,7 +902,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = emoji,
                             onValueChange = { emoji = it },
-                            label = { Text("Emoji") },
+                            label = { Text("Emoji", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -912,7 +912,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = reqStars,
                             onValueChange = { reqStars = it },
-                            label = { Text("Required Stars") },
+                            label = { Text("Required Stars", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -942,7 +942,7 @@ fun AdventureWorldsManagementList(
                     colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text("Save Changes", fontWeight = FontWeight.Bold)
+                    Text("Save Changes", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -973,7 +973,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("Level Title") },
+                        label = { Text("Level Title", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -983,7 +983,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text("Description") },
+                        label = { Text("Description", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -997,7 +997,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = emoji,
                             onValueChange = { emoji = it },
-                            label = { Text("Emoji") },
+                            label = { Text("Emoji", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -1007,7 +1007,7 @@ fun AdventureWorldsManagementList(
                         OutlinedTextField(
                             value = xp,
                             onValueChange = { xp = it },
-                            label = { Text("XP Reward") },
+                            label = { Text("XP Reward", color = PastelTokens.MidVioletText) },
                             textStyle = adventureFieldStyle,
                             colors = fc,
                             shape = RoundedCornerShape(12.dp),
@@ -1018,7 +1018,7 @@ fun AdventureWorldsManagementList(
                     OutlinedTextField(
                         value = coins,
                         onValueChange = { coins = it },
-                        label = { Text("Coins Reward") },
+                        label = { Text("Coins Reward", color = PastelTokens.MidVioletText) },
                         textStyle = adventureFieldStyle,
                         colors = fc,
                         shape = RoundedCornerShape(12.dp),
@@ -1350,8 +1350,8 @@ private fun AdventureMissionEditorDialog(
                         title = it
                         validationError = null
                     },
-                    label = { Text("Mission Title *") },
-                    placeholder = { Text("e.g. ${selectedTypeConfig.displayName} Challenge") },
+                    label = { Text("Mission Title *", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. ${selectedTypeConfig.displayName} Challenge", color = PastelTokens.MutedLavenderText) },
                     textStyle = adventureFieldStyle,
                     colors = advFieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -1367,16 +1367,17 @@ private fun AdventureMissionEditorDialog(
                         description = it
                         validationError = null
                     },
-                    label = { Text("Question / Instructions") },
+                    label = { Text("Question / Instructions", color = PastelTokens.MidVioletText) },
                     placeholder = {
                         Text(
-                            when (activeEngine) {
+                            text = when (activeEngine) {
                                 AdventureMissionType.QUIZ -> "e.g. Choose the correct synonym of Happy"
                                 AdventureMissionType.WORD_PUZZLE -> "e.g. Unscramble the letters to form the word"
                                 AdventureMissionType.SENTENCE_BUILDER -> "e.g. Arrange the words into a correct sentence"
                                 AdventureMissionType.LISTENING_CHALLENGE -> "e.g. Listen to the audio and select the right answer"
                                 AdventureMissionType.SPEAKING_CHALLENGE -> "e.g. Speak the sentence clearly into the microphone"
-                            }
+                            },
+                            color = PastelTokens.MutedLavenderText
                         )
                     },
                     textStyle = adventureFieldStyle,
@@ -1398,8 +1399,8 @@ private fun AdventureMissionEditorDialog(
                                     targetSentence = it
                                     validationError = null
                                 },
-                                label = { Text("Audio Text (Spoken to Student) *") },
-                                placeholder = { Text("e.g. The library opens at nine o'clock every morning.") },
+                                label = { Text("Audio Text (Spoken to Student) *", color = PastelTokens.MidVioletText) },
+                                placeholder = { Text("e.g. The library opens at nine o'clock every morning.", color = PastelTokens.MutedLavenderText) },
                                 textStyle = adventureFieldStyle,
                                 colors = advFieldColors,
                                 shape = RoundedCornerShape(12.dp),
@@ -1515,7 +1516,10 @@ private fun AdventureMissionEditorDialog(
                                             }
                                         },
                                         label = {
-                                            Text(if (isMarkedCorrect) "Option $letter (Correct ✓)" else "Option $letter")
+                                            Text(
+                                                text = if (isMarkedCorrect) "Option $letter (Correct ✓)" else "Option $letter",
+                                                color = if (isMarkedCorrect) Color(0xFF065F46) else PastelTokens.MidVioletText
+                                            )
                                         },
                                         textStyle = adventureFieldStyle,
                                         colors = advFieldColors,
@@ -1580,8 +1584,8 @@ private fun AdventureMissionEditorDialog(
                                 targetWord = it
                                 validationError = null
                             },
-                            label = { Text("Target Word to Unscramble *") },
-                            placeholder = { Text("e.g. COMPASS or HAPPINESS") },
+                            label = { Text("Target Word to Unscramble *", color = PastelTokens.MidVioletText) },
+                            placeholder = { Text("e.g. COMPASS or HAPPINESS", color = PastelTokens.MutedLavenderText) },
                             textStyle = adventureFieldStyle,
                             colors = advFieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -1607,8 +1611,8 @@ private fun AdventureMissionEditorDialog(
                                 targetSentence = it
                                 validationError = null
                             },
-                            label = { Text("Correct Sentence to Build *") },
-                            placeholder = { Text("e.g. I enjoy learning new English words every day.") },
+                            label = { Text("Correct Sentence to Build *", color = PastelTokens.MidVioletText) },
+                            placeholder = { Text("e.g. I enjoy learning new English words every day.", color = PastelTokens.MutedLavenderText) },
                             textStyle = adventureFieldStyle,
                             colors = advFieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -1634,8 +1638,8 @@ private fun AdventureMissionEditorDialog(
                                 targetSentence = it
                                 validationError = null
                             },
-                            label = { Text("Sentence for Student to Speak *") },
-                            placeholder = { Text("e.g. Good morning, how are you feeling today?") },
+                            label = { Text("Sentence for Student to Speak *", color = PastelTokens.MidVioletText) },
+                            placeholder = { Text("e.g. Good morning, how are you feeling today?", color = PastelTokens.MutedLavenderText) },
                             textStyle = adventureFieldStyle,
                             colors = advFieldColors,
                             shape = RoundedCornerShape(12.dp),
@@ -1655,8 +1659,8 @@ private fun AdventureMissionEditorDialog(
                 OutlinedTextField(
                     value = clue,
                     onValueChange = { clue = it },
-                    label = { Text("Clue / Hint (Optional)") },
-                    placeholder = { Text("e.g. Feeling pleased, cheerful, and full of joy.") },
+                    label = { Text("Clue / Hint (Optional)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. Feeling pleased, cheerful, and full of joy.", color = PastelTokens.MutedLavenderText) },
                     textStyle = adventureFieldStyle,
                     colors = advFieldColors,
                     shape = RoundedCornerShape(12.dp),
@@ -1883,7 +1887,7 @@ private fun AdventureMissionTypeSelectorSection(
             ) {
                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Add Type", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                Text("Add Type", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
             }
         }
 
@@ -1902,6 +1906,7 @@ private fun AdventureMissionTypeSelectorSection(
                             text = "${typeConfig.emoji} ${typeConfig.displayName}",
                             fontSize = 11.5.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else PastelTokens.DeepIndigoText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2023,8 +2028,8 @@ private fun AdventureMissionTypeEditorDialog(
                         displayName = it
                         errorMsg = null
                     },
-                    label = { Text("Mission Type Name *") },
-                    placeholder = { Text("e.g. Antonyms Quiz, Grammar Trial") },
+                    label = { Text("Mission Type Name *", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g. Antonyms Quiz, Grammar Trial", color = PastelTokens.MutedLavenderText) },
                     textStyle = adventureFieldStyle,
                     colors = fc,
                     shape = RoundedCornerShape(12.dp),
@@ -2037,7 +2042,7 @@ private fun AdventureMissionTypeEditorDialog(
                 OutlinedTextField(
                     value = emoji,
                     onValueChange = { emoji = it },
-                    label = { Text("Icon Emoji") },
+                    label = { Text("Icon Emoji", color = PastelTokens.MidVioletText) },
                     textStyle = adventureFieldStyle,
                     colors = fc,
                     shape = RoundedCornerShape(12.dp),
@@ -2093,7 +2098,8 @@ private fun AdventureMissionTypeEditorDialog(
                                 label = {
                                     Text(
                                         text = "${engine.emoji} ${engine.displayName}",
-                                        fontSize = 11.sp
+                                        fontSize = 11.sp,
+                                        color = if (isSel) Color.White else PastelTokens.DeepIndigoText
                                     )
                                 },
                                 border = FilterChipDefaults.filterChipBorder(
@@ -2135,7 +2141,7 @@ private fun AdventureMissionTypeEditorDialog(
                     .defaultMinSize(minHeight = 48.dp)
                     .testTag("adventure_mission_type_save_btn")
             ) {
-                Text(if (initial == null) "Add Type" else "Save Type", fontWeight = FontWeight.Bold)
+                Text(if (initial == null) "Add Type" else "Save Type", fontWeight = FontWeight.Bold, color = Color.White)
             }
         },
         dismissButton = {
@@ -2343,7 +2349,7 @@ fun TeacherAdventureProgressTracker(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search student name...", fontSize = 12.5.sp) },
+                placeholder = { Text("Search student name...", fontSize = 12.5.sp, color = PastelTokens.MutedLavenderText) },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp)) },
                 textStyle = adventureFieldStyle,
                 colors = OutlinedTextFieldDefaults.colors(

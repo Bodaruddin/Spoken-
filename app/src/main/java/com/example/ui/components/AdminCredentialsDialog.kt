@@ -135,7 +135,7 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminName,
                     onValueChange = { adminName = it },
-                    label = { Text("Administrator Name") },
+                    label = { Text("Administrator Name", color = PastelTokens.MidVioletText) },
                     leadingIcon = {
                         Icon(Icons.Filled.Person, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                     },
@@ -149,7 +149,7 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminEmail,
                     onValueChange = { adminEmail = it },
-                    label = { Text("Admin Email / Login Identifier") },
+                    label = { Text("Admin Email / Login Identifier", color = PastelTokens.MidVioletText) },
                     leadingIcon = {
                         Icon(Icons.Filled.Email, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
                     },
@@ -163,11 +163,12 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminPassword,
                     onValueChange = { adminPassword = it },
-                    label = { Text("New Admin Password") },
+                    label = { Text("New Admin Password", color = PastelTokens.MidVioletText) },
                     placeholder = {
                         Text(
                             if (hasCustomCredentials) "Leave blank to keep current password" else "Min 4 characters",
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            color = PastelTokens.MutedLavenderText
                         )
                     },
                     leadingIcon = {
@@ -193,11 +194,12 @@ fun AdminCredentialsDialog(
                 OutlinedTextField(
                     value = adminPin,
                     onValueChange = { if (it.length <= 6 && it.all { char -> char.isDigit() }) adminPin = it },
-                    label = { Text("New Security PIN (4-6 digits)") },
+                    label = { Text("New Security PIN (4-6 digits)", color = PastelTokens.MidVioletText) },
                     placeholder = {
                         Text(
                             if (hasCustomCredentials) "Leave blank to keep current PIN" else "4-6 digit PIN",
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            color = PastelTokens.MutedLavenderText
                         )
                     },
                     leadingIcon = {
@@ -256,7 +258,7 @@ fun AdminCredentialsDialog(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel", fontWeight = FontWeight.SemiBold)
+                        Text("Cancel", fontWeight = FontWeight.SemiBold, color = PastelTokens.RoyalPurple)
                     }
 
                     Button(
@@ -309,7 +311,7 @@ fun AdminCredentialsDialog(
                     ) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Save Credentials", fontWeight = FontWeight.Bold)
+                        Text("Save Credentials", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }

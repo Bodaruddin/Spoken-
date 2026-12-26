@@ -37,7 +37,8 @@ data class SupabaseBatchSyncResult(
     val totalCount: Int,
     val savedCount: Int,
     val failedIds: Set<String> = emptySet(),
-    val errorSummary: String? = null
+    val errorSummary: String? = null,
+    val warning: String? = null
 ) {
     val allSucceeded: Boolean get() = totalCount == 0 || (savedCount == totalCount && failedIds.isEmpty())
 }
@@ -61,6 +62,9 @@ class SupabaseService {
 
     @Volatile var lastExamsFetchComplete: Boolean = false
     @Volatile var lastChallengesFetchComplete: Boolean = false
+    @Volatile var lastChallengesFallbackSucceeded: Boolean = false
+    @Volatile var lastChallengesPrimarySucceeded: Boolean = false
+    @Volatile var lastChallengesFallbackMaxCreatedAt: String? = null
     @Volatile var lastVocabFetchComplete: Boolean = false
     @Volatile var lastAssignmentsFetchComplete: Boolean = false
     @Volatile var lastDrillsFetchComplete: Boolean = false
@@ -451,10 +455,11 @@ class SupabaseService {
     // Helper to safely delete old records from speaking_evaluations sync channel before inserting
     private fun cleanSyncRows(studentId: String, targetPhrase: String): Boolean {
         return try {
+            val baseUrl = cleanRestBaseUrl()
             val encodedStudent = encodeQueryParam(studentId)
             val encodedPhrase = encodeQueryParam(targetPhrase)
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.$encodedStudent&target_phrase=eq.$encodedPhrase")
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.$encodedStudent&target_phrase=eq.$encodedPhrase")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .delete()
@@ -469,10 +474,11 @@ class SupabaseService {
     private fun cleanSyncRowsBatch(studentId: String, targetPhrases: List<String>): Boolean {
         if (targetPhrases.isEmpty()) return true
         return try {
+            val baseUrl = cleanRestBaseUrl()
             val encodedStudent = encodeQueryParam(studentId)
             val inFilter = buildPostgrestInFilter(targetPhrases)
             val req = Request.Builder()
-                .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.$encodedStudent&target_phrase=in.$inFilter")
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.$encodedStudent&target_phrase=in.$inFilter")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .delete()
@@ -2358,45 +2364,57 @@ class SupabaseService {
         }
     }
 
-    suspend fun fetchGameChallenges(): List<SupabaseGameChallenge> = withContext(Dispatchers.IO) {
-        if (!isConfigured()) return@withContext emptyList()
-        val list = mutableListOf<SupabaseGameChallenge>()
-        val seenIds = mutableSetOf<String>()
+    suspend fun fetchGameChallenges(
+        fetchPrimary: Boolean = true,
+        fetchFallbackFull: Boolean = false,
+        fallbackSinceIso: String? = null
+    ): List<SupabaseGameChallenge> = withContext(Dispatchers.IO) {
+        if (!isConfigured()) {
+            lastChallengesFetchComplete = false
+            lastChallengesPrimarySucceeded = false
+            lastChallengesFallbackSucceeded = false
+            return@withContext emptyList()
+        }
+        val baseUrl = cleanRestBaseUrl()
+        val byId = LinkedHashMap<String, SupabaseGameChallenge>()
         val pageSize = 1000
-
-        // 1. First fetch from dedicated game_challenges table with pagination
         var primarySucceeded = false
-        try {
-            var offset = 0
-            var useOrder = true
-            while (true) {
-                val orderParam = if (useOrder) "&order=id.asc" else ""
-                val request = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/game_challenges?select=id,type,title_or_word,hint_or_meaning,category,options,correct_index,extra_data,created_by$orderParam&limit=$pageSize&offset=$offset")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .get()
-                    .build()
+        var fallbackSucceeded = false
+        var maxFallbackCreatedAt: String? = null
+        var maxFallbackMillis = 0L
 
-                var fetchedPageCount = 0
-                var shouldRetryWithoutOrder = false
-                client.newCall(request).execute().use { response ->
-                    if (response.isSuccessful) {
-                        primarySucceeded = true
-                        val body = response.body?.string() ?: "[]"
-                        val jsonArray = JSONArray(body)
-                        fetchedPageCount = jsonArray.length()
-                        for (i in 0 until jsonArray.length()) {
-                            val obj = jsonArray.getJSONObject(i)
-                            val id = obj.optString("id", "")
-                            if (id.isNotBlank() && seenIds.add(id)) {
-                                val optArray = obj.optJSONArray("options")
-                                val options = mutableListOf<String>()
-                                if (optArray != null) {
-                                    for (j in 0 until optArray.length()) options.add(optArray.getString(j))
-                                }
-                                list.add(
-                                    SupabaseGameChallenge(
+        // 1. Fetch from dedicated game_challenges table with pagination when requested
+        if (fetchPrimary) {
+            try {
+                var offset = 0
+                var useOrder = true
+                while (true) {
+                    val orderParam = if (useOrder) "&order=id.asc" else ""
+                    val request = Request.Builder()
+                        .url("$baseUrl/rest/v1/game_challenges?select=id,type,title_or_word,hint_or_meaning,category,options,correct_index,extra_data,created_by$orderParam&limit=$pageSize&offset=$offset")
+                        .addHeader("apikey", supabaseAnonKey)
+                        .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                        .get()
+                        .build()
+
+                    var fetchedPageCount = 0
+                    var shouldRetryWithoutOrder = false
+                    client.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) {
+                            primarySucceeded = true
+                            val body = response.body?.string() ?: "[]"
+                            val jsonArray = JSONArray(body)
+                            fetchedPageCount = jsonArray.length()
+                            for (i in 0 until jsonArray.length()) {
+                                val obj = jsonArray.getJSONObject(i)
+                                val id = obj.optString("id", "").trim()
+                                if (id.isNotBlank()) {
+                                    val optArray = obj.optJSONArray("options")
+                                    val options = mutableListOf<String>()
+                                    if (optArray != null) {
+                                        for (j in 0 until optArray.length()) options.add(optArray.getString(j))
+                                    }
+                                    byId[id] = SupabaseGameChallenge(
                                         id = id,
                                         type = obj.optString("type", "SENTENCE_BUILDER"),
                                         titleOrWord = obj.optString("title_or_word", obj.optString("titleOrWord", "")),
@@ -2407,68 +2425,104 @@ class SupabaseService {
                                         extraData = obj.optString("extra_data", obj.optString("extraData", "")),
                                         createdBy = obj.optString("created_by", obj.optString("createdBy", "Faculty"))
                                     )
-                                )
+                                }
                             }
+                        } else if (response.code == 400 && useOrder && offset == 0) {
+                            shouldRetryWithoutOrder = true
+                        } else {
+                            Log.w("SupabaseService", "fetchGameChallenges primary HTTP ${response.code}")
                         }
-                    } else if (response.code == 400 && useOrder && offset == 0) {
-                        shouldRetryWithoutOrder = true
-                    } else {
-                        Log.w("SupabaseService", "fetchGameChallenges primary HTTP ${response.code}")
                     }
+                    if (shouldRetryWithoutOrder) {
+                        useOrder = false
+                        continue
+                    }
+                    if (fetchedPageCount < pageSize) break
+                    offset += pageSize
                 }
-                if (shouldRetryWithoutOrder) {
-                    useOrder = false
-                    continue
-                }
-                if (fetchedPageCount < pageSize) break
-                offset += pageSize
+            } catch (e: Exception) {
+                Log.w("SupabaseService", "fetchGameChallenges primary error: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w("SupabaseService", "fetchGameChallenges primary error: ${e.message}")
         }
 
-        // 2. Fallback channel ONLY if primary failed or returned empty (avoids 2x huge challenge egress!)
-        if (primarySucceeded && list.isNotEmpty()) {
-            lastChallengesFetchComplete = true
-            return@withContext list
-        }
-        var fallbackSucceeded = false
-        try {
-            var offset = 0
-            var useOrder = true
-            while (true) {
-                val orderParam = if (useOrder) "&order=id.asc" else ""
-                val fallbackReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&select=target_phrase,spoken_text,feedback,overall_score$orderParam&limit=$pageSize&offset=$offset")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .get()
-                    .build()
+        // 2. Fetch CHALLENGE_SYNC fallback/mirror channel when primary failed/empty OR caller requested delta/full sync.
+        // Rows are ordered ascending by created_at so the newest edit/entry overwrites older duplicates or stale primary rows.
+        val needFallback = !fetchPrimary ||
+            !primarySucceeded ||
+            byId.isEmpty() ||
+            fetchFallbackFull ||
+            !fallbackSinceIso.isNullOrBlank()
 
-                var fetchedPageCount = 0
-                var shouldRetryWithoutOrder = false
-                client.newCall(fallbackReq).execute().use { response ->
-                    if (response.isSuccessful) {
-                        fallbackSucceeded = true
-                        val body = response.body?.string() ?: "[]"
-                        val jsonArray = JSONArray(body)
-                        fetchedPageCount = jsonArray.length()
-                        for (i in 0 until jsonArray.length()) {
-                            val row = jsonArray.getJSONObject(i)
-                            val feedback = row.optString("feedback", "")
-                            val targetId = row.optString("target_phrase", "")
-                            if (feedback.isNotBlank()) {
-                                try {
-                                    val obj = JSONObject(feedback)
-                                    val id = obj.optString("id", targetId)
-                                    if (id.isNotBlank() && seenIds.add(id)) {
-                                        val optArr = obj.optJSONArray("options")
-                                        val options = mutableListOf<String>()
-                                        if (optArr != null) {
-                                            for (j in 0 until optArr.length()) options.add(optArr.getString(j))
+        if (needFallback) {
+            val useDeltaInitially = !fetchFallbackFull &&
+                primarySucceeded &&
+                byId.isNotEmpty() &&
+                !fallbackSinceIso.isNullOrBlank()
+            val canUseDeltaOnly = !fetchPrimary && !fetchFallbackFull && !fallbackSinceIso.isNullOrBlank()
+            var activeSinceIso: String? = if (useDeltaInitially || canUseDeltaOnly) fallbackSinceIso else null
+            var includeCreatedAt = true
+            var orderMode = 0 // 0 = created_at.asc, 1 = id.asc, 2 = none
+
+            try {
+                var offset = 0
+                while (true) {
+                    val selectCols = if (includeCreatedAt) {
+                        "target_phrase,spoken_text,feedback,overall_score,created_at"
+                    } else {
+                        "target_phrase,spoken_text,feedback,overall_score"
+                    }
+                    val sinceFilter = if (includeCreatedAt && !activeSinceIso.isNullOrBlank()) {
+                        "&created_at=gt.${encodeQueryParam(activeSinceIso)}"
+                    } else {
+                        ""
+                    }
+                    val orderParam = when (orderMode) {
+                        0 -> if (includeCreatedAt) "&order=created_at.asc" else "&order=id.asc"
+                        1 -> "&order=id.asc"
+                        else -> ""
+                    }
+                    val fallbackReq = Request.Builder()
+                        .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&select=$selectCols$sinceFilter$orderParam&limit=$pageSize&offset=$offset")
+                        .addHeader("apikey", supabaseAnonKey)
+                        .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                        .get()
+                        .build()
+
+                    var fetchedPageCount = 0
+                    var retryRequest = false
+                    client.newCall(fallbackReq).execute().use { response ->
+                        if (response.isSuccessful) {
+                            fallbackSucceeded = true
+                            val body = response.body?.string() ?: "[]"
+                            val jsonArray = JSONArray(body)
+                            fetchedPageCount = jsonArray.length()
+                            for (i in 0 until jsonArray.length()) {
+                                val row = jsonArray.getJSONObject(i)
+                                val rowCreatedAt = row.optString("created_at", "").trim()
+                                if (rowCreatedAt.isNotBlank()) {
+                                    val rowMillis = parseIsoTimestampMillis(rowCreatedAt)
+                                    if (rowMillis > 0L) {
+                                        if (rowMillis >= maxFallbackMillis) {
+                                            maxFallbackMillis = rowMillis
+                                            maxFallbackCreatedAt = rowCreatedAt
                                         }
-                                        list.add(
-                                            SupabaseGameChallenge(
+                                    } else if (maxFallbackCreatedAt == null || rowCreatedAt > maxFallbackCreatedAt!!) {
+                                        maxFallbackCreatedAt = rowCreatedAt
+                                    }
+                                }
+                                val feedback = row.optString("feedback", "")
+                                val targetId = row.optString("target_phrase", "").trim()
+                                if (feedback.isNotBlank()) {
+                                    try {
+                                        val obj = JSONObject(feedback)
+                                        val id = obj.optString("id", targetId).trim()
+                                        if (id.isNotBlank()) {
+                                            val optArr = obj.optJSONArray("options")
+                                            val options = mutableListOf<String>()
+                                            if (optArr != null) {
+                                                for (j in 0 until optArr.length()) options.add(optArr.getString(j))
+                                            }
+                                            byId[id] = SupabaseGameChallenge(
                                                 id = id,
                                                 type = obj.optString("type", row.optString("spoken_text", "SENTENCE_BUILDER")),
                                                 titleOrWord = obj.optString("titleOrWord", obj.optString("title_or_word", obj.optString("targetSentence", obj.optString("word", obj.optString("fullWord", ""))))),
@@ -2479,44 +2533,79 @@ class SupabaseService {
                                                 extraData = obj.optString("extraData", obj.optString("extra_data", obj.optString("assameseTranslation", obj.optString("missingIndices", "")))),
                                                 createdBy = obj.optString("createdBy", obj.optString("created_by", "Faculty"))
                                             )
-                                        )
-                                    }
-                                } catch (_: Exception) {}
+                                        }
+                                    } catch (_: Exception) {}
+                                }
                             }
+                        } else if (response.code == 400 && offset == 0) {
+                            if (activeSinceIso != null) {
+                                // Retry without created_at filter if format/column rejected
+                                activeSinceIso = null
+                                orderMode = 1
+                                retryRequest = true
+                            } else if (includeCreatedAt) {
+                                includeCreatedAt = false
+                                orderMode = 1
+                                retryRequest = true
+                            } else if (orderMode < 2) {
+                                orderMode = 2
+                                retryRequest = true
+                            } else {
+                                Log.w("SupabaseService", "fetchGameChallenges fallback HTTP ${response.code}")
+                            }
+                        } else {
+                            Log.w("SupabaseService", "fetchGameChallenges fallback HTTP ${response.code}")
                         }
-                    } else if (response.code == 400 && useOrder && offset == 0) {
-                        shouldRetryWithoutOrder = true
-                    } else {
-                        Log.w("SupabaseService", "fetchGameChallenges fallback HTTP ${response.code}")
                     }
+                    if (retryRequest) continue
+                    if (fetchedPageCount < pageSize) break
+                    offset += pageSize
                 }
-                if (shouldRetryWithoutOrder) {
-                    useOrder = false
-                    continue
-                }
-                if (fetchedPageCount < pageSize) break
-                offset += pageSize
+            } catch (e: Exception) {
+                Log.w("SupabaseService", "fetchGameChallenges fallback error: ${e.message}")
             }
-        } catch (e: Exception) {
-            Log.w("SupabaseService", "fetchGameChallenges fallback error: ${e.message}")
         }
 
-        lastChallengesFetchComplete = primarySucceeded || fallbackSucceeded
-        list
+        lastChallengesPrimarySucceeded = primarySucceeded
+        lastChallengesFallbackSucceeded = fallbackSucceeded
+        lastChallengesFallbackMaxCreatedAt = maxFallbackCreatedAt
+        lastChallengesFetchComplete = when {
+            !fetchPrimary -> fallbackSucceeded
+            fetchFallbackFull -> primarySucceeded || fallbackSucceeded
+            else -> primarySucceeded || fallbackSucceeded
+        }
+        byId.values.toList()
     }
 
-    private fun saveSingleGameChallengeInternal(challenge: SupabaseGameChallenge): Pair<Boolean, String?> {
+    private data class SingleChallengeSaveOutcome(
+        val primarySaved: Boolean,
+        val fallbackSaved: Boolean,
+        val primaryError: String? = null,
+        val fallbackError: String? = null
+    ) {
+        val anySaved: Boolean get() = primarySaved || fallbackSaved
+        val primaryOrFallbackError: String? get() = primaryError ?: fallbackError
+    }
+
+    private fun saveSingleGameChallengeInternal(challenge: SupabaseGameChallenge): SingleChallengeSaveOutcome {
+        val baseUrl = cleanRestBaseUrl()
         var savedInPrimary = false
         var savedInFallback = false
-        var lastError: String? = null
+        var primaryError: String? = null
+        var fallbackError: String? = null
         val encodedId = encodeQueryParam(challenge.id)
 
-        // 1. Primary game_challenges upsert (1-request merge-duplicates, PATCH fallback if needed)
+        // 1. Primary game_challenges upsert (merge-duplicates with on_conflict=id, PATCH fallback if needed)
         val primaryObj = toPrimaryGameChallengeJson(challenge)
         for (attempt in 0..1) {
             try {
+                val postUrl = if (attempt == 0) {
+                    "$baseUrl/rest/v1/game_challenges?on_conflict=id"
+                } else {
+                    "$baseUrl/rest/v1/game_challenges"
+                }
                 val postReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/game_challenges")
+                    .url(postUrl)
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
@@ -2527,19 +2616,20 @@ class SupabaseService {
                 client.newCall(postReq).execute().use { resp ->
                     if (resp.isSuccessful) {
                         savedInPrimary = true
+                        primaryError = null
                     } else {
                         val snippet = resp.body?.string()?.take(180)?.trim().orEmpty()
-                        lastError = "game_challenges HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
-                        Log.w("SupabaseService", "saveGameChallenge primary failed [${challenge.id}]: $lastError")
-                        retryable = resp.code == 429 || resp.code >= 500
+                        primaryError = "game_challenges HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                        Log.w("SupabaseService", "saveGameChallenge primary failed [${challenge.id}]: $primaryError")
+                        retryable = resp.code == 400 || resp.code == 429 || resp.code >= 500
                     }
                 }
                 if (savedInPrimary) break
 
                 // Fallback PATCH in case table lacks ON CONFLICT / primary constraint behavior
-                if (!retryable) {
+                if (attempt == 0) {
                     val patchReq = Request.Builder()
-                        .url("$supabaseUrl/rest/v1/game_challenges?id=eq.$encodedId")
+                        .url("$baseUrl/rest/v1/game_challenges?id=eq.$encodedId")
                         .addHeader("apikey", supabaseAnonKey)
                         .addHeader("Authorization", "Bearer $supabaseAnonKey")
                         .addHeader("Prefer", "return=representation")
@@ -2550,14 +2640,15 @@ class SupabaseService {
                             val body = patchResp.body?.string()?.trim().orEmpty()
                             if (body.startsWith("[") && body != "[]") {
                                 savedInPrimary = true
+                                primaryError = null
                             }
                         }
                     }
                 }
                 if (savedInPrimary || !retryable || attempt == 1) break
             } catch (e: Exception) {
-                lastError = e.message ?: e.javaClass.simpleName
-                Log.w("SupabaseService", "saveGameChallenge primary exception [${challenge.id}]: $lastError")
+                primaryError = e.message ?: e.javaClass.simpleName
+                Log.w("SupabaseService", "saveGameChallenge primary exception [${challenge.id}]: $primaryError")
                 if (attempt == 1) break
             }
             try { Thread.sleep(200L) } catch (_: InterruptedException) {}
@@ -2569,32 +2660,44 @@ class SupabaseService {
             put("spoken_text", challenge.type)
             put("feedback", evalObj.optString("feedback"))
             put("overall_score", challenge.correctIndex)
+            put("created_at", currentIsoUtcTimestamp())
+        }
+        val patchPayloadNoTs = JSONObject().apply {
+            put("spoken_text", challenge.type)
+            put("feedback", evalObj.optString("feedback"))
+            put("overall_score", challenge.correctIndex)
         }
         for (attempt in 0..1) {
             try {
+                val activePatch = if (attempt == 0) patchPayload else patchPayloadNoTs
                 val patchReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&target_phrase=eq.$encodedId")
+                    .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.CHALLENGE_SYNC&target_phrase=eq.$encodedId")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .addHeader("Prefer", "return=representation")
-                    .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                    .patch(activePatch.toString().toRequestBody("application/json".toMediaType()))
                     .build()
 
                 var patched = false
+                var retryPatchWithoutTs = false
                 client.newCall(patchReq).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val body = resp.body?.string()?.trim().orEmpty()
                         if (body.startsWith("[") && body != "[]") {
                             patched = true
                             savedInFallback = true
+                            fallbackError = null
                         }
+                    } else if (resp.code == 400 && attempt == 0) {
+                        retryPatchWithoutTs = true
                     }
                 }
+                if (retryPatchWithoutTs) continue
 
                 if (!patched) {
                     cleanSyncRows("CHALLENGE_SYNC", challenge.id)
                     val fallbackReq = Request.Builder()
-                        .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                        .url("$baseUrl/rest/v1/speaking_evaluations")
                         .addHeader("apikey", supabaseAnonKey)
                         .addHeader("Authorization", "Bearer $supabaseAnonKey")
                         .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
@@ -2604,10 +2707,11 @@ class SupabaseService {
                     client.newCall(fallbackReq).execute().use { response ->
                         if (response.isSuccessful) {
                             savedInFallback = true
+                            fallbackError = null
                         } else {
                             val snippet = response.body?.string()?.take(180)?.trim().orEmpty()
-                            lastError = "CHALLENGE_SYNC HTTP ${response.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
-                            Log.w("SupabaseService", "saveGameChallenge fallback failed [${challenge.id}]: $lastError")
+                            fallbackError = "CHALLENGE_SYNC HTTP ${response.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                            Log.w("SupabaseService", "saveGameChallenge fallback failed [${challenge.id}]: $fallbackError")
                             retryable = response.code == 429 || response.code >= 500
                         }
                     }
@@ -2616,19 +2720,24 @@ class SupabaseService {
                     break
                 }
             } catch (e: Exception) {
-                lastError = e.message ?: e.javaClass.simpleName
-                Log.w("SupabaseService", "saveGameChallenge fallback exception [${challenge.id}]: $lastError")
+                fallbackError = e.message ?: e.javaClass.simpleName
+                Log.w("SupabaseService", "saveGameChallenge fallback exception [${challenge.id}]: $fallbackError")
                 if (attempt == 1) break
             }
             try { Thread.sleep(200L) } catch (_: InterruptedException) {}
         }
 
-        return (savedInPrimary || savedInFallback) to lastError
+        return SingleChallengeSaveOutcome(
+            primarySaved = savedInPrimary,
+            fallbackSaved = savedInFallback,
+            primaryError = primaryError,
+            fallbackError = fallbackError
+        )
     }
 
     suspend fun saveGameChallenge(challenge: SupabaseGameChallenge): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
-        saveSingleGameChallengeInternal(challenge).first
+        saveSingleGameChallengeInternal(challenge).anySaved
     }
 
     suspend fun saveGameChallengesBatch(
@@ -2654,23 +2763,32 @@ class SupabaseService {
             )
         }
 
+        val baseUrl = cleanRestBaseUrl()
         val savedIds = mutableSetOf<String>()
         val failedIds = mutableSetOf<String>()
+        val warnings = mutableListOf<String>()
         var lastError: String? = null
         val safeChunkSize = chunkSize.coerceIn(1, 50)
 
         uniqueItems.chunked(safeChunkSize).forEach { chunk ->
             var chunkPrimarySaved = false
             var chunkFallbackSaved = false
+            var chunkPrimaryError: String? = null
+            var chunkFallbackError: String? = null
 
-            // 1. Batch upsert into primary game_challenges table
+            // 1. Batch upsert into primary game_challenges table (with on_conflict=id)
             val primaryArr = JSONArray().apply {
                 chunk.forEach { put(toPrimaryGameChallengeJson(it)) }
             }
             for (attempt in 0..1) {
                 try {
+                    val postUrl = if (attempt == 0) {
+                        "$baseUrl/rest/v1/game_challenges?on_conflict=id"
+                    } else {
+                        "$baseUrl/rest/v1/game_challenges"
+                    }
                     val postReq = Request.Builder()
-                        .url("$supabaseUrl/rest/v1/game_challenges")
+                        .url(postUrl)
                         .addHeader("apikey", supabaseAnonKey)
                         .addHeader("Authorization", "Bearer $supabaseAnonKey")
                         .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
@@ -2681,23 +2799,27 @@ class SupabaseService {
                     client.newCall(postReq).execute().use { resp ->
                         if (resp.isSuccessful) {
                             chunkPrimarySaved = true
+                            chunkPrimaryError = null
                         } else {
                             val snippet = resp.body?.string()?.take(180)?.trim().orEmpty()
-                            lastError = "game_challenges batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
-                            Log.w("SupabaseService", "saveGameChallengesBatch primary failed: $lastError")
-                            retryable = resp.code == 429 || resp.code >= 500
+                            chunkPrimaryError = "game_challenges batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                            lastError = chunkPrimaryError
+                            Log.w("SupabaseService", "saveGameChallengesBatch primary failed: $chunkPrimaryError")
+                            retryable = resp.code == 400 || resp.code == 429 || resp.code >= 500
                         }
                     }
                     if (chunkPrimarySaved || !retryable || attempt == 1) break
                 } catch (e: Exception) {
-                    lastError = e.message ?: e.javaClass.simpleName
-                    Log.w("SupabaseService", "saveGameChallengesBatch primary exception: $lastError")
+                    chunkPrimaryError = e.message ?: e.javaClass.simpleName
+                    lastError = chunkPrimaryError
+                    Log.w("SupabaseService", "saveGameChallengesBatch primary exception: $chunkPrimaryError")
                     if (attempt == 1) break
                 }
                 try { Thread.sleep(250L) } catch (_: InterruptedException) {}
             }
 
-            // 2. Batch sync into speaking_evaluations (CHALLENGE_SYNC channel)
+            // 2. Batch sync into speaking_evaluations (CHALLENGE_SYNC mirror channel).
+            // Insert fresh rows with new created_at so student delta probes detect both adds and edits immediately.
             val chunkIds = chunk.map { it.id }
             val fallbackArr = JSONArray().apply {
                 chunk.forEach { put(toSyncChannelGameChallengeJson(it)) }
@@ -2706,7 +2828,7 @@ class SupabaseService {
                 try {
                     cleanSyncRowsBatch("CHALLENGE_SYNC", chunkIds)
                     val fallbackReq = Request.Builder()
-                        .url("$supabaseUrl/rest/v1/speaking_evaluations")
+                        .url("$baseUrl/rest/v1/speaking_evaluations")
                         .addHeader("apikey", supabaseAnonKey)
                         .addHeader("Authorization", "Bearer $supabaseAnonKey")
                         .post(fallbackArr.toString().toRequestBody("application/json".toMediaType()))
@@ -2716,33 +2838,47 @@ class SupabaseService {
                     client.newCall(fallbackReq).execute().use { resp ->
                         if (resp.isSuccessful) {
                             chunkFallbackSaved = true
+                            chunkFallbackError = null
                         } else {
                             val snippet = resp.body?.string()?.take(180)?.trim().orEmpty()
-                            lastError = "CHALLENGE_SYNC batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
-                            Log.w("SupabaseService", "saveGameChallengesBatch fallback failed: $lastError")
+                            chunkFallbackError = "CHALLENGE_SYNC batch HTTP ${resp.code}" + if (snippet.isNotBlank()) " ($snippet)" else ""
+                            lastError = chunkFallbackError
+                            Log.w("SupabaseService", "saveGameChallengesBatch fallback failed: $chunkFallbackError")
                             retryable = resp.code == 429 || resp.code >= 500
                         }
                     }
                     if (chunkFallbackSaved || !retryable || attempt == 1) break
                 } catch (e: Exception) {
-                    lastError = e.message ?: e.javaClass.simpleName
-                    Log.w("SupabaseService", "saveGameChallengesBatch fallback exception: $lastError")
+                    chunkFallbackError = e.message ?: e.javaClass.simpleName
+                    lastError = chunkFallbackError
+                    Log.w("SupabaseService", "saveGameChallengesBatch fallback exception: $chunkFallbackError")
                     if (attempt == 1) break
                 }
                 try { Thread.sleep(250L) } catch (_: InterruptedException) {}
             }
 
-            if (chunkPrimarySaved || chunkFallbackSaved) {
+            if (chunkPrimarySaved && chunkFallbackSaved) {
                 chunkIds.forEach { savedIds.add(it) }
+            } else if (!chunkPrimarySaved && chunkFallbackSaved) {
+                chunkIds.forEach { savedIds.add(it) }
+                warnings.add("Primary table error (${chunkPrimaryError ?: "failed"}); saved via cloud mirror.")
+            } else if (chunkPrimarySaved && !chunkFallbackSaved) {
+                chunkIds.forEach { savedIds.add(it) }
+                warnings.add("Cloud mirror error (${chunkFallbackError ?: "failed"}); saved in primary table.")
             } else {
                 // Fall back to single-row upserts so 1 problematic row doesn't drop the whole batch
                 chunk.forEach { item ->
-                    val (ok, err) = saveSingleGameChallengeInternal(item)
-                    if (ok) {
+                    val outcome = saveSingleGameChallengeInternal(item)
+                    if (outcome.anySaved) {
                         savedIds.add(item.id)
+                        if (!outcome.primarySaved && outcome.fallbackSaved) {
+                            warnings.add("Primary table error (${outcome.primaryError ?: "failed"}); saved via cloud mirror.")
+                        } else if (outcome.primarySaved && !outcome.fallbackSaved) {
+                            warnings.add("Cloud mirror error (${outcome.fallbackError ?: "failed"}); saved in primary table.")
+                        }
                     } else {
                         failedIds.add(item.id)
-                        if (err != null) lastError = err
+                        outcome.primaryOrFallbackError?.let { lastError = it }
                     }
                 }
             }
@@ -2752,18 +2888,20 @@ class SupabaseService {
             totalCount = uniqueItems.size,
             savedCount = savedIds.size,
             failedIds = failedIds,
-            errorSummary = if (failedIds.isEmpty()) null else lastError
+            errorSummary = if (failedIds.isEmpty()) null else lastError,
+            warning = warnings.distinct().take(2).joinToString(" • ").ifBlank { null }
         )
     }
 
     suspend fun deleteGameChallenge(challengeId: String): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
         var success = false
         val encodedId = encodeQueryParam(challengeId)
 
         try {
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/game_challenges?id=eq.$encodedId")
+                .url("$baseUrl/rest/v1/game_challenges?id=eq.$encodedId")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
                 .delete()
@@ -2783,13 +2921,14 @@ class SupabaseService {
 
     suspend fun deleteGameChallengesBatch(challengeIds: List<String>): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured() || challengeIds.isEmpty()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
         var anySuccess = false
         challengeIds.distinct().filter { it.isNotBlank() }.chunked(40).forEach { chunk ->
             val inFilter = buildPostgrestInFilter(chunk)
             var primaryDeleted = false
             try {
                 val request = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/game_challenges?id=in.$inFilter")
+                    .url("$baseUrl/rest/v1/game_challenges?id=in.$inFilter")
                     .addHeader("apikey", supabaseAnonKey)
                     .addHeader("Authorization", "Bearer $supabaseAnonKey")
                     .delete()

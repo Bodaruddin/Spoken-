@@ -234,6 +234,7 @@ fun MaintenanceModeControlCard(
                         text = "Preview",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
+                        color = if (config.enabled) Color.White else PastelTokens.DeepIndigoText,
                         maxLines = 1
                     )
                 }
@@ -293,7 +294,7 @@ fun MaintenanceModeControlCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("maintenance_confirm_enable_btn")
                 ) {
-                    Text("Enable Now", fontWeight = FontWeight.Bold)
+                    Text("Enable Now", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
@@ -409,7 +410,7 @@ fun MaintenanceModeControlCard(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("maintenance_save_details_btn")
                 ) {
-                    Text("Save", fontWeight = FontWeight.Bold)
+                    Text("Save", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             },
             dismissButton = {
