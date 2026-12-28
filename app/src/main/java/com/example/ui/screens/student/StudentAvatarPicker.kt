@@ -102,10 +102,10 @@ fun formatAvatarPointsShort(points: Int): String {
     }
 }
 
-// Preserve all 20 existing avatars + add all 50 new portraits (25 girls + 25 boys = 70 total).
+// Preserve all 70 existing avatars + add 25 new aesthetic portraits (95 total).
 // Only 2 girls (avatar_01, avatar_02) and 2 boys (avatar_11, avatar_12) are Free Claim (0 pts).
 val StudentAvatarCatalog: List<StudentAvatarOption> = listOf(
-    // === GIRLS (35 total: 2 Free + 33 Priced 10,000 → 500,000 pts) ===
+    // === GIRLS (48 total: 2 Free + 46 Priced 10,000 → 500,000 pts) ===
     StudentAvatarOption("avatar_01", R.drawable.avatar_student_01, "Girl avatar with pink bow", true, 0),
     StudentAvatarOption("avatar_02", R.drawable.avatar_student_02, "Girl avatar in black hijab", true, 0),
     StudentAvatarOption("avatar_03", R.drawable.avatar_student_03, "Girl avatar with headphones", true, PaidAvatarPriceTiers[0]),
@@ -141,8 +141,22 @@ val StudentAvatarCatalog: List<StudentAvatarOption> = listOf(
     StudentAvatarOption("avatar_43", R.drawable.avatar_student_43, "Uniform girl white hijab royal", true, PaidAvatarPriceTiers[30]),
     StudentAvatarOption("avatar_44", R.drawable.avatar_student_44, "Uniform girl ponytail gold", true, PaidAvatarPriceTiers[31]),
     StudentAvatarOption("avatar_45", R.drawable.avatar_student_45, "Royal scholar girl with books", true, PaidAvatarPriceTiers[32]),
+    // New Aesthetic Girls Collection (Purchasable: 25,000 → 500,000 pts)
+    StudentAvatarOption("avatar_71", R.drawable.avatar_student_71, "Moonlight sakura girl", true, 25_000),
+    StudentAvatarOption("avatar_73", R.drawable.avatar_student_73, "Melody heart girl", true, 45_000),
+    StudentAvatarOption("avatar_75", R.drawable.avatar_student_75, "Sunflower glow girl", true, 70_000),
+    StudentAvatarOption("avatar_77", R.drawable.avatar_student_77, "Sunset heart hands girl", true, 100_000),
+    StudentAvatarOption("avatar_79", R.drawable.avatar_student_79, "Daisy grace hijab girl", true, 130_000),
+    StudentAvatarOption("avatar_81", R.drawable.avatar_student_81, "Moon daisy meadow girl", true, 160_000),
+    StudentAvatarOption("avatar_83", R.drawable.avatar_student_83, "Blossom moon girl", true, 200_000),
+    StudentAvatarOption("avatar_85", R.drawable.avatar_student_85, "Free spirit sunset girl", true, 250_000),
+    StudentAvatarOption("avatar_87", R.drawable.avatar_student_87, "Music bliss girl", true, 300_000),
+    StudentAvatarOption("avatar_89", R.drawable.avatar_student_89, "Star holder girl", true, 350_000),
+    StudentAvatarOption("avatar_91", R.drawable.avatar_student_91, "Sakura smile hijab girl", true, 410_000),
+    StudentAvatarOption("avatar_94", R.drawable.avatar_student_94, "Blue butterflies girl", true, 470_000),
+    StudentAvatarOption("avatar_93", R.drawable.avatar_student_93, "Moonlit pair", true, 500_000),
 
-    // === BOYS (35 total: 2 Free + 33 Priced 10,000 → 500,000 pts) ===
+    // === BOYS (47 total: 2 Free + 45 Priced 10,000 → 500,000 pts) ===
     StudentAvatarOption("avatar_11", R.drawable.avatar_student_11, "Boy avatar in white hoodie", false, 0),
     StudentAvatarOption("avatar_12", R.drawable.avatar_student_12, "Boy avatar with glasses", false, 0),
     StudentAvatarOption("avatar_13", R.drawable.avatar_student_13, "Boy avatar with headphones", false, PaidAvatarPriceTiers[0]),
@@ -177,7 +191,20 @@ val StudentAvatarCatalog: List<StudentAvatarOption> = listOf(
     StudentAvatarOption("avatar_67", R.drawable.avatar_student_67, "Uniform boy grinning gold", false, PaidAvatarPriceTiers[29]),
     StudentAvatarOption("avatar_68", R.drawable.avatar_student_68, "Uniform boy thoughtful purple", false, PaidAvatarPriceTiers[30]),
     StudentAvatarOption("avatar_69", R.drawable.avatar_student_69, "Uniform boy beaming blue", false, PaidAvatarPriceTiers[31]),
-    StudentAvatarOption("avatar_70", R.drawable.avatar_student_70, "Royal scholar boy pink", false, PaidAvatarPriceTiers[32])
+    StudentAvatarOption("avatar_70", R.drawable.avatar_student_70, "Royal scholar boy pink", false, PaidAvatarPriceTiers[32]),
+    // New Aesthetic Boys Collection (Purchasable: 25,000 → 500,000 pts)
+    StudentAvatarOption("avatar_72", R.drawable.avatar_student_72, "Skyline dreamer boy", false, 25_000),
+    StudentAvatarOption("avatar_74", R.drawable.avatar_student_74, "Shooting star boy", false, 45_000),
+    StudentAvatarOption("avatar_76", R.drawable.avatar_student_76, "Silent prince boy", false, 75_000),
+    StudentAvatarOption("avatar_78", R.drawable.avatar_student_78, "Lake moonlight boy", false, 100_000),
+    StudentAvatarOption("avatar_80", R.drawable.avatar_student_80, "Neon crown boy", false, 145_000),
+    StudentAvatarOption("avatar_82", R.drawable.avatar_student_82, "Midnight city boy", false, 180_000),
+    StudentAvatarOption("avatar_84", R.drawable.avatar_student_84, "Sunny shades boy", false, 225_000),
+    StudentAvatarOption("avatar_86", R.drawable.avatar_student_86, "Purple eclipse boy", false, 275_000),
+    StudentAvatarOption("avatar_88", R.drawable.avatar_student_88, "Bokeh heart hoodie boy", false, 325_000),
+    StudentAvatarOption("avatar_92", R.drawable.avatar_student_92, "Shadow ace masked boy", false, 410_000),
+    StudentAvatarOption("avatar_95", R.drawable.avatar_student_95, "Dawn watch rooftop boy", false, 470_000),
+    StudentAvatarOption("avatar_90", R.drawable.avatar_student_90, "Sunset duo", false, 500_000)
 )
 
 @DrawableRes
@@ -409,7 +436,7 @@ fun StudentAvatarPickerDialog(
                     }
                 }
 
-                // Category filter row (All 70 | Girls 35 | Boys 35 | Free 4)
+                // Category filter row (All 95 | Girls 48 | Boys 47 | Free 4)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
