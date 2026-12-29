@@ -107,45 +107,7 @@ private data class PictureVocabUiItem(
 )
 
 private const val PICTURE_VOCAB_ROUND_SIZE = 10
-
-private object PictureVocabRoundHistory {
-    var seenIds: Set<String> = emptySet()
-    var lastRoundIds: Set<String> = emptySet()
-    var lastFirstId: String? = null
-}
-
-private fun pickNextPictureVocabRound(
-    pool: List<PictureVocabUiItem>,
-    seenIds: Set<String>,
-    lastRoundIds: Set<String>,
-    lastFirstId: String?,
-    roundSize: Int = PICTURE_VOCAB_ROUND_SIZE
-): Pair<List<PictureVocabUiItem>, Set<String>> {
-    if (pool.isEmpty()) return emptyList<PictureVocabUiItem>() to emptySet()
-    val targetCount = minOf(roundSize, pool.size)
-    val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-
-    return if (unseen.size >= targetCount) {
-        val round = unseen.take(targetCount)
-        round to (seenIds + round.map { it.id })
-    } else {
-        val neededFromSeen = (targetCount - unseen.size).coerceAtLeast(0)
-        // Prefer seen items that were NOT in the immediately preceding round so Play Again maximizes fresh pictures
-        val seenNotInLastRound = pool.filter { it.id in seenIds && it.id !in lastRoundIds }.shuffled()
-        val seenInLastRound = pool.filter { it.id in seenIds && it.id in lastRoundIds }.shuffled()
-        val recycled = (seenNotInLastRound + seenInLastRound).take(neededFromSeen)
-        val combined = (unseen + recycled).toMutableList()
-        if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-            val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-            if (swapIndex > 0) {
-                val first = combined[0]
-                combined[0] = combined[swapIndex]
-                combined[swapIndex] = first
-            }
-        }
-        combined.toList() to combined.map { it.id }.toSet()
-    }
-}
+private const val PICTURE_VOCAB_GAME_KEY = "picture_vocab"
 
 @DrawableRes
 private fun resolvePictureVocabDrawable(word: String): Int? {
@@ -315,17 +277,11 @@ fun PictureVocabGame(
     var sessionItemIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun startNewRound() {
-        val (round, updatedSeen) = pickNextPictureVocabRound(
-            pool = items,
-            seenIds = PictureVocabRoundHistory.seenIds,
-            lastRoundIds = PictureVocabRoundHistory.lastRoundIds,
-            lastFirstId = PictureVocabRoundHistory.lastFirstId,
+        val newRoundIds = viewModel.pickNextGameRoundIds(
+            gameKey = PICTURE_VOCAB_GAME_KEY,
+            poolIds = items.map { it.id },
             roundSize = PICTURE_VOCAB_ROUND_SIZE
         )
-        val newRoundIds = round.map { it.id }
-        PictureVocabRoundHistory.seenIds = updatedSeen
-        PictureVocabRoundHistory.lastRoundIds = newRoundIds.toSet()
-        round.firstOrNull()?.id?.let { PictureVocabRoundHistory.lastFirstId = it }
         sessionItemIds = newRoundIds
         roundNumber += 1
     }
@@ -333,7 +289,7 @@ fun PictureVocabGame(
     val itemById = remember(items) { items.associateBy { it.id } }
 
     // Keep the active 10-picture round stable during gameplay, while initializing on entry
-    // or topping up if additional cloud pictures arrive after opening.
+    // or topping up with unseen items if additional cloud pictures arrive after opening.
     LaunchedEffect(items) {
         if (items.isEmpty()) {
             sessionItemIds = emptyList()
@@ -345,23 +301,21 @@ fun PictureVocabGame(
             startNewRound()
         } else if (validCurrentIds.size < targetCount) {
             val existingSet = validCurrentIds.toSet()
-            val extras = items
-                .filterNot { it.id in existingSet }
-                .sortedBy { if (it.id in PictureVocabRoundHistory.seenIds) 1 else 0 }
-                .take(targetCount - validCurrentIds.size)
-                .map { it.id }
+            val candidateIds = items.map { it.id }.filterNot { it in existingSet }
+            val extras = viewModel.pickNextGameRoundIds(
+                gameKey = "${PICTURE_VOCAB_GAME_KEY}_topup",
+                poolIds = candidateIds,
+                roundSize = targetCount - validCurrentIds.size
+            )
             if (extras.isNotEmpty()) {
-                val mergedIds = validCurrentIds + extras
-                sessionItemIds = mergedIds
-                PictureVocabRoundHistory.seenIds = PictureVocabRoundHistory.seenIds + extras
-                PictureVocabRoundHistory.lastRoundIds = mergedIds.toSet()
+                sessionItemIds = validCurrentIds + extras
+                viewModel.markGameRoundIdsSeen(PICTURE_VOCAB_GAME_KEY, extras)
             }
         }
     }
 
     val sessionItems = remember(sessionItemIds, itemById, items) {
-        val resolved = sessionItemIds.mapNotNull { itemById[it] }
-        if (resolved.isNotEmpty()) resolved else items.take(PICTURE_VOCAB_ROUND_SIZE)
+        sessionItemIds.mapNotNull { itemById[it] }
     }
 
     var itemIndex by remember(roundNumber) { mutableIntStateOf(0) }

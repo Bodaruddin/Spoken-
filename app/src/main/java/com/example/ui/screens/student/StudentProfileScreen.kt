@@ -71,6 +71,10 @@ fun StudentProfileScreen(
     }
     var showBadgesSheet by remember { mutableStateOf(false) }
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshOwnStudentXpIfNeeded(force = true)
+    }
+
     LazyColumn(
         state = listState,
         modifier = modifier

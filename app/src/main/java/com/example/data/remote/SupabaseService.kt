@@ -1701,6 +1701,205 @@ class SupabaseService {
         }
     }
 
+    suspend fun patchStudentXp(
+        studentId: String,
+        studentEmail: String = "",
+        xpPoints: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if (cleanId.isBlank() && cleanEmail.isBlank()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val safeXp = xpPoints.coerceAtLeast(0)
+        val xpAndCoinsPayload = JSONObject().apply {
+            put("xp_points", safeXp)
+            put("coins", safeXp / 4)
+        }.toString()
+        val xpOnlyPayload = JSONObject().apply {
+            put("xp_points", safeXp)
+        }.toString()
+
+        fun patchByQuery(query: String, payload: String): Boolean {
+            return try {
+                val req = Request.Builder()
+                    .url("$baseUrl/rest/v1/students?$query")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("patchStudentXp($query)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        val body = resp.body?.string().orEmpty().trim()
+                        body.startsWith("[") && body != "[]"
+                    }
+                }
+            } catch (e: Exception) {
+                recordException("patchStudentXp($query)", e)
+                false
+            }
+        }
+
+        val queries = buildList {
+            if (cleanId.isNotBlank()) add("id=eq.${encodeQueryParam(cleanId)}")
+            if (cleanEmail.isNotBlank()) {
+                add("email=eq.${encodeQueryParam(cleanEmail)}")
+                add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanEmail))}")
+            }
+        }
+        for (q in queries) {
+            if (patchByQuery(q, xpAndCoinsPayload) || patchByQuery(q, xpOnlyPayload)) {
+                return@withContext true
+            }
+        }
+        false
+    }
+
+    suspend fun patchStudentProgressXp(
+        studentId: String,
+        studentEmail: String = "",
+        xpPoints: Int
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if (cleanId.isBlank() && cleanEmail.isBlank()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val safeXp = xpPoints.coerceAtLeast(0)
+
+        fun patchRow(key: String, includeExtras: Boolean): Boolean {
+            return try {
+                val encKey = encodeQueryParam(key)
+                val payload = JSONObject().apply {
+                    put("xp_points", safeXp)
+                    if (includeExtras) {
+                        put("coins", safeXp / 4)
+                        put("last_active", "now()")
+                    }
+                }.toString()
+                val req = Request.Builder()
+                    .url("$baseUrl/rest/v1/student_progress?student_id=eq.$encKey")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "return=representation")
+                    .patch(payload.toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("patchStudentProgressXp(patch)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        val body = resp.body?.string().orEmpty().trim()
+                        body.startsWith("[") && body != "[]"
+                    }
+                }
+            } catch (e: Exception) {
+                recordException("patchStudentProgressXp(patch)", e)
+                false
+            }
+        }
+
+        fun upsertRow(key: String, includeExtras: Boolean): Boolean {
+            return try {
+                val payload = JSONObject().apply {
+                    put("student_id", key)
+                    put("xp_points", safeXp)
+                    if (includeExtras) {
+                        put("coins", safeXp / 4)
+                        put("last_active", "now()")
+                    }
+                }.toString()
+                val req = Request.Builder()
+                    .url("$baseUrl/rest/v1/student_progress?on_conflict=student_id")
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
+                    .post(payload.toRequestBody("application/json".toMediaType()))
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        recordError("patchStudentProgressXp(upsert)", resp.code, resp.body?.string().orEmpty())
+                        false
+                    } else {
+                        true
+                    }
+                }
+            } catch (e: Exception) {
+                recordException("patchStudentProgressXp(upsert)", e)
+                false
+            }
+        }
+
+        var anySaved = false
+        val keys = listOf(cleanId, cleanEmail).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+        for (key in keys) {
+            val patched = patchRow(key, includeExtras = true) || patchRow(key, includeExtras = false)
+            if (patched) {
+                anySaved = true
+            }
+        }
+        // If no existing row was matched (or primary ID row is missing), ensure primary row exists
+        val primaryKey = cleanId.ifBlank { cleanEmail }
+        if (!anySaved && primaryKey.isNotBlank()) {
+            anySaved = upsertRow(primaryKey, includeExtras = true) || upsertRow(primaryKey, includeExtras = false)
+        }
+        anySaved
+    }
+
+    suspend fun fetchStudentXp(
+        studentId: String,
+        studentEmail: String = ""
+    ): Int? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if (cleanId.isBlank() && cleanEmail.isBlank()) return@withContext null
+        val baseUrl = cleanRestBaseUrl()
+        var bestXp: Int? = null
+
+        fun recordXp(xp: Int) {
+            bestXp = if (bestXp == null) xp else maxOf(bestXp!!, xp)
+        }
+
+        fun querySingleXp(url: String) {
+            try {
+                val req = Request.Builder()
+                    .url(url)
+                    .addHeader("apikey", supabaseAnonKey)
+                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                    .get()
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val arr = JSONArray(resp.body?.string().orEmpty().ifBlank { "[]" })
+                        for (i in 0 until arr.length()) {
+                            val obj = arr.optJSONObject(i) ?: continue
+                            if (obj.has("xp_points") && !obj.isNull("xp_points")) {
+                                recordXp(obj.optInt("xp_points", 0))
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        if (cleanId.isNotBlank()) {
+            val encId = encodeQueryParam(cleanId)
+            querySingleXp("$baseUrl/rest/v1/students?id=eq.$encId&select=xp_points&limit=1")
+            querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encId&select=xp_points&limit=1")
+        }
+        if (cleanEmail.isNotBlank()) {
+            val encEmail = encodeQueryParam(cleanEmail)
+            querySingleXp("$baseUrl/rest/v1/students?email=eq.$encEmail&select=xp_points&limit=1")
+            querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encEmail&select=xp_points&limit=1")
+        }
+        bestXp
+    }
+
     // =========================================================================
     // ACADEMIC ASSIGNMENTS SYNC (WITH DUAL-CHANNEL FOR RLS RESILIENCE)
     // =========================================================================

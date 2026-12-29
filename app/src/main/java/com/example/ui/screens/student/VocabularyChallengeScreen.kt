@@ -49,51 +49,6 @@ import com.example.ui.theme.EmeraldSuccess
 
 private const val VOCAB_CHALLENGE_ROUND_SIZE = 10
 
-private object VocabularyRoundHistory {
-    private val seenIdsByMode = mutableMapOf<VocabularyActivityType, Set<String>>()
-    private val lastRoundIdsByMode = mutableMapOf<VocabularyActivityType, List<String>>()
-
-    fun nextRoundIds(
-        mode: VocabularyActivityType,
-        pool: List<WordMatchChallenge>,
-        roundSize: Int = VOCAB_CHALLENGE_ROUND_SIZE
-    ): List<String> {
-        if (pool.isEmpty()) return emptyList()
-        val targetCount = minOf(roundSize, pool.size)
-        val seenIds = seenIdsByMode[mode].orEmpty()
-        val lastRoundIds = lastRoundIdsByMode[mode].orEmpty()
-        val lastRoundSet = lastRoundIds.toSet()
-        val lastFirstId = lastRoundIds.firstOrNull()
-
-        val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-        val selected = if (unseen.size >= targetCount) {
-            val picked = unseen.take(targetCount)
-            seenIdsByMode[mode] = seenIds + picked.map { it.id }
-            picked
-        } else {
-            val needed = (targetCount - unseen.size).coerceAtLeast(0)
-            val seenNotLast = pool.filter { it.id in seenIds && it.id !in lastRoundSet }.shuffled()
-            val seenFromLast = pool.filter { it.id in seenIds && it.id in lastRoundSet }.shuffled()
-            val fill = (seenNotLast + seenFromLast).take(needed)
-            val combined = (unseen + fill).shuffled().toMutableList()
-            if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-                val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-                if (swapIndex > 0) {
-                    val first = combined[0]
-                    combined[0] = combined[swapIndex]
-                    combined[swapIndex] = first
-                }
-            }
-            seenIdsByMode[mode] = combined.map { it.id }.toSet()
-            combined.toList()
-        }
-
-        val ids = selected.map { it.id }
-        lastRoundIdsByMode[mode] = ids
-        return ids
-    }
-}
-
 private data class ActivityPalette(
     val borderColor: Color,
     val badgeBg: Color,
@@ -204,6 +159,12 @@ fun VocabularyChallengeGame(
                         totalCount = total,
                         xpAwarded = xpAwarded
                     )
+                },
+                pickNextIds = { gameKey, poolIds, roundSize ->
+                    viewModel.pickNextGameRoundIds(gameKey, poolIds, roundSize)
+                },
+                markSeenIds = { gameKey, ids ->
+                    viewModel.markGameRoundIdsSeen(gameKey, ids)
                 }
             )
         }
@@ -748,19 +709,22 @@ private fun VocabularyActivityPlayView(
     allChallenges: List<WordMatchChallenge>,
     onSpeak: (String) -> Unit,
     onBackToModes: () -> Unit,
-    onRoundFinished: (correct: Int, total: Int, xpAwarded: Int) -> Unit
+    onRoundFinished: (correct: Int, total: Int, xpAwarded: Int) -> Unit,
+    pickNextIds: (gameKey: String, poolIds: List<String>, roundSize: Int) -> List<String>,
+    markSeenIds: (gameKey: String, ids: List<String>) -> Unit
 ) {
     val palette = paletteForActivity(config.activityType)
     val scrollState = rememberScrollState()
     var roundSeed by remember(config.activityType) { mutableIntStateOf(0) }
+    val gameKey = "vocab_${config.activityType.name.lowercase()}"
 
     val itemsById = remember(items) { items.associateBy { it.id } }
     var sessionIds by remember(config.activityType, roundSeed) {
         mutableStateOf(
-            VocabularyRoundHistory.nextRoundIds(
-                mode = config.activityType,
-                pool = items,
-                roundSize = VOCAB_CHALLENGE_ROUND_SIZE
+            pickNextIds(
+                gameKey,
+                items.map { it.id },
+                VOCAB_CHALLENGE_ROUND_SIZE
             )
         )
     }
@@ -770,10 +734,10 @@ private fun VocabularyActivityPlayView(
         val validIds = sessionIds.filter { it in itemsById }
         val targetCount = minOf(VOCAB_CHALLENGE_ROUND_SIZE, items.size)
         if (validIds.isEmpty()) {
-            sessionIds = VocabularyRoundHistory.nextRoundIds(
-                mode = config.activityType,
-                pool = items,
-                roundSize = VOCAB_CHALLENGE_ROUND_SIZE
+            sessionIds = pickNextIds(
+                gameKey,
+                items.map { it.id },
+                VOCAB_CHALLENGE_ROUND_SIZE
             )
         } else if (validIds.size < targetCount) {
             val existingSet = validIds.toSet()
@@ -784,13 +748,13 @@ private fun VocabularyActivityPlayView(
                 .map { it.id }
             if (extras.isNotEmpty()) {
                 sessionIds = validIds + extras
+                markSeenIds(gameKey, extras)
             }
         }
     }
 
-    val roundItems = remember(sessionIds, itemsById, items) {
-        val resolved = sessionIds.mapNotNull { itemsById[it] }
-        if (resolved.isNotEmpty()) resolved else items.take(VOCAB_CHALLENGE_ROUND_SIZE)
+    val roundItems = remember(sessionIds, itemsById) {
+        sessionIds.mapNotNull { itemsById[it] }
     }
 
     var currentIndex by remember(config.activityType, roundSeed) { mutableIntStateOf(0) }

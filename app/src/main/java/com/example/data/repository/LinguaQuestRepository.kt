@@ -3445,6 +3445,110 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         return true
     }
 
+    private fun leagueForXp(xp: Int): String = when {
+        xp >= 2500 -> "Diamond League"
+        xp >= 1800 -> "Platinum League"
+        xp >= 1200 -> "Gold League"
+        xp >= 700 -> "Silver League"
+        else -> "Bronze League"
+    }
+
+    fun awardStudentXpPoints(
+        studentId: String,
+        deltaXp: Int,
+        reason: String = "",
+        studentEmail: String = ""
+    ): StudentManagementInfo? {
+        val safeDelta = deltaXp.coerceIn(1, 500_000)
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if (cleanId.isBlank() && cleanEmail.isBlank()) return null
+        val existing = _adminStudents.value.firstOrNull {
+            (cleanId.isNotBlank() && it.id.trim().equals(cleanId, ignoreCase = true)) ||
+                (cleanEmail.isNotBlank() && it.email.trim().equals(cleanEmail, ignoreCase = true))
+        } ?: return null
+        val newXp = (existing.xpPoints.toLong() + safeDelta.toLong())
+            .coerceAtMost(Int.MAX_VALUE.toLong())
+            .toInt()
+        val cleanReason = reason.trim()
+        val updatedNotes = if (cleanReason.isNotBlank()) {
+            val tag = "[+$safeDelta XP: $cleanReason]"
+            if (existing.teacherNotes.isBlank()) tag else "${existing.teacherNotes}\n$tag"
+        } else {
+            existing.teacherNotes
+        }
+        val updated = existing.copy(
+            xpPoints = newXp,
+            teacherNotes = updatedNotes
+        )
+        _adminStudents.update { list ->
+            list.map {
+                if (it.id.trim().equals(existing.id.trim(), ignoreCase = true)) updated else it
+            }
+        }
+        appPreferences?.saveStudents(_adminStudents.value)
+        val activeUserId = _currentUser.value.id.trim()
+        val activeEmail = _currentUser.value.email.trim().lowercase()
+        val targetId = existing.id.trim()
+        val targetEmail = existing.email.trim().lowercase()
+        if (_studentProfile.value.userId.trim().equals(targetId, ignoreCase = true) ||
+            activeUserId.equals(targetId, ignoreCase = true) ||
+            (targetEmail.isNotBlank() && activeEmail == targetEmail)
+        ) {
+            _studentProfile.update {
+                it.copy(
+                    xpPoints = newXp,
+                    league = leagueForXp(newXp)
+                )
+            }
+            appPreferences?.saveStudentProfile(_studentProfile.value)
+        }
+        refreshLeaderboard()
+        return updated
+    }
+
+    fun applyRemoteStudentXpIfHigher(
+        studentId: String,
+        remoteXp: Int,
+        studentEmail: String = ""
+    ): Boolean {
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if ((cleanId.isBlank() && cleanEmail.isBlank()) || remoteXp <= 0) return false
+        var applied = false
+        val profile = _studentProfile.value
+        val activeEmail = _currentUser.value.email.trim().lowercase()
+        val matchesProfile = (cleanId.isNotBlank() && profile.userId.trim().equals(cleanId, ignoreCase = true)) ||
+            (cleanEmail.isNotBlank() && activeEmail == cleanEmail)
+        if (matchesProfile && remoteXp > profile.xpPoints) {
+            _studentProfile.update {
+                it.copy(
+                    xpPoints = remoteXp,
+                    league = leagueForXp(remoteXp)
+                )
+            }
+            appPreferences?.saveStudentProfile(_studentProfile.value)
+            applied = true
+        }
+        val existing = _adminStudents.value.firstOrNull {
+            (cleanId.isNotBlank() && it.id.trim().equals(cleanId, ignoreCase = true)) ||
+                (cleanEmail.isNotBlank() && it.email.trim().equals(cleanEmail, ignoreCase = true))
+        }
+        if (existing != null && remoteXp > existing.xpPoints) {
+            _adminStudents.update { list ->
+                list.map {
+                    if (it.id.trim().equals(existing.id.trim(), ignoreCase = true)) it.copy(xpPoints = remoteXp) else it
+                }
+            }
+            appPreferences?.saveStudents(_adminStudents.value)
+            applied = true
+        }
+        if (applied) {
+            refreshLeaderboard()
+        }
+        return applied
+    }
+
     // Official CEFR Diagnostic assessment
     fun runCefrDiagnostic(
         speaking: Int,
@@ -3746,10 +3850,13 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                 }
             }
             if (_studentProfile.value.userId == normalizedUpdated.id) {
+                val syncedXp = normalizedUpdated.xpPoints.coerceAtLeast(0)
                 _studentProfile.update {
                     it.copy(
                         currentLevel = normalizedUpdated.level,
                         streakDays = normalizedUpdated.streakDays,
+                        xpPoints = syncedXp,
+                        league = leagueForXp(syncedXp),
                         speakingScore = normalizedUpdated.speakingScore,
                         pronunciationScore = normalizedUpdated.pronunciationScore,
                         fluencyScore = normalizedUpdated.fluencyScore,

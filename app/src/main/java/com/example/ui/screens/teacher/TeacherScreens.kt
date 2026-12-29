@@ -58,6 +58,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.data.model.*
 import com.example.ui.MainViewModel
+import com.example.ui.screens.student.formatAvatarPointsFull
+import com.example.ui.screens.student.formatAvatarPointsShort
 import com.example.ui.TeacherSpeakingSection
 import com.example.ui.TeacherTab
 import com.example.ui.screens.common.SpeakingAndPhoneticsManagement
@@ -125,9 +127,21 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 
     var selectedCohortScope by remember { mutableStateOf(DashboardMetricsInput.SCOPE_ALL_CLASSES) }
     var showCohortDropdown by remember { mutableStateOf(false) }
+    var showXpStudentPicker by remember { mutableStateOf(false) }
+    var dashboardStudentForXp by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var dashboardXpNotice by remember { mutableStateOf<String?>(null) }
+    val cloudNotice by viewModel.cloudSyncNotice.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.triggerCloudSync(force = false)
+    }
+    LaunchedEffect(cloudNotice) {
+        cloudNotice?.let {
+            if (it.contains("XP", ignoreCase = true) || it.contains("student", ignoreCase = true)) {
+                dashboardXpNotice = it
+                viewModel.clearCloudSyncNotice()
+            }
+        }
     }
 
     val cohortOptions = remember(academicClasses) {
@@ -629,6 +643,104 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             }
         }
 
+        // Quick Access: Award XP Points to Any Student
+        item(key = "teacher_dashboard_award_xp_card") {
+            PastelGlassCard(
+                borderColor = Color(0xFFF59E0B).copy(alpha = 0.7f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .clickable { showXpStudentPicker = true }
+                    .testTag("teacher_dashboard_add_xp_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFFFFBEB), Color(0xFFFEF3C7))
+                            )
+                        )
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFD97706),
+                        modifier = Modifier.size(46.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Add XP Points to Any Student",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.5.sp,
+                            color = Color(0xFF78350F)
+                        )
+                        Text(
+                            text = "Tap to pick any learner and award bonus XP instantly",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF92400E)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFD97706)
+                    ) {
+                        Text(
+                            text = "+XP",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        dashboardXpNotice?.let { msg ->
+            item(key = "teacher_dashboard_xp_notice") {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = PastelTokens.TintGreenBg,
+                    border = BorderStroke(1.dp, PastelTokens.MintGreenDeep.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = msg,
+                            color = Color(0xFF065F46),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = { dashboardXpNotice = null },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = "Dismiss", tint = Color(0xFF065F46), modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         // Quick Access: English & Assamese Vocabulary Words Management
         item {
             PastelGlassCard(
@@ -782,6 +894,40 @@ fun TeacherDashboard(viewModel: MainViewModel, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(56.dp))
         }
     }
+
+    if (showXpStudentPicker) {
+        SelectStudentToAddXpDialog(
+            students = students,
+            onDismiss = { showXpStudentPicker = false },
+            onStudentSelected = { picked ->
+                showXpStudentPicker = false
+                dashboardStudentForXp = picked
+            }
+        )
+    }
+
+    dashboardStudentForXp?.let { student ->
+        val latest = students.firstOrNull { it.id == student.id } ?: student
+        AwardStudentXpDialog(
+            student = latest,
+            onDismiss = { dashboardStudentForXp = null },
+            onConfirmAward = { deltaXp, reason ->
+                val updated = viewModel.awardStudentXpPoints(
+                    studentId = latest.id,
+                    deltaXp = deltaXp,
+                    reason = reason,
+                    studentEmail = latest.email
+                )
+                dashboardStudentForXp = null
+                if (updated != null) {
+                    dashboardXpNotice = "Added +${formatAvatarPointsFull(deltaXp)} XP to ${updated.name}! New total: ${formatAvatarPointsFull(updated.xpPoints)} XP"
+                    viewModel.speakAudio("Added $deltaXp XP points to ${updated.name}")
+                } else {
+                    dashboardXpNotice = "Unable to add XP to ${latest.name}. Please refresh and try again."
+                }
+            }
+        )
+    }
 }
 
 // -------------------------------------------------------------
@@ -797,11 +943,28 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var selectedStudentForDetail by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentForXpAward by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var showXpStudentPicker by remember { mutableStateOf(false) }
     var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var actionToast by remember { mutableStateOf<String?>(null) }
+    val cloudNotice by viewModel.cloudSyncNotice.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.triggerCloudSync()
+    }
+    LaunchedEffect(cloudNotice) {
+        cloudNotice?.let {
+            if (it.contains("XP", ignoreCase = true) || it.contains("student", ignoreCase = true)) {
+                actionToast = it
+                viewModel.clearCloudSyncNotice()
+            }
+        }
+    }
+    LaunchedEffect(actionToast) {
+        if (actionToast != null) {
+            delay(4500L)
+            actionToast = null
+        }
     }
 
     // Dialog State Controllers
@@ -825,7 +988,8 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
 
     var activeStudentSubTab by remember { mutableStateOf("ROSTER") }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         // Frosted white sub-tab pill bar
         Surface(
             color = Color.White.copy(alpha = 0.94f),
@@ -1012,6 +1176,24 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                         }
                     }
 
+                    Button(
+                        onClick = { showXpStudentPicker = true },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD97706),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("teacher_header_add_xp_btn"),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Add XP Points to Any Student", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
+
                     // Search Bar
                     OutlinedTextField(
                         value = searchQuery,
@@ -1110,6 +1292,7 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
             TeacherStudentCard(
                 student = student,
                 onManageClick = { selectedStudentForDetail = student },
+                onAddXpClick = { studentForXpAward = student },
                 onForceLogoutClick = { studentPendingForceLogout = student },
                 onAssignDrill = {
                     val teacher = viewModel.currentUser.value.name.ifBlank { "Faculty" }
@@ -1127,6 +1310,49 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
         }
     }
         }
+    }
+
+    // Floating always-visible feedback banner (visible even when scrolled down the roster)
+    actionToast?.let { msg ->
+        val isError = msg.startsWith("Unable") || msg.startsWith("Could not") || msg.startsWith("Only teachers")
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (isError) Color(0xFFFFE4EC) else PastelTokens.TintGreenBg,
+            border = BorderStroke(
+                1.2.dp,
+                if (isError) Color(0xFFFB7185) else PastelTokens.MintGreenDeep.copy(alpha = 0.6f)
+            ),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .clickable { actionToast = null }
+                .testTag("teacher_students_toast_banner")
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = if (isError) Color(0xFFBE123C) else Color(0xFF047857),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = msg,
+                    color = if (isError) Color(0xFF9F1239) else Color(0xFF065F46),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
     }
 
     // Dialog 1: Manage Academic Classes (Add Class & Delete Class)
@@ -1223,12 +1449,14 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
 
     // Comprehensive Student Detail & Management Dialog
     selectedStudentForDetail?.let { student ->
+        val latestStudent = students.firstOrNull { it.id == student.id } ?: student
         StudentDetailDialog(
-            student = student,
+            student = latestStudent,
             classes = academicClasses,
             onDismiss = { selectedStudentForDetail = null },
+            onAwardXpClick = { studentForXpAward = latestStudent },
             onSave = { updated ->
-                val classChanged = !student.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
+                val classChanged = !latestStudent.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
                 val saved = viewModel.updateStudent(updated)
                 selectedStudentForDetail = null
                 if (saved) {
@@ -1237,6 +1465,41 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                     } else {
                         "Updated profile & level for ${updated.name}!"
                     }
+                }
+            }
+        )
+    }
+
+    if (showXpStudentPicker) {
+        SelectStudentToAddXpDialog(
+            students = students,
+            onDismiss = { showXpStudentPicker = false },
+            onStudentSelected = { picked ->
+                showXpStudentPicker = false
+                studentForXpAward = picked
+            }
+        )
+    }
+
+    // Award XP Points Dialog
+    studentForXpAward?.let { student ->
+        val latestStudent = students.firstOrNull { it.id == student.id } ?: student
+        AwardStudentXpDialog(
+            student = latestStudent,
+            onDismiss = { studentForXpAward = null },
+            onConfirmAward = { deltaXp, reason ->
+                val updated = viewModel.awardStudentXpPoints(
+                    studentId = latestStudent.id,
+                    deltaXp = deltaXp,
+                    reason = reason,
+                    studentEmail = latestStudent.email
+                )
+                studentForXpAward = null
+                if (updated != null) {
+                    actionToast = "Added +${formatAvatarPointsFull(deltaXp)} XP to ${updated.name}! New total: ${formatAvatarPointsFull(updated.xpPoints)} XP"
+                    viewModel.speakAudio("Added $deltaXp XP points to ${updated.name}")
+                } else {
+                    actionToast = "Unable to add XP to ${latestStudent.name}. Please refresh and try again."
                 }
             }
         )
@@ -1718,6 +1981,7 @@ fun TeacherStudentCard(
     student: StudentManagementInfo,
     onManageClick: () -> Unit,
     onAssignDrill: () -> Unit,
+    onAddXpClick: () -> Unit = {},
     onForceLogoutClick: () -> Unit = {}
 ) {
     PastelGlassCard(modifier = Modifier.fillMaxWidth()) {
@@ -1826,49 +2090,87 @@ fun TeacherStudentCard(
                         Text("🔥 ${student.streakDays}d", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC2410C))
                     }
                 }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("XP Points", fontSize = 9.sp, color = Color(0xFF92400E), fontWeight = FontWeight.Medium)
+                        Text(
+                            "⭐ ${if (student.xpPoints >= 10_000) formatAvatarPointsShort(student.xpPoints) else formatAvatarPointsFull(student.xpPoints)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFB45309),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
-            // Action Buttons
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onAssignDrill,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = PastelTokens.TintLavenderBg,
-                        contentColor = PastelTokens.RoyalPurple
-                    ),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Assign Drill", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
+            // Action Buttons (2 balanced rows for clean touch targets & readability)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onAddXpClick,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFD97706),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("teacher_add_xp_btn_${student.id}")
+                    ) {
+                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Add XP", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = onAssignDrill,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.2.dp, PastelTokens.SoftViolet),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = PastelTokens.TintLavenderBg,
+                            contentColor = PastelTokens.RoyalPurple
+                        ),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(15.dp), tint = PastelTokens.RoyalPurple)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Assign Drill", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple, maxLines = 1)
+                    }
                 }
-                Button(
-                    onClick = onManageClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
-                    Spacer(Modifier.width(4.dp))
-                    Text("Diagnostics & Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                IconButton(
-                    onClick = onForceLogoutClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFFFEF3C7))
-                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                        .testTag("teacher_logout_student_${student.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Logout,
-                        contentDescription = "Log out ${student.name}",
-                        tint = Color(0xFFB45309),
-                        modifier = Modifier.size(20.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = onManageClick,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = PastelTokens.RoyalPurple, contentColor = Color.White),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) {
+                        Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Diagnostics & Edit", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    }
+                    IconButton(
+                        onClick = onForceLogoutClick,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFFEF3C7))
+                            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                            .testTag("teacher_logout_student_${student.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Logout,
+                            contentDescription = "Log out ${student.name}",
+                            tint = Color(0xFFB45309),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -8784,6 +9086,7 @@ fun StudentDetailDialog(
     student: StudentManagementInfo,
     classes: List<String> = AcademicClasses.DEFAULT_CLASSES,
     onDismiss: () -> Unit,
+    onAwardXpClick: (() -> Unit)? = null,
     onSave: (StudentManagementInfo) -> Unit
 ) {
     var name by remember { mutableStateOf(student.name) }
@@ -8840,6 +9143,56 @@ fun StudentDetailDialog(
                         ScorePill("Grammar", "${student.grammarScore}%", Modifier.weight(1f))
                         ScorePill("Vocabulary", "${student.vocabularyScore}%", Modifier.weight(1f))
                         ScorePill("Listening", "${student.listeningScore}%", Modifier.weight(1f))
+                    }
+                }
+
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFEF3C7),
+                        border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Student XP Balance",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF92400E)
+                                )
+                                Text(
+                                    "⭐ ${formatAvatarPointsFull(student.xpPoints)} XP",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF78350F)
+                                )
+                            }
+                            if (onAwardXpClick != null) {
+                                Button(
+                                    onClick = onAwardXpClick,
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFFD97706),
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("student_detail_add_xp_btn")
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add XP", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -9056,6 +9409,430 @@ fun ScorePill(label: String, value: String, modifier: Modifier = Modifier) {
             Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = PastelTokens.RoyalPurple)
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AwardStudentXpDialog(
+    student: StudentManagementInfo,
+    onDismiss: () -> Unit,
+    onConfirmAward: (deltaXp: Int, reason: String) -> Unit
+) {
+    val presets = remember { listOf(50, 100, 250, 500, 1_000, 5_000, 10_000) }
+    var amountText by remember { mutableStateOf("100") }
+    var reason by remember { mutableStateOf("") }
+
+    val parsedAmount = amountText.trim().toIntOrNull() ?: 0
+    val isValid = parsedAmount in 1..500_000
+    val projectedTotal = (student.xpPoints.toLong() + if (isValid) parsedAmount.toLong() else 0L)
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = PastelTokens.DeepIndigoText,
+        unfocusedTextColor = PastelTokens.DeepIndigoText,
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+        focusedBorderColor = Color(0xFFD97706),
+        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+        focusedLabelColor = Color(0xFFB45309),
+        unfocusedLabelColor = PastelTokens.MidVioletText,
+        cursorColor = Color(0xFFD97706)
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        modifier = Modifier.testTag("award_student_xp_dialog"),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(student.avatarEmoji, fontSize = 22.sp)
+                    }
+                }
+                Column {
+                    Text(
+                        "Add XP Points",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = PastelTokens.DeepIndigoText
+                    )
+                    Text(
+                        "${student.name} • ${student.studentClass}",
+                        fontSize = 11.5.sp,
+                        color = PastelTokens.MidVioletText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Live balance preview banner
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "Current XP",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF92400E),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "⭐ ${formatAvatarPointsFull(student.xpPoints)}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF78350F)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color(0xFFB45309),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "New Balance",
+                                fontSize = 10.5.sp,
+                                color = Color(0xFF065F46),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "⭐ ${formatAvatarPointsFull(projectedTotal)}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF047857)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    "Quick Select",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PastelTokens.DeepIndigoText
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    presets.forEach { preset ->
+                        val selected = parsedAmount == preset
+                        FilterChip(
+                            selected = selected,
+                            onClick = { amountText = preset.toString() },
+                            label = {
+                                Text(
+                                    "+${formatAvatarPointsFull(preset)}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (selected) Color.White else Color(0xFF92400E)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = Color(0xFFFEF3C7),
+                                labelColor = Color(0xFF92400E),
+                                selectedContainerColor = Color(0xFFD97706),
+                                selectedLabelColor = Color.White
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = Color(0xFFF59E0B).copy(alpha = 0.5f),
+                                selectedBorderColor = Color(0xFFB45309)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("award_xp_preset_$preset")
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { input ->
+                        amountText = input.filter { it.isDigit() }.take(6)
+                    },
+                    label = { Text("Custom XP Points", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("Enter 1 – 500,000", color = PastelTokens.MutedLavenderText) },
+                    leadingIcon = {
+                        Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFD97706))
+                    },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = amountText.isNotEmpty() && !isValid,
+                    supportingText = if (amountText.isNotEmpty() && !isValid) {
+                        {
+                            Text(
+                                "Enter an amount between 1 and 500,000 XP",
+                                color = Color(0xFFBE123C),
+                                fontSize = 11.sp
+                            )
+                        }
+                    } else null,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("award_xp_amount_input")
+                )
+
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it.take(120) },
+                    label = { Text("Reason (optional)", color = PastelTokens.MidVioletText) },
+                    placeholder = { Text("e.g., Great speaking practice", color = PastelTokens.MutedLavenderText) },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    singleLine = true,
+                    colors = fieldColors,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("award_xp_reason_input")
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirmAward(parsedAmount, reason.trim()) },
+                enabled = isValid,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFD97706),
+                    contentColor = Color.White,
+                    disabledContainerColor = Color(0xFFE2E8F0),
+                    disabledContentColor = Color(0xFF94A3B8)
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("confirm_award_xp_btn")
+            ) {
+                Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (isValid) Color.White else Color(0xFF94A3B8))
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    if (isValid) "Add ${formatAvatarPointsFull(parsedAmount)} XP" else "Add XP",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isValid) Color.White else Color(0xFF94A3B8)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Cancel", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
+}
+
+@Composable
+fun SelectStudentToAddXpDialog(
+    students: List<StudentManagementInfo>,
+    onDismiss: () -> Unit,
+    onStudentSelected: (StudentManagementInfo) -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(students, query) {
+        val q = query.trim()
+        if (q.isBlank()) students
+        else students.filter {
+            it.name.contains(q, ignoreCase = true) ||
+                it.email.contains(q, ignoreCase = true) ||
+                it.batch.contains(q, ignoreCase = true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        titleContentColor = PastelTokens.DeepIndigoText,
+        textContentColor = PastelTokens.MidVioletText,
+        modifier = Modifier.testTag("select_student_for_xp_dialog"),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
+                    modifier = Modifier.size(42.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Star, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(22.dp))
+                    }
+                }
+                Column {
+                    Text(
+                        "Pick a Student",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 17.sp,
+                        color = PastelTokens.DeepIndigoText
+                    )
+                    Text(
+                        "Choose any learner to add XP points",
+                        fontSize = 11.5.sp,
+                        color = PastelTokens.MidVioletText
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search name, email, or class...", fontSize = 12.5.sp, color = PastelTokens.MutedLavenderText) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Color(0xFFD97706)) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Clear, contentDescription = "Clear search", tint = PastelTokens.MidVioletText)
+                            }
+                        }
+                    },
+                    textStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 13.5.sp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = PastelTokens.DeepIndigoText,
+                        unfocusedTextColor = PastelTokens.DeepIndigoText,
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = PastelTokens.BgSoftLavender.copy(alpha = 0.45f),
+                        focusedBorderColor = Color(0xFFD97706),
+                        unfocusedBorderColor = PastelTokens.CardBorderStrong,
+                        cursorColor = Color(0xFFD97706)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("xp_picker_search_input")
+                )
+
+                if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (students.isEmpty()) "No students found yet. Refresh or create an account first." else "No students match \"$query\"",
+                            color = PastelTokens.MidVioletText,
+                            fontSize = 12.5.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filtered, key = { it.id }) { s ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = PastelTokens.BgSoftLavender.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable { onStudentSelected(s) }
+                                    .testTag("xp_picker_student_${s.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Text(s.avatarEmoji, fontSize = 22.sp)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = s.name,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp,
+                                            color = PastelTokens.DeepIndigoText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = s.studentClass,
+                                            fontSize = 11.sp,
+                                            color = PastelTokens.MidVioletText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFFFEF3C7),
+                                        border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f))
+                                    ) {
+                                        Text(
+                                            text = "⭐ ${if (s.xpPoints >= 10_000) formatAvatarPointsShort(s.xpPoints) else formatAvatarPointsFull(s.xpPoints)}",
+                                            color = Color(0xFF92400E),
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Close", color = PastelTokens.RoyalPurple, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    )
 }
 
 // -------------------------------------------------------------

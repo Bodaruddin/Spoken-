@@ -876,13 +876,23 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     val supabaseStatus by viewModel.supabaseStatus.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedStudentForEdit by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentForXpAward by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    val cloudNotice by viewModel.cloudSyncNotice.collectAsState()
 
     LaunchedEffect(Unit) {
         viewModel.triggerCloudSync()
+    }
+    LaunchedEffect(cloudNotice) {
+        cloudNotice?.let {
+            if (it.contains("XP", ignoreCase = true) || it.contains("student", ignoreCase = true)) {
+                statusMsg = it
+                viewModel.clearCloudSyncNotice()
+            }
+        }
     }
 
     val filteredStudents = remember(students, searchQuery, selectedBatchFilter) {
@@ -1176,12 +1186,29 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Speaking: ${s.speakingScore}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
+                            Text("Speaking: ${s.speakingScore}% • ⭐ ${s.xpPoints} XP", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = PastelTokens.DeepIndigoText)
                             Text("Pron: ${s.pronunciationScore}% • Flu: ${s.fluencyScore}%", fontSize = 11.sp, color = PastelTokens.MidVioletText)
                         }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { studentForXpAward = s },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFFD97706),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("admin_add_xp_btn_${s.id}")
+                        ) {
+                            Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Add XP", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        }
+
                         OutlinedButton(
                             onClick = { selectedStudentForEdit = s },
                             shape = RoundedCornerShape(12.dp),
@@ -1194,7 +1221,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                         ) {
                             Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(14.dp), tint = PastelTokens.RoyalPurple)
                             Spacer(Modifier.width(4.dp))
-                            Text("Profile & Levels", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple)
+                            Text("Profile & Levels", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = PastelTokens.RoyalPurple, maxLines = 1)
                         }
 
                         IconButton(
@@ -1385,12 +1412,14 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
 
     // Edit Student Dialog
     selectedStudentForEdit?.let { s ->
+        val latest = students.firstOrNull { it.id == s.id } ?: s
         com.example.ui.screens.teacher.StudentDetailDialog(
-            student = s,
+            student = latest,
             classes = academicClasses,
             onDismiss = { selectedStudentForEdit = null },
+            onAwardXpClick = { studentForXpAward = latest },
             onSave = { updated ->
-                val classChanged = !s.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
+                val classChanged = !latest.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
                 val saved = viewModel.updateStudent(updated)
                 selectedStudentForEdit = null
                 if (saved) {
@@ -1399,6 +1428,28 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     } else {
                         "Updated student ${updated.name} successfully!"
                     }
+                }
+            }
+        )
+    }
+
+    studentForXpAward?.let { s ->
+        val latest = students.firstOrNull { it.id == s.id } ?: s
+        com.example.ui.screens.teacher.AwardStudentXpDialog(
+            student = latest,
+            onDismiss = { studentForXpAward = null },
+            onConfirmAward = { deltaXp, reason ->
+                val updated = viewModel.awardStudentXpPoints(
+                    studentId = latest.id,
+                    deltaXp = deltaXp,
+                    reason = reason,
+                    studentEmail = latest.email
+                )
+                studentForXpAward = null
+                if (updated != null) {
+                    statusMsg = "Added +${com.example.ui.screens.student.formatAvatarPointsFull(deltaXp)} XP to ${updated.name}! New total: ${com.example.ui.screens.student.formatAvatarPointsFull(updated.xpPoints)} XP"
+                } else {
+                    statusMsg = "Unable to add XP to ${latest.name}. Please refresh and try again."
                 }
             }
         )

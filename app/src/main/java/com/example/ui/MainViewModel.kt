@@ -157,6 +157,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var lastForceLogoutCheckMillis: Long = 0L
     @Volatile
     private var lastMaintenanceCheckMillis: Long = 0L
+    @Volatile
+    private var lastStudentXpCheckMillis: Long = 0L
 
     private val _maintenanceMode = MutableStateFlow(appPreferences.getMaintenanceModeConfig())
     val maintenanceMode: StateFlow<MaintenanceModeConfig> = _maintenanceMode.asStateFlow()
@@ -283,6 +285,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     checkRemoteForceLogoutIfStudent(force = force)
                 }
             }
+            refreshOwnStudentXpIfNeeded(force = force)
         }
         if (!force && (now - lastPersisted < minCooldown || _isSyncingCloud.value)) {
             return
@@ -290,6 +293,135 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             syncWithSupabase(force = force)
         }
+    }
+
+    /**
+     * Ultra-lightweight (~70 byte) check so teacher/admin-awarded XP appears in the student panel
+     * within seconds instead of waiting for the 60-minute full sync cooldown.
+     */
+    fun refreshOwnStudentXpIfNeeded(force: Boolean = false) {
+        if (!supabaseService.isConfigured()) return
+        val user = repository.currentUser.value
+        if (!_isLoggedIn.value || user.role != Role.STUDENT) return
+        val studentId = user.id.trim()
+        val studentEmail = user.email.trim().lowercase()
+        if (studentId.isBlank() && studentEmail.isBlank()) return
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastStudentXpCheckMillis) < 20_000L) return
+        lastStudentXpCheckMillis = now
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val remoteXp = supabaseService.fetchStudentXp(studentId, studentEmail)
+                if (remoteXp != null && remoteXp > 0) {
+                    withContext(Dispatchers.Main) {
+                        repository.applyRemoteStudentXpIfHigher(studentId, remoteXp, studentEmail)
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    /**
+     * Persistent shuffled-deck (bag randomizer) selector shared by all game activities.
+     * Guarantees every question/picture added by teachers/admins is shown before any repeats,
+     * persists across game exits and app restarts, and immediately prioritizes newly added items.
+     */
+    fun pickNextGameRoundIds(
+        gameKey: String,
+        poolIds: List<String>,
+        roundSize: Int = 10
+    ): List<String> {
+        val cleanPool = poolIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanPool.isEmpty()) return emptyList()
+        val targetCount = minOf(roundSize.coerceAtLeast(1), cleanPool.size)
+        val poolSet = cleanPool.toSet()
+        val studentId = repository.currentUser.value.id.trim()
+
+        val saved = appPreferences.getGameRoundDeck(studentId, gameKey)
+        val validSeen = saved.seenInCycle.filter { it in poolSet }.toMutableSet()
+        val validQueue = saved.queue.filter { it in poolSet && it !in validSeen }.distinct()
+        val validQueueSet = validQueue.toSet()
+
+        // Any teacher/admin items added since the deck was built jump straight to the front
+        val brandNew = cleanPool.filter { it !in validQueueSet && it !in validSeen }.shuffled()
+        val activeQueue = (brandNew + validQueue).toMutableList()
+
+        val drawn = ArrayList<String>(targetCount)
+        while (drawn.size < targetCount && activeQueue.isNotEmpty()) {
+            drawn.add(activeQueue.removeAt(0))
+        }
+
+        if (drawn.size < targetCount) {
+            // Exhausted current full cycle — build a brand-new shuffled cycle excluding already-drawn items
+            // and placing items from the immediately preceding round at the very back.
+            val drawnSet = drawn.toSet()
+            val lastSet = saved.lastRound.toSet()
+            val notInLast = cleanPool.filter { it !in drawnSet && it !in lastSet }.shuffled()
+            val inLast = cleanPool.filter { it !in drawnSet && it in lastSet }.shuffled()
+            val freshDeck = (notInLast + inLast).toMutableList()
+            while (drawn.size < targetCount && freshDeck.isNotEmpty()) {
+                drawn.add(freshDeck.removeAt(0))
+            }
+            val lastFirst = saved.lastRound.firstOrNull()
+            if (drawn.size > 1 && lastFirst != null && drawn.first() == lastFirst) {
+                val swapIdx = drawn.indexOfFirst { it != lastFirst }
+                if (swapIdx > 0) {
+                    val tmp = drawn[0]
+                    drawn[0] = drawn[swapIdx]
+                    drawn[swapIdx] = tmp
+                }
+            }
+            appPreferences.saveGameRoundDeck(
+                studentId = studentId,
+                gameKey = gameKey,
+                state = com.example.data.local.AppPreferences.GameRoundDeckState(
+                    queue = freshDeck,
+                    seenInCycle = drawn.toSet(),
+                    lastRound = drawn.toList()
+                )
+            )
+        } else {
+            val lastFirst = saved.lastRound.firstOrNull()
+            if (drawn.size > 1 && lastFirst != null && drawn.first() == lastFirst) {
+                val swapIdx = drawn.indexOfFirst { it != lastFirst }
+                if (swapIdx > 0) {
+                    val tmp = drawn[0]
+                    drawn[0] = drawn[swapIdx]
+                    drawn[swapIdx] = tmp
+                }
+            }
+            validSeen.addAll(drawn)
+            appPreferences.saveGameRoundDeck(
+                studentId = studentId,
+                gameKey = gameKey,
+                state = com.example.data.local.AppPreferences.GameRoundDeckState(
+                    queue = activeQueue,
+                    seenInCycle = validSeen,
+                    lastRound = drawn.toList()
+                )
+            )
+        }
+        return drawn
+    }
+
+    fun markGameRoundIdsSeen(gameKey: String, ids: List<String>) {
+        val cleanIds = ids.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanIds.isEmpty()) return
+        val studentId = repository.currentUser.value.id.trim()
+        val saved = appPreferences.getGameRoundDeck(studentId, gameKey)
+        val idSet = cleanIds.toSet()
+        val updatedQueue = saved.queue.filterNot { it in idSet }
+        val updatedSeen = saved.seenInCycle + cleanIds
+        val updatedLast = (saved.lastRound + cleanIds).distinct()
+        appPreferences.saveGameRoundDeck(
+            studentId = studentId,
+            gameKey = gameKey,
+            state = com.example.data.local.AppPreferences.GameRoundDeckState(
+                queue = updatedQueue,
+                seenInCycle = updatedSeen,
+                lastRound = updatedLast
+            )
+        )
     }
 
     private suspend fun shouldPullCloudTable(
@@ -362,7 +494,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     teacherNotes = "",
                     securityPin = item.securityPin
                 )
-                supabaseService.updateStudentAccount(target, resetProgress = item.resetProgress)
+                val acctOk = supabaseService.updateStudentAccount(target, resetProgress = item.resetProgress)
+                if (!item.resetProgress) {
+                    val xpOk = supabaseService.patchStudentXp(
+                        studentId = target.id,
+                        studentEmail = target.email,
+                        xpPoints = target.xpPoints
+                    )
+                    val progOk = supabaseService.patchStudentProgressXp(
+                        studentId = target.id,
+                        studentEmail = target.email,
+                        xpPoints = target.xpPoints
+                    )
+                    acctOk && (xpOk || progOk)
+                } else {
+                    acctOk
+                }
             } else {
                 supabaseService.saveStudentAccount(
                     id = item.id,
@@ -616,6 +763,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 } catch (_: Exception) { emptyList() }
             } else emptyList()
+
+            if (!isStaff) {
+                val ownUser = repository.currentUser.value
+                val ownStudentId = ownUser.id.trim()
+                val ownEmail = ownUser.email.trim().lowercase()
+                if (ownStudentId.isNotBlank() || ownEmail.isNotBlank()) {
+                    try {
+                        val remoteOwnXp = supabaseService.fetchStudentXp(ownStudentId, ownEmail)
+                        if (remoteOwnXp != null && remoteOwnXp > 0) {
+                            withContext(Dispatchers.Main) {
+                                repository.applyRemoteStudentXpIfHigher(ownStudentId, remoteOwnXp, ownEmail)
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
 
             val pendingClassNames = appPreferences.getPendingClassSyncs()
             val staleEmailTombstones = mutableSetOf<String>()
@@ -1637,6 +1800,85 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         return true
+    }
+
+    fun awardStudentXpPoints(
+        studentId: String,
+        deltaXp: Int,
+        reason: String = "",
+        studentEmail: String = ""
+    ): StudentManagementInfo? {
+        val actorRole = currentUser.value.role
+        if (actorRole != Role.TEACHER && actorRole != Role.ADMIN && !isAdminSession.value) {
+            _cloudSyncNotice.value = "Only teachers or admins can award XP points."
+            return null
+        }
+        val safeDelta = deltaXp.coerceIn(1, 500_000)
+        val updated = repository.awardStudentXpPoints(
+            studentId = studentId,
+            deltaXp = safeDelta,
+            reason = reason,
+            studentEmail = studentEmail
+        ) ?: run {
+            _cloudSyncNotice.value = "Could not find this student to add XP. Please refresh and try again."
+            return null
+        }
+
+        appPreferences.enqueuePendingStudentSync(
+            com.example.data.local.AppPreferences.PendingStudentSync(
+                id = updated.id,
+                name = updated.name,
+                email = updated.email,
+                batch = updated.batch,
+                securityPin = updated.securityPin,
+                isActive = updated.isActive,
+                xpPoints = updated.xpPoints,
+                coins = updated.xpPoints / 4,
+                isUpdate = true,
+                resetProgress = false
+            )
+        )
+        appPreferences.clearCloudTableSignature("students_staff")
+        appPreferences.clearCloudTableSignature("students_std")
+
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                var xpSaved = false
+                try {
+                    val xpOk = supabaseService.patchStudentXp(
+                        studentId = updated.id,
+                        studentEmail = updated.email,
+                        xpPoints = updated.xpPoints
+                    )
+                    val progOk = supabaseService.patchStudentProgressXp(
+                        studentId = updated.id,
+                        studentEmail = updated.email,
+                        xpPoints = updated.xpPoints
+                    )
+                    if (!xpOk) {
+                        // Ensure student row exists if patch found no row yet
+                        supabaseService.updateStudentAccount(
+                            student = updated,
+                            resetProgress = false
+                        )
+                    }
+                    xpSaved = xpOk || progOk
+                    if (xpSaved) {
+                        appPreferences.removePendingStudentSyncId(updated.id)
+                    }
+                } catch (_: Exception) {}
+                withContext(Dispatchers.Main) {
+                    _cloudSyncNotice.value = if (xpSaved) {
+                        "Added +$safeDelta XP to ${updated.name} (New total: ${updated.xpPoints} XP) & synced to database!"
+                    } else {
+                        "Added +$safeDelta XP locally for ${updated.name}. Will retry cloud sync automatically."
+                    }
+                }
+            }
+        } else {
+            _cloudSyncNotice.value = "Added +$safeDelta XP to ${updated.name} locally (Connect Supabase to sync)."
+        }
+        return updated
     }
 
     private fun resetStudentPanelViewModelState() {
@@ -5297,13 +5539,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             _lastEvaluation.value = eval
             if (eval.overallScore > 0) {
-                repository.recordSpeakingPracticeResult(eval, practiceMinutesToAdd = 2)
-                if (!isPronunciationBattleMode && eval.overallScore >= 60) {
-                    val xpEarned = (eval.overallScore * 0.4).toInt().coerceAtLeast(10)
-                    val coinsEarned = 10
-                    repository.addRewards(xpEarned, coinsEarned)
+                if (!isPronunciationBattleMode) {
+                    repository.recordSpeakingPracticeResult(eval, practiceMinutesToAdd = 2)
+                    if (eval.overallScore >= 60) {
+                        val xpEarned = (eval.overallScore * 0.4).toInt().coerceAtLeast(10)
+                        val coinsEarned = 10
+                        repository.addRewards(xpEarned, coinsEarned)
+                    }
+                    syncCurrentStudentProgressToSupabase()
+                } else {
+                    val matchedWords = eval.phonemeAccuracy.count { it.second }
+                    val wordAccuracy = if (eval.phonemeAccuracy.isNotEmpty()) {
+                        (matchedWords * 100) / eval.phonemeAccuracy.size
+                    } else {
+                        0
+                    }
+                    val activeTargetBattle = repository.pronunciationBattleChallenges.value
+                        .firstOrNull { it.challengeSentence.trim().equals(target.trim(), ignoreCase = true) }
+                    val requiredTarget = activeTargetBattle?.passingScore ?: 75
+                    if (matchedWords > 0 && eval.pronunciationScore >= requiredTarget && wordAccuracy >= requiredTarget) {
+                        repository.recordSpeakingPracticeResult(eval, practiceMinutesToAdd = 2)
+                        syncCurrentStudentProgressToSupabase()
+                    }
                 }
-                syncCurrentStudentProgressToSupabase()
             }
             return
         }

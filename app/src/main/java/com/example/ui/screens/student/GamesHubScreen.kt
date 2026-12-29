@@ -84,6 +84,7 @@ fun GamesHubScreen(
     val activeGame by viewModel.activeGame.collectAsState()
 
     LaunchedEffect(Unit) {
+        viewModel.refreshOwnStudentXpIfNeeded(force = false)
         viewModel.refreshGameChallengesFromCloud()
     }
 
@@ -1281,35 +1282,6 @@ private data class LetterChoice(val id: Int, val char: Char, var isUsed: Boolean
 
 private const val MISSING_LETTERS_ROUND_SIZE = 10
 
-private fun pickNextMissingLettersRound(
-    pool: List<MissingLettersChallenge>,
-    seenIds: Set<String>,
-    lastFirstId: String?,
-    roundSize: Int = MISSING_LETTERS_ROUND_SIZE
-): Pair<List<MissingLettersChallenge>, Set<String>> {
-    if (pool.isEmpty()) return emptyList<MissingLettersChallenge>() to emptySet()
-    val targetCount = minOf(roundSize, pool.size)
-    val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-    val seen = pool.filter { it.id in seenIds }.shuffled()
-
-    return if (unseen.size >= targetCount) {
-        val round = unseen.take(targetCount)
-        round to (seenIds + round.map { it.id })
-    } else {
-        val neededFromSeen = (targetCount - unseen.size).coerceAtLeast(0)
-        val combined = (unseen + seen.take(neededFromSeen)).toMutableList()
-        if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-            val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-            if (swapIndex > 0) {
-                val first = combined[0]
-                combined[0] = combined[swapIndex]
-                combined[swapIndex] = first
-            }
-        }
-        combined.toList() to combined.map { it.id }.toSet()
-    }
-}
-
 @Composable
 fun MissingLettersGame(
     viewModel: MainViewModel,
@@ -1318,8 +1290,6 @@ fun MissingLettersGame(
 ) {
     val challenges by viewModel.missingLettersChallenges.collectAsState()
     var selectedCategory by remember { mutableStateOf("All") }
-    var seenIdsByCategory by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
-    var lastFirstIdByCategory by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var roundNumber by remember { mutableIntStateOf(0) }
     var sessionWordIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -1334,17 +1304,11 @@ fun MissingLettersGame(
     fun startNewRound(category: String) {
         val catKey = category.lowercase()
         val pool = filterForCategory(category)
-        val (round, updatedSeen) = pickNextMissingLettersRound(
-            pool = pool,
-            seenIds = seenIdsByCategory[catKey].orEmpty(),
-            lastFirstId = lastFirstIdByCategory[catKey],
+        sessionWordIds = viewModel.pickNextGameRoundIds(
+            gameKey = "missing_letters_$catKey",
+            poolIds = pool.map { it.id },
             roundSize = MISSING_LETTERS_ROUND_SIZE
         )
-        seenIdsByCategory = seenIdsByCategory + (catKey to updatedSeen)
-        round.firstOrNull()?.id?.let { firstId ->
-            lastFirstIdByCategory = lastFirstIdByCategory + (catKey to firstId)
-        }
-        sessionWordIds = round.map { it.id }
         roundNumber += 1
         selectedCategory = category
     }
@@ -1380,22 +1344,20 @@ fun MissingLettersGame(
         } else if (validCurrentIds.size < targetCount) {
             val catKey = selectedCategory.lowercase()
             val existingSet = validCurrentIds.toSet()
-            val seenSet = seenIdsByCategory[catKey].orEmpty()
             val extras = filteredChallenges
-                .filterNot { it.id in existingSet }
-                .sortedBy { if (it.id in seenSet) 1 else 0 }
-                .take(targetCount - validCurrentIds.size)
                 .map { it.id }
+                .filterNot { it in existingSet }
+                .shuffled()
+                .take(targetCount - validCurrentIds.size)
             if (extras.isNotEmpty()) {
                 sessionWordIds = validCurrentIds + extras
-                seenIdsByCategory = seenIdsByCategory + (catKey to (seenSet + extras))
+                viewModel.markGameRoundIdsSeen("missing_letters_$catKey", extras)
             }
         }
     }
 
-    val sessionChallenges = remember(sessionWordIds, challengeById, filteredChallenges) {
-        val resolved = sessionWordIds.mapNotNull { challengeById[it] }
-        if (resolved.isNotEmpty()) resolved else filteredChallenges.take(MISSING_LETTERS_ROUND_SIZE)
+    val sessionChallenges = remember(sessionWordIds, challengeById) {
+        sessionWordIds.mapNotNull { challengeById[it] }
     }
 
     var challengeIndex by remember(selectedCategory, roundNumber) { mutableIntStateOf(0) }
@@ -2093,36 +2055,6 @@ fun MissingLettersGame(
 // =========================================================================
 private const val SENTENCE_BUILDER_ROUND_SIZE = 10
 
-private fun pickNextSentenceRound(
-    pool: List<SentenceBuilderChallenge>,
-    seenIds: Set<String>,
-    lastFirstId: String?,
-    roundSize: Int = SENTENCE_BUILDER_ROUND_SIZE
-): Pair<List<SentenceBuilderChallenge>, Set<String>> {
-    if (pool.isEmpty()) return emptyList<SentenceBuilderChallenge>() to emptySet()
-    val targetCount = minOf(roundSize, pool.size)
-    val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-    val seen = pool.filter { it.id in seenIds }.shuffled()
-
-    return if (unseen.size >= targetCount) {
-        val round = unseen.take(targetCount)
-        round to (seenIds + round.map { it.id })
-    } else {
-        val neededFromSeen = (targetCount - unseen.size).coerceAtLeast(0)
-        val combined = (unseen + seen.take(neededFromSeen)).toMutableList()
-        if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-            val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-            if (swapIndex > 0) {
-                val first = combined[0]
-                combined[0] = combined[swapIndex]
-                combined[swapIndex] = first
-            }
-        }
-        combined.toList() to combined.map { it.id }.toSet()
-    }
-}
-
-
 @Composable
 fun SentenceBuilderGame(
     viewModel: MainViewModel,
@@ -2134,24 +2066,16 @@ fun SentenceBuilderGame(
     val studentProfile by viewModel.studentProfile.collectAsState()
 
     var activePlayingPackId by remember { mutableStateOf<String?>(null) }
-    var seenIdsByPack by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
-    var lastFirstIdByPack by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var roundNumber by remember { mutableIntStateOf(0) }
     var sessionSentenceIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun startNewRound(packId: String) {
         val pool = allChallenges.filter { it.packId == packId }
-        val (round, updatedSeen) = pickNextSentenceRound(
-            pool = pool,
-            seenIds = seenIdsByPack[packId].orEmpty(),
-            lastFirstId = lastFirstIdByPack[packId],
+        sessionSentenceIds = viewModel.pickNextGameRoundIds(
+            gameKey = "sentence_builder_$packId",
+            poolIds = pool.map { it.id },
             roundSize = SENTENCE_BUILDER_ROUND_SIZE
         )
-        seenIdsByPack = seenIdsByPack + (packId to updatedSeen)
-        round.firstOrNull()?.id?.let { firstId ->
-            lastFirstIdByPack = lastFirstIdByPack + (packId to firstId)
-        }
-        sessionSentenceIds = round.map { it.id }
         roundNumber += 1
         activePlayingPackId = packId
     }
@@ -2206,23 +2130,20 @@ fun SentenceBuilderGame(
                     startNewRound(activePack.id)
                 } else if (validCurrentIds.size < targetCount) {
                     val existingSet = validCurrentIds.toSet()
-                    val seenSet = seenIdsByPack[activePack.id].orEmpty()
                     val extras = packChallenges
-                        .filterNot { it.id in existingSet }
-                        .sortedBy { if (it.id in seenSet) 1 else 0 }
-                        .take(targetCount - validCurrentIds.size)
                         .map { it.id }
+                        .filterNot { it in existingSet }
+                        .shuffled()
+                        .take(targetCount - validCurrentIds.size)
                     if (extras.isNotEmpty()) {
-                        val mergedIds = validCurrentIds + extras
-                        sessionSentenceIds = mergedIds
-                        seenIdsByPack = seenIdsByPack + (activePack.id to (seenSet + extras))
+                        sessionSentenceIds = validCurrentIds + extras
+                        viewModel.markGameRoundIdsSeen("sentence_builder_${activePack.id}", extras)
                     }
                 }
             }
 
-            val sessionChallenges = remember(sessionSentenceIds, challengeById, packChallenges) {
-                val resolved = sessionSentenceIds.mapNotNull { challengeById[it] }
-                if (resolved.isNotEmpty()) resolved else packChallenges.take(SENTENCE_BUILDER_ROUND_SIZE)
+            val sessionChallenges = remember(sessionSentenceIds, challengeById) {
+                sessionSentenceIds.mapNotNull { challengeById[it] }
             }
 
             var challengeIndex by remember(activePack.id, roundNumber) { mutableIntStateOf(0) }
@@ -2258,35 +2179,7 @@ fun SentenceBuilderGame(
 // 4. LISTEN & CHOOSE GAME - Guarded single-award with answer reveal
 // =========================================================================
 private const val LISTEN_CHOOSE_ROUND_SIZE = 10
-
-private fun pickNextListenChooseRound(
-    pool: List<ListenChooseChallenge>,
-    seenIds: Set<String>,
-    lastFirstId: String?,
-    roundSize: Int = LISTEN_CHOOSE_ROUND_SIZE
-): Pair<List<ListenChooseChallenge>, Set<String>> {
-    if (pool.isEmpty()) return emptyList<ListenChooseChallenge>() to emptySet()
-    val targetCount = minOf(roundSize, pool.size)
-    val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-    val seen = pool.filter { it.id in seenIds }.shuffled()
-
-    return if (unseen.size >= targetCount) {
-        val round = unseen.take(targetCount)
-        round to (seenIds + round.map { it.id })
-    } else {
-        val neededFromSeen = (targetCount - unseen.size).coerceAtLeast(0)
-        val combined = (unseen + seen.take(neededFromSeen)).toMutableList()
-        if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-            val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-            if (swapIndex > 0) {
-                val first = combined[0]
-                combined[0] = combined[swapIndex]
-                combined[swapIndex] = first
-            }
-        }
-        combined.toList() to combined.map { it.id }.toSet()
-    }
-}
+private const val LISTEN_CHOOSE_GAME_KEY = "listen_choose"
 
 @Composable
 fun ListenAndChooseGame(
@@ -2295,21 +2188,15 @@ fun ListenAndChooseGame(
     modifier: Modifier = Modifier
 ) {
     val challenges by viewModel.listenChooseChallenges.collectAsState()
-    var seenIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var lastFirstId by remember { mutableStateOf<String?>(null) }
     var roundNumber by remember { mutableIntStateOf(0) }
     var sessionQuestionIds by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun startNewRound() {
-        val (round, updatedSeen) = pickNextListenChooseRound(
-            pool = challenges,
-            seenIds = seenIds,
-            lastFirstId = lastFirstId,
+        sessionQuestionIds = viewModel.pickNextGameRoundIds(
+            gameKey = LISTEN_CHOOSE_GAME_KEY,
+            poolIds = challenges.map { it.id },
             roundSize = LISTEN_CHOOSE_ROUND_SIZE
         )
-        seenIds = updatedSeen
-        round.firstOrNull()?.id?.let { lastFirstId = it }
-        sessionQuestionIds = round.map { it.id }
         roundNumber += 1
     }
 
@@ -2329,20 +2216,19 @@ fun ListenAndChooseGame(
         } else if (validCurrentIds.size < targetCount) {
             val existingSet = validCurrentIds.toSet()
             val extras = challenges
-                .filterNot { it.id in existingSet }
-                .sortedBy { if (it.id in seenIds) 1 else 0 }
-                .take(targetCount - validCurrentIds.size)
                 .map { it.id }
+                .filterNot { it in existingSet }
+                .shuffled()
+                .take(targetCount - validCurrentIds.size)
             if (extras.isNotEmpty()) {
                 sessionQuestionIds = validCurrentIds + extras
-                seenIds = seenIds + extras
+                viewModel.markGameRoundIdsSeen(LISTEN_CHOOSE_GAME_KEY, extras)
             }
         }
     }
 
-    val sessionChallenges = remember(sessionQuestionIds, challengeById, challenges) {
-        val resolved = sessionQuestionIds.mapNotNull { challengeById[it] }
-        if (resolved.isNotEmpty()) resolved else challenges.take(LISTEN_CHOOSE_ROUND_SIZE)
+    val sessionChallenges = remember(sessionQuestionIds, challengeById) {
+        sessionQuestionIds.mapNotNull { challengeById[it] }
     }
 
     var challengeIndex by remember(roundNumber) { mutableIntStateOf(0) }
@@ -3008,47 +2894,33 @@ fun ListenAndChooseGame(
 // 5. PRONUNCIATION BATTLE GAME - Evaluates & rewards speech with score reset
 // =========================================================================
 private const val PRONUNCIATION_BATTLE_ROUND_SIZE = 10
+private const val PRONUNCIATION_BATTLE_GAME_KEY = "pronunciation_battle"
 
-private object PronunciationBattleRoundHistory {
-    private var seenIds: Set<String> = emptySet()
-    private var lastRoundIds: List<String> = emptyList()
-
-    fun nextRoundIds(
-        pool: List<PronunciationBattleChallenge>,
-        roundSize: Int = PRONUNCIATION_BATTLE_ROUND_SIZE
-    ): List<String> {
-        if (pool.isEmpty()) return emptyList()
-        val targetCount = minOf(roundSize, pool.size)
-        val lastRoundSet = lastRoundIds.toSet()
-        val lastFirstId = lastRoundIds.firstOrNull()
-
-        val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-        val selected = if (unseen.size >= targetCount) {
-            val picked = unseen.take(targetCount)
-            seenIds = seenIds + picked.map { it.id }
-            picked
-        } else {
-            val needed = (targetCount - unseen.size).coerceAtLeast(0)
-            val seenNotLast = pool.filter { it.id in seenIds && it.id !in lastRoundSet }.shuffled()
-            val seenFromLast = pool.filter { it.id in seenIds && it.id in lastRoundSet }.shuffled()
-            val fill = (seenNotLast + seenFromLast).take(needed)
-            val combined = (unseen + fill).shuffled().toMutableList()
-            if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-                val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-                if (swapIndex > 0) {
-                    val first = combined[0]
-                    combined[0] = combined[swapIndex]
-                    combined[swapIndex] = first
-                }
-            }
-            seenIds = combined.map { it.id }.toSet()
-            combined.toList()
-        }
-
-        val ids = selected.map { it.id }
-        lastRoundIds = ids
-        return ids
+private fun evaluatePronunciationBattleResult(
+    eval: com.example.data.model.SpeakingEvaluation,
+    targetSentence: String,
+    passingScore: Int
+): Pair<Boolean, Int> {
+    val matchesTarget = eval.spokenText.isNotBlank() &&
+        eval.expectedText?.trim().equals(targetSentence.trim(), ignoreCase = true)
+    val totalTargetWords = eval.phonemeAccuracy.size
+    val matchedWords = eval.phonemeAccuracy.count { it.second }
+    val wordMatchPercent = if (totalTargetWords > 0) {
+        (matchedWords * 100) / totalTargetWords
+    } else {
+        0
     }
+    val displayAccuracy = if (totalTargetWords > 0) {
+        minOf(eval.pronunciationScore, wordMatchPercent)
+    } else {
+        0
+    }
+    val passed = matchesTarget &&
+        totalTargetWords > 0 &&
+        matchedWords > 0 &&
+        eval.pronunciationScore >= passingScore &&
+        wordMatchPercent >= passingScore
+    return passed to displayAccuracy
 }
 
 @Composable
@@ -3063,8 +2935,9 @@ fun PronunciationBattleGame(
     var roundNumber by remember { mutableIntStateOf(0) }
     var sessionIds by remember(roundNumber) {
         mutableStateOf(
-            PronunciationBattleRoundHistory.nextRoundIds(
-                pool = allChallenges,
+            viewModel.pickNextGameRoundIds(
+                gameKey = PRONUNCIATION_BATTLE_GAME_KEY,
+                poolIds = allChallenges.map { it.id },
                 roundSize = PRONUNCIATION_BATTLE_ROUND_SIZE
             )
         )
@@ -3075,26 +2948,27 @@ fun PronunciationBattleGame(
         val validIds = sessionIds.filter { it in challengeById }
         val targetCount = minOf(PRONUNCIATION_BATTLE_ROUND_SIZE, allChallenges.size)
         if (validIds.isEmpty()) {
-            sessionIds = PronunciationBattleRoundHistory.nextRoundIds(
-                pool = allChallenges,
+            sessionIds = viewModel.pickNextGameRoundIds(
+                gameKey = PRONUNCIATION_BATTLE_GAME_KEY,
+                poolIds = allChallenges.map { it.id },
                 roundSize = PRONUNCIATION_BATTLE_ROUND_SIZE
             )
         } else if (validIds.size < targetCount) {
             val existingSet = validIds.toSet()
             val extras = allChallenges
-                .filterNot { it.id in existingSet }
+                .map { it.id }
+                .filterNot { it in existingSet }
                 .shuffled()
                 .take(targetCount - validIds.size)
-                .map { it.id }
             if (extras.isNotEmpty()) {
                 sessionIds = validIds + extras
+                viewModel.markGameRoundIdsSeen(PRONUNCIATION_BATTLE_GAME_KEY, extras)
             }
         }
     }
 
-    val sessionChallenges = remember(sessionIds, challengeById, allChallenges) {
-        val resolved = sessionIds.mapNotNull { challengeById[it] }
-        if (resolved.isNotEmpty()) resolved else allChallenges.take(PRONUNCIATION_BATTLE_ROUND_SIZE)
+    val sessionChallenges = remember(sessionIds, challengeById) {
+        sessionIds.mapNotNull { challengeById[it] }
     }
 
     var challengeIndex by remember(roundNumber) { mutableIntStateOf(0) }
@@ -3107,6 +2981,7 @@ fun PronunciationBattleGame(
     val safeIndex = if (sessionChallenges.isNotEmpty()) challengeIndex.coerceIn(0, sessionChallenges.lastIndex) else 0
     val current = sessionChallenges.getOrNull(safeIndex) ?: return
 
+    val isTtsSpeaking by viewModel.ttsManager.isSpeaking.collectAsState()
     val context = LocalContext.current
     val speechState by viewModel.speechManager.speechState.collectAsState()
     val partialText by viewModel.speechManager.partialText.collectAsState()
@@ -3130,6 +3005,10 @@ fun PronunciationBattleGame(
     // Keep ViewModel aligned with the active battle challenge sentence
     LaunchedEffect(current.id, isRoundCompleted) {
         if (!isRoundCompleted) {
+            val existingEval = viewModel.lastEvaluation.value
+            if (existingEval != null && !existingEval.expectedText?.trim().equals(current.challengeSentence.trim(), ignoreCase = true)) {
+                viewModel.clearEvaluation()
+            }
             viewModel.setActivePronunciationBattleTarget(current.challengeSentence)
         } else {
             viewModel.setActivePronunciationBattleTarget(null)
@@ -3139,24 +3018,28 @@ fun PronunciationBattleGame(
     DisposableEffect(Unit) {
         onDispose {
             viewModel.setActivePronunciationBattleTarget(null)
+            viewModel.clearEvaluation()
+            viewModel.ttsManager.stop()
             viewModel.speechManager.cancel()
         }
     }
 
-    // Award per-battle reward when evaluation meets passing score
+    // Award per-battle reward ONLY when real spoken evaluation meets the required passing target
     LaunchedEffect(evaluation, roundNumber, current.id, isRoundCompleted) {
         val eval = evaluation
-        if (eval != null &&
-            eval.expectedText == current.challengeSentence &&
-            eval.pronunciationScore >= current.passingScore &&
-            !hasAwarded &&
-            !isRoundCompleted
-        ) {
-            hasAwarded = true
-            wonBattleIds = wonBattleIds + current.id
-            earnedXpTotal += current.xpReward
-            earnedCoinsTotal += current.coinReward
-            viewModel.rewardGameWin(current.xpReward, current.coinReward)
+        if (eval != null && !hasAwarded && !isRoundCompleted) {
+            val (passed, _) = evaluatePronunciationBattleResult(
+                eval = eval,
+                targetSentence = current.challengeSentence,
+                passingScore = current.passingScore
+            )
+            if (passed) {
+                hasAwarded = true
+                wonBattleIds = wonBattleIds + current.id
+                earnedXpTotal += current.xpReward
+                earnedCoinsTotal += current.coinReward
+                viewModel.rewardGameWin(current.xpReward, current.coinReward)
+            }
         }
     }
 
@@ -3688,19 +3571,29 @@ fun PronunciationBattleGame(
                         Spacer(Modifier.width(8.dp))
 
                         GamePastelPrimaryButton(
-                            onClick = { viewModel.speakAudio(current.challengeSentence) },
+                            onClick = {
+                                if (isListening) {
+                                    viewModel.speechManager.cancel()
+                                }
+                                if (isTtsSpeaking) {
+                                    viewModel.ttsManager.stop()
+                                } else {
+                                    viewModel.speakAudio(current.challengeSentence)
+                                }
+                            },
                             height = 48.dp,
-                            contentPadding = PaddingValues(horizontal = 18.dp)
+                            contentPadding = PaddingValues(horizontal = 18.dp),
+                            modifier = Modifier.testTag("pb_listen_guide_btn")
                         ) {
                             Icon(
-                                Icons.Rounded.VolumeUp,
-                                contentDescription = null,
+                                if (isTtsSpeaking) Icons.Filled.Stop else Icons.Rounded.VolumeUp,
+                                contentDescription = if (isTtsSpeaking) "Stop Native Guide" else "Listen to Native Guide",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Listen to Native Guide",
+                                text = if (isTtsSpeaking) "Playing Native Guide..." else "Listen to Native Guide",
                                 fontFamily = DisplayFontFamily,
                                 color = Color.White,
                                 fontWeight = FontWeight.Bold,
@@ -3972,7 +3865,11 @@ fun PronunciationBattleGame(
                             }
 
                             evaluation?.let { eval ->
-                                val passed = eval.pronunciationScore >= current.passingScore
+                                val (passed, displayAccuracy) = evaluatePronunciationBattleResult(
+                                    eval = eval,
+                                    targetSentence = current.challengeSentence,
+                                    passingScore = current.passingScore
+                                )
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = if (passed) GamePastelColors.SuccessBg else Color(0xFFFFFBEB),
@@ -3990,28 +3887,38 @@ fun PronunciationBattleGame(
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
-                                            text = if (passed) "🏆 Battle Won! Accuracy: ${eval.pronunciationScore}%" else "⚡ Score: ${eval.pronunciationScore}% (Need ${current.passingScore}%)",
+                                            text = if (passed) {
+                                                "🏆 Battle Won! Accuracy: $displayAccuracy%"
+                                            } else {
+                                                "⚡ Target Not Reached: $displayAccuracy% (Need ${current.passingScore}%)"
+                                            },
                                             fontFamily = DisplayFontFamily,
                                             fontSize = 15.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (passed) GamePastelColors.SuccessInk else Color(0xFF92400E),
                                             textAlign = TextAlign.Center
                                         )
-                                        if (passed) {
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = Color(0xFFFFFBEB),
-                                                border = BorderStroke(1.1.dp, Color(0xFFF59E0B))
-                                            ) {
-                                                Text(
-                                                    text = "🎉 +${current.xpReward} XP • +${current.coinReward} Coins Earned!",
-                                                    fontFamily = BodyFontFamily,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = Color(0xFF92400E),
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                                )
-                                            }
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = if (passed) Color(0xFFFFFBEB) else GamePastelColors.ErrorBg,
+                                            border = BorderStroke(
+                                                1.1.dp,
+                                                if (passed) Color(0xFFF59E0B) else GamePastelColors.ErrorBorder
+                                            )
+                                        ) {
+                                            Text(
+                                                text = if (passed) {
+                                                    "🎉 +${current.xpReward} XP • +${current.coinReward} Coins Earned!"
+                                                } else {
+                                                    "No XP or Coins awarded — Pronounce clearly to reach ${current.passingScore}%"
+                                                },
+                                                fontFamily = BodyFontFamily,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (passed) Color(0xFF92400E) else GamePastelColors.ErrorInk,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                            )
                                         }
                                         if (eval.spokenText.isNotBlank()) {
                                             Text(
@@ -4050,51 +3957,17 @@ fun PronunciationBattleGame(
                                             }
                                         }
                                         Text(
-                                            text = eval.feedback,
+                                            text = if (passed) {
+                                                eval.feedback
+                                            } else {
+                                                "Tap \"Listen to Native Guide\" and speak clearly into the mic to try again."
+                                            },
                                             fontFamily = BodyFontFamily,
                                             fontSize = 12.sp,
                                             color = GamePastelColors.InkMuted,
                                             textAlign = TextAlign.Center
                                         )
                                     }
-                                }
-                            }
-                        }
-
-                        // Test with Sample Voice pill (48.dp touch target)
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .clickable {
-                                    viewModel.simulateVoiceInput(current.challengeSentence)
-                                }
-                                .testTag("pb_sample_voice_btn"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.White,
-                                border = BorderStroke(1.3.dp, Color(0xFFA855F7))
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.VolumeUp,
-                                        contentDescription = null,
-                                        tint = Color(0xFF7C3AED),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "Test with Sample Voice",
-                                        fontFamily = BodyFontFamily,
-                                        color = GamePastelColors.InkDark,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
                                 }
                             }
                         }
@@ -4111,6 +3984,7 @@ fun PronunciationBattleGame(
                     }
                     GamePastelPrimaryButton(
                         onClick = {
+                            viewModel.ttsManager.stop()
                             viewModel.clearEvaluation()
                             hasAwarded = false
                             if (isLastBattle) {
@@ -5011,12 +4885,51 @@ fun FastVocabularyGame(
             // =========================================================================
             // PAGE 2: TIMED BLITZ GAMEPLAY SCOPED TO SELECTED CHALLENGE PACK
             // =========================================================================
-            val packQuestions = remember(allChallenges, activePack.id) {
+            val allPackQuestions = remember(allChallenges, activePack.id) {
                 allChallenges.filter { it.packId == activePack.id }
+            }
+            val packQuestionById = remember(allPackQuestions) {
+                allPackQuestions.associateBy { it.id }
             }
             val totalSeconds = activePack.durationSeconds.coerceAtLeast(15)
 
             var sessionRunId by remember(activePack.id) { mutableIntStateOf(0) }
+            val fastRoundSize = minOf(10, allPackQuestions.size).coerceAtLeast(1)
+            var sessionIds by remember(activePack.id, sessionRunId) {
+                mutableStateOf(
+                    viewModel.pickNextGameRoundIds(
+                        gameKey = "fast_vocab_${activePack.id}",
+                        poolIds = allPackQuestions.map { it.id },
+                        roundSize = fastRoundSize
+                    )
+                )
+            }
+            LaunchedEffect(activePack.id, sessionRunId, allPackQuestions) {
+                if (allPackQuestions.isEmpty()) return@LaunchedEffect
+                val valid = sessionIds.filter { it in packQuestionById }
+                val target = minOf(10, allPackQuestions.size)
+                if (valid.isEmpty()) {
+                    sessionIds = viewModel.pickNextGameRoundIds(
+                        gameKey = "fast_vocab_${activePack.id}",
+                        poolIds = allPackQuestions.map { it.id },
+                        roundSize = target
+                    )
+                } else if (valid.size < target) {
+                    val existingSet = valid.toSet()
+                    val extras = allPackQuestions
+                        .map { it.id }
+                        .filterNot { it in existingSet }
+                        .shuffled()
+                        .take(target - valid.size)
+                    if (extras.isNotEmpty()) {
+                        sessionIds = valid + extras
+                        viewModel.markGameRoundIdsSeen("fast_vocab_${activePack.id}", extras)
+                    }
+                }
+            }
+            val packQuestions = remember(sessionIds, packQuestionById) {
+                sessionIds.mapNotNull { packQuestionById[it] }
+            }
             var timeLeft by remember(activePack.id, sessionRunId) { mutableIntStateOf(totalSeconds) }
             var currentIdx by remember(activePack.id, sessionRunId) { mutableIntStateOf(0) }
             var correctCount by remember(activePack.id, sessionRunId) { mutableIntStateOf(0) }
@@ -5759,51 +5672,6 @@ private fun GrammarGrowthChartIcon(modifier: Modifier = Modifier) {
 
 private const val GRAMMAR_CHALLENGE_ROUND_SIZE = 10
 
-private object GrammarChallengeRoundHistory {
-    private val seenIdsByPack = mutableMapOf<String, Set<String>>()
-    private val lastRoundIdsByPack = mutableMapOf<String, List<String>>()
-
-    fun nextRoundIds(
-        packId: String,
-        pool: List<GrammarChallengeQuestion>,
-        roundSize: Int = GRAMMAR_CHALLENGE_ROUND_SIZE
-    ): List<String> {
-        if (pool.isEmpty()) return emptyList()
-        val targetCount = minOf(roundSize, pool.size)
-        val seenIds = seenIdsByPack[packId].orEmpty()
-        val lastRoundIds = lastRoundIdsByPack[packId].orEmpty()
-        val lastRoundSet = lastRoundIds.toSet()
-        val lastFirstId = lastRoundIds.firstOrNull()
-
-        val unseen = pool.filterNot { it.id in seenIds }.shuffled()
-        val selected = if (unseen.size >= targetCount) {
-            val picked = unseen.take(targetCount)
-            seenIdsByPack[packId] = seenIds + picked.map { it.id }
-            picked
-        } else {
-            val needed = (targetCount - unseen.size).coerceAtLeast(0)
-            val seenNotLast = pool.filter { it.id in seenIds && it.id !in lastRoundSet }.shuffled()
-            val seenFromLast = pool.filter { it.id in seenIds && it.id in lastRoundSet }.shuffled()
-            val fill = (seenNotLast + seenFromLast).take(needed)
-            val combined = (unseen + fill).shuffled().toMutableList()
-            if (combined.size > 1 && lastFirstId != null && combined.first().id == lastFirstId) {
-                val swapIndex = combined.indexOfFirst { it.id != lastFirstId }
-                if (swapIndex > 0) {
-                    val first = combined[0]
-                    combined[0] = combined[swapIndex]
-                    combined[swapIndex] = first
-                }
-            }
-            seenIdsByPack[packId] = combined.map { it.id }.toSet()
-            combined.toList()
-        }
-
-        val ids = selected.map { it.id }
-        lastRoundIdsByPack[packId] = ids
-        return ids
-    }
-}
-
 @Composable
 fun GrammarChallengeGame(
     viewModel: MainViewModel,
@@ -6152,11 +6020,12 @@ fun GrammarChallengeGame(
             }
             val playScrollState = rememberScrollState()
             var roundNumber by remember(activePack.id) { mutableIntStateOf(0) }
+            val grammarGameKey = "grammar_${activePack.id}"
             var sessionIds by remember(activePack.id, roundNumber) {
                 mutableStateOf(
-                    GrammarChallengeRoundHistory.nextRoundIds(
-                        packId = activePack.id,
-                        pool = packQuestions,
+                    viewModel.pickNextGameRoundIds(
+                        gameKey = grammarGameKey,
+                        poolIds = packQuestions.map { it.id },
                         roundSize = GRAMMAR_CHALLENGE_ROUND_SIZE
                     )
                 )
@@ -6167,27 +6036,27 @@ fun GrammarChallengeGame(
                 val validIds = sessionIds.filter { it in questionById }
                 val targetCount = minOf(GRAMMAR_CHALLENGE_ROUND_SIZE, packQuestions.size)
                 if (validIds.isEmpty()) {
-                    sessionIds = GrammarChallengeRoundHistory.nextRoundIds(
-                        packId = activePack.id,
-                        pool = packQuestions,
+                    sessionIds = viewModel.pickNextGameRoundIds(
+                        gameKey = grammarGameKey,
+                        poolIds = packQuestions.map { it.id },
                         roundSize = GRAMMAR_CHALLENGE_ROUND_SIZE
                     )
                 } else if (validIds.size < targetCount) {
                     val existingSet = validIds.toSet()
                     val extras = packQuestions
-                        .filterNot { it.id in existingSet }
+                        .map { it.id }
+                        .filterNot { it in existingSet }
                         .shuffled()
                         .take(targetCount - validIds.size)
-                        .map { it.id }
                     if (extras.isNotEmpty()) {
                         sessionIds = validIds + extras
+                        viewModel.markGameRoundIdsSeen(grammarGameKey, extras)
                     }
                 }
             }
 
-            val sessionQuestions = remember(sessionIds, questionById, packQuestions) {
-                val resolved = sessionIds.mapNotNull { questionById[it] }
-                if (resolved.isNotEmpty()) resolved else packQuestions.take(GRAMMAR_CHALLENGE_ROUND_SIZE)
+            val sessionQuestions = remember(sessionIds, questionById) {
+                sessionIds.mapNotNull { questionById[it] }
             }
 
             var challengeIndex by remember(activePack.id, roundNumber) { mutableIntStateOf(0) }

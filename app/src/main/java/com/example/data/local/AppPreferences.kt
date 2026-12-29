@@ -106,6 +106,7 @@ class AppPreferences(context: Context) {
         private const val KEY_PENDING_CLASS_RECAP_PREFIX = "key_pending_class_recap_"
         private const val KEY_LAST_CLASS_RECAP_PREFIX = "key_last_class_recap_"
         private const val KEY_MAINTENANCE_MODE_CONFIG = "key_maintenance_mode_config"
+        private const val KEY_GAME_ROUND_DECK_PREFIX = "key_game_round_deck_"
     }
 
     data class PendingStudentSync(
@@ -3226,5 +3227,52 @@ class AppPreferences(context: Context) {
         val cleanId = studentId.trim()
         if (cleanId.isBlank()) return
         prefs.edit().remove("$KEY_PENDING_CLASS_RECAP_PREFIX$cleanId").apply()
+    }
+
+    data class GameRoundDeckState(
+        val queue: List<String> = emptyList(),
+        val seenInCycle: Set<String> = emptySet(),
+        val lastRound: List<String> = emptyList()
+    )
+
+    private fun gameRoundDeckPrefKey(studentId: String, gameKey: String): String {
+        val cleanStudent = studentId.trim().lowercase().ifBlank { "default" }
+        val cleanGame = gameKey.trim().lowercase().replace(Regex("[^a-z0-9_\\-]"), "_")
+        return "${KEY_GAME_ROUND_DECK_PREFIX}${cleanStudent}__${cleanGame}"
+    }
+
+    fun getGameRoundDeck(studentId: String, gameKey: String): GameRoundDeckState {
+        val raw = prefs.getString(gameRoundDeckPrefKey(studentId, gameKey), null)
+            ?: return GameRoundDeckState()
+        return try {
+            val obj = JSONObject(raw)
+            fun readArray(name: String): List<String> {
+                val arr = obj.optJSONArray(name) ?: return emptyList()
+                val out = ArrayList<String>(arr.length())
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i, "").trim()
+                    if (v.isNotBlank()) out.add(v)
+                }
+                return out
+            }
+            GameRoundDeckState(
+                queue = readArray("queue"),
+                seenInCycle = readArray("seen").toSet(),
+                lastRound = readArray("last")
+            )
+        } catch (_: Exception) {
+            GameRoundDeckState()
+        }
+    }
+
+    fun saveGameRoundDeck(studentId: String, gameKey: String, state: GameRoundDeckState) {
+        try {
+            val obj = JSONObject().apply {
+                put("queue", JSONArray(state.queue))
+                put("seen", JSONArray(state.seenInCycle.toList()))
+                put("last", JSONArray(state.lastRound))
+            }
+            prefs.edit().putString(gameRoundDeckPrefKey(studentId, gameKey), obj.toString()).apply()
+        } catch (_: Exception) {}
     }
 }

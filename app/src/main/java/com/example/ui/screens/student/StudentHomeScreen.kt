@@ -47,6 +47,7 @@ fun StudentHomeScreen(
     val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
 
     LaunchedEffect(Unit) {
+        viewModel.refreshOwnStudentXpIfNeeded(force = true)
         viewModel.triggerCloudSync()
     }
 

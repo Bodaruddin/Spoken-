@@ -96,6 +96,10 @@ fun StudentLeaderboardScreen(
     val myIndex = filteredLeaderboard.indexOfFirst { it.isCurrentUser }
     val myRank = if (myIndex >= 0) myIndex + 1 else null
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshOwnStudentXpIfNeeded(force = false)
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
