@@ -45,9 +45,17 @@ fun StudentHomeScreen(
     val exams by viewModel.exams.collectAsState()
     val examSubmissions by viewModel.examSubmissions.collectAsState()
     val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
+    val dailyMissionState by viewModel.dailyMissionState.collectAsState()
+    val streakFreezes by viewModel.streakFreezes.collectAsState()
+    val wordOfDayClaimedToday by viewModel.wordOfDayClaimedToday.collectAsState()
+    val activeKudos by viewModel.activeKudos.collectAsState()
+    val adminStudents by viewModel.adminStudents.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val todayWord = remember { viewModel.getTodayWordOfTheDay() }
 
     LaunchedEffect(Unit) {
-        viewModel.refreshOwnStudentXpIfNeeded(force = true)
+        viewModel.refreshOwnStudentXpIfNeeded(force = false)
+        viewModel.refreshOwnKudosIfNeeded(force = false)
         viewModel.triggerCloudSync()
     }
 
@@ -82,6 +90,16 @@ fun StudentHomeScreen(
     val levelGoalXp = 500
     val progressFraction = (xpInLevel.toFloat() / levelGoalXp.toFloat()).coerceIn(0.08f, 1f)
 
+    val starStudent = remember(adminStudents, studentClass, user.id, profile.xpPoints) {
+        val classmates = if (studentClass.isNotBlank()) {
+            adminStudents.filter { it.batch.trim().equals(studentClass.trim(), ignoreCase = true) }
+        } else {
+            emptyList()
+        }
+        val pool = if (classmates.isNotEmpty()) classmates else adminStudents
+        pool.maxByOrNull { it.xpPoints }
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -97,6 +115,16 @@ fun StudentHomeScreen(
                 lightTextOnDarkHeader = true,
                 onAvatarClick = { viewModel.selectStudentTab(StudentTab.PROFILE) }
             )
+        }
+
+        // 1b. Celebratory Teacher/Admin Kudos Banner (dismissible)
+        activeKudos?.let { kudos ->
+            item {
+                TeacherKudosBannerCard(
+                    kudos = kudos,
+                    onDismiss = { viewModel.dismissActiveKudos() }
+                )
+            }
         }
 
         // 2. Hero Welcome Banner with Cute Student Boy & Big Ben Speech Bubble
@@ -534,6 +562,68 @@ fun StudentHomeScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 5b. Daily Missions + Bonus Chest (0 extra egress)
+        item {
+            DailyMissionsCard(
+                missionState = dailyMissionState,
+                streakFreezes = streakFreezes,
+                onClaimMission = { missionId ->
+                    if (viewModel.claimDailyMission(missionId)) {
+                        val spec = com.example.data.model.EngagementCatalog.DAILY_MISSION_SPECS.firstOrNull { it.id == missionId }
+                        android.widget.Toast.makeText(
+                            context,
+                            "Mission Reward Claimed! +${spec?.xpReward ?: 0} XP & +${spec?.coinReward ?: 0} Coins",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onClaimChest = {
+                    if (viewModel.claimDailyMissionChest()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "🎁 Daily Bonus Chest Opened! +${com.example.data.model.EngagementCatalog.DAILY_CHEST_XP} XP & +${com.example.data.model.EngagementCatalog.DAILY_CHEST_COINS} Coins",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onOpenGames = { viewModel.selectStudentTab(StudentTab.GAMES) },
+                onOpenPractice = { viewModel.selectStudentTab(StudentTab.PRACTICE) }
+            )
+        }
+
+        // 5c. Word of the Day with Real Audio Playback
+        item {
+            WordOfTheDayCard(
+                word = todayWord,
+                claimedToday = wordOfDayClaimedToday,
+                onListen = {
+                    viewModel.speakAudio("${todayWord.word}. ${todayWord.exampleSentence}")
+                },
+                onClaimBonus = {
+                    if (viewModel.claimWordOfTheDayBonus()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Word Learned! +${com.example.data.model.EngagementCatalog.WORD_OF_DAY_XP} XP & +${com.example.data.model.EngagementCatalog.WORD_OF_DAY_COINS} Coins",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            )
+        }
+
+        // 5d. Student of the Week Spotlight (computed from synced classmates)
+        starStudent?.let { star ->
+            item {
+                val isSelf = star.id == user.id || star.email.equals(user.email, ignoreCase = true)
+                StudentOfTheWeekCard(
+                    starStudent = star,
+                    studentClass = studentClass,
+                    isCurrentUser = isSelf,
+                    onOpenLeaderboard = { viewModel.selectStudentTab(StudentTab.LEADERBOARD) }
+                )
             }
         }
 

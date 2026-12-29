@@ -944,6 +944,8 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
     var selectedBatchFilter by remember { mutableStateOf("All") }
     var selectedStudentForDetail by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var studentForXpAward by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentForKudos by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var isSendingKudos by remember { mutableStateOf(false) }
     var showXpStudentPicker by remember { mutableStateOf(false) }
     var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var actionToast by remember { mutableStateOf<String?>(null) }
@@ -1455,6 +1457,7 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
             classes = academicClasses,
             onDismiss = { selectedStudentForDetail = null },
             onAwardXpClick = { studentForXpAward = latestStudent },
+            onSendKudosClick = { studentForKudos = latestStudent },
             onSave = { updated ->
                 val classChanged = !latestStudent.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
                 val saved = viewModel.updateStudent(updated)
@@ -1500,6 +1503,34 @@ fun TeacherStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Mod
                     viewModel.speakAudio("Added $deltaXp XP points to ${updated.name}")
                 } else {
                     actionToast = "Unable to add XP to ${latestStudent.name}. Please refresh and try again."
+                }
+            }
+        )
+    }
+
+    studentForKudos?.let { student ->
+        val latestStudent = students.firstOrNull { it.id == student.id } ?: student
+        com.example.ui.screens.student.SendKudosDialog(
+            student = latestStudent,
+            isSending = isSendingKudos,
+            onDismiss = { if (!isSendingKudos) studentForKudos = null },
+            onSend = { emoji, sticker, message ->
+                isSendingKudos = true
+                viewModel.sendTeacherKudos(
+                    studentId = latestStudent.id,
+                    studentName = latestStudent.name,
+                    studentEmail = latestStudent.email,
+                    emoji = emoji,
+                    sticker = sticker,
+                    message = message
+                ) { ok ->
+                    isSendingKudos = false
+                    studentForKudos = null
+                    actionToast = if (ok) {
+                        "Sent $emoji $sticker shoutout to ${latestStudent.name}!"
+                    } else {
+                        "Saved shoutout locally for ${latestStudent.name}; will appear after sync."
+                    }
                 }
             }
         )
@@ -9087,6 +9118,7 @@ fun StudentDetailDialog(
     classes: List<String> = AcademicClasses.DEFAULT_CLASSES,
     onDismiss: () -> Unit,
     onAwardXpClick: (() -> Unit)? = null,
+    onSendKudosClick: (() -> Unit)? = null,
     onSave: (StudentManagementInfo) -> Unit
 ) {
     var name by remember { mutableStateOf(student.name) }
@@ -9192,6 +9224,31 @@ fun StudentDetailDialog(
                                     Text("Add XP", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 }
                             }
+                        }
+                    }
+                }
+
+                if (onSendKudosClick != null) {
+                    item {
+                        OutlinedButton(
+                            onClick = onSendKudosClick,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, PastelTokens.RoyalPurple.copy(alpha = 0.65f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = PastelTokens.TintLavenderBg,
+                                contentColor = PastelTokens.RoyalPurple
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("student_detail_send_kudos_btn")
+                        ) {
+                            Text(
+                                text = "🌟 Send Kudos / Shoutout",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = PastelTokens.RoyalPurple
+                            )
                         }
                     }
                 }

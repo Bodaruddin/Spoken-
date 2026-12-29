@@ -99,6 +99,7 @@ fun GamesHubScreen(
 
     val studentProfile by viewModel.studentProfile.collectAsState()
     val selectedAvatarId by viewModel.selectedStudentAvatarId.collectAsState()
+    val masteryRevision by viewModel.gameMasteryRevision.collectAsState()
     var selectedCategory by remember { mutableStateOf("All Games") }
 
     val filteredGames = remember(selectedCategory) {
@@ -232,10 +233,18 @@ fun GamesHubScreen(
                     ActiveGameType.PICTURE_VOCAB -> pictureVocabs.firstOrNull()?.xpReward ?: 40
                     else -> 40
                 }
+                val mastery = remember(config.gameType, count, masteryRevision) {
+                    if (count != null && count > 0) {
+                        viewModel.getGameMasteryForType(config.gameType, count)
+                    } else {
+                        null
+                    }
+                }
                 ArcadeGameCard(
                     config = config,
                     challengeCount = count,
                     xpBadgeAmount = xpBadge,
+                    mastery = mastery,
                     onClick = { viewModel.launchGame(config.gameType) }
                 )
             }
@@ -534,6 +543,7 @@ fun ArcadeGameCard(
     config: ArcadeGameCardConfig,
     challengeCount: Int? = null,
     xpBadgeAmount: Int = 40,
+    mastery: Pair<Int, Int>? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -656,9 +666,40 @@ fun ArcadeGameCard(
                     fontWeight = FontWeight.SemiBold,
                     color = Color(0xFF4B377B),
                     lineHeight = 13.sp,
-                    maxLines = 2,
+                    maxLines = if (mastery != null) 1 else 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (mastery != null && mastery.second > 0) {
+                    val fraction = (mastery.first.toFloat() / mastery.second.toFloat()).coerceIn(0f, 1f)
+                    Spacer(Modifier.height(2.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.85f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF9333EA), Color(0xFF6B21E8))
+                                    )
+                                )
+                        )
+                    }
+                    Text(
+                        text = "${mastery.first}/${mastery.second} explored",
+                        fontFamily = BodyFontFamily,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF5B21B6),
+                        maxLines = 1
+                    )
+                }
             }
 
             Box(
@@ -3039,6 +3080,7 @@ fun PronunciationBattleGame(
                 earnedXpTotal += current.xpReward
                 earnedCoinsTotal += current.coinReward
                 viewModel.rewardGameWin(current.xpReward, current.coinReward)
+                viewModel.recordDailyMissionBattleWin()
             }
         }
     }
@@ -3050,6 +3092,7 @@ fun PronunciationBattleGame(
             earnedXpTotal += 50
             earnedCoinsTotal += 15
             viewModel.rewardGameWin(50, 15)
+            viewModel.recordDailyMissionGameRound()
         }
     }
 
@@ -4969,6 +5012,7 @@ fun FastVocabularyGame(
                     if (earnedXp > 0) {
                         viewModel.rewardGameWin(earnedXp, earnedCoins)
                     }
+                    viewModel.recordDailyMissionGameRound()
                 }
             }
 
@@ -6404,6 +6448,7 @@ fun GrammarChallengeGame(
                                     onClick = {
                                         if (isLastQuestion) {
                                             viewModel.rewardGameWin(activePack.xpReward, 20)
+                                            viewModel.recordDailyMissionGameRound()
                                             isChallengeCompleted = true
                                         } else {
                                             challengeIndex = safeIndex + 1

@@ -748,3 +748,131 @@ data class MaintenanceModeConfig(
     val updatedBy: String = "",
     val updatedAtMillis: Long = 0L
 )
+
+data class DailyMissionSpec(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val emoji: String,
+    val target: Int,
+    val xpReward: Int,
+    val coinReward: Int
+)
+
+data class DailyMissionState(
+    val date: String = "",
+    val battleWins: Int = 0,
+    val gameRounds: Int = 0,
+    val speakingTurns: Int = 0,
+    val claimedMissionIds: Set<String> = emptySet(),
+    val chestClaimed: Boolean = false
+) {
+    fun progressFor(missionId: String): Int = when (missionId) {
+        "battle_wins" -> battleWins
+        "game_rounds" -> gameRounds
+        "speaking_turns" -> speakingTurns
+        else -> 0
+    }
+}
+
+data class TeacherKudos(
+    val id: String,
+    val studentId: String,
+    val studentName: String,
+    val studentEmail: String = "",
+    val sticker: String,
+    val emoji: String,
+    val message: String,
+    val senderName: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+data class WordOfTheDay(
+    val word: String,
+    val phonetic: String,
+    val partOfSpeech: String,
+    val meaning: String,
+    val exampleSentence: String
+)
+
+object EngagementCatalog {
+    const val STREAK_FREEZE_COST_COINS = 150
+    const val DAILY_CHEST_XP = 60
+    const val DAILY_CHEST_COINS = 25
+    const val WORD_OF_DAY_XP = 15
+    const val WORD_OF_DAY_COINS = 5
+
+    val DAILY_MISSION_SPECS = listOf(
+        DailyMissionSpec(
+            id = "battle_wins",
+            title = "Win 2 Pronunciation Battles",
+            subtitle = "Hit the target accuracy using your voice",
+            emoji = "🎤",
+            target = 2,
+            xpReward = 40,
+            coinReward = 15
+        ),
+        DailyMissionSpec(
+            id = "game_rounds",
+            title = "Complete 1 Game Round",
+            subtitle = "Finish any vocabulary or grammar game",
+            emoji = "🎮",
+            target = 1,
+            xpReward = 30,
+            coinReward = 10
+        ),
+        DailyMissionSpec(
+            id = "speaking_turns",
+            title = "Speak 3 Practice Turns",
+            subtitle = "Practice with AI Coach, drills, or battles",
+            emoji = "💬",
+            target = 3,
+            xpReward = 35,
+            coinReward = 15
+        )
+    )
+
+    val STREAK_MILESTONES = listOf(3, 7, 14, 30)
+
+    val KUDOS_PRESETS: List<Triple<String, String, String>> = listOf(
+        Triple("🌟", "Most Improved Speaker", "Your confidence and clarity jumped noticeably this week!"),
+        Triple("🎤", "Pronunciation Pro", "Crisp, clear pronunciation — keep leading by example!"),
+        Triple("💪", "Great Effort Today", "Awesome focus and energy during today's practice!"),
+        Triple("🙌", "Top Participation", "Thanks for staying active and helping the class shine!"),
+        Triple("📚", "Word Master", "Impressive new vocabulary — keep building your word bank!"),
+        Triple("🔥", "Unstoppable Streak", "Consistent daily practice is paying off big time!")
+    )
+
+    val WORD_OF_THE_DAY_LIST = listOf(
+        WordOfTheDay("Resilient", "/rɪˈzɪl.jənt/", "adjective", "Able to recover quickly from difficulties.", "She stayed resilient even after failing her first speech test."),
+        WordOfTheDay("Articulate", "/ɑːrˈtɪk.jə.lət/", "adjective", "Expressing ideas clearly and effectively.", "Our team captain gave an articulate presentation today."),
+        WordOfTheDay("Eloquent", "/ˈel.ə.kwənt/", "adjective", "Fluent, persuasive, and graceful in speaking.", "He delivered an eloquent thank-you speech to the class."),
+        WordOfTheDay("Curious", "/ˈkjʊr.i.əs/", "adjective", "Eager to know, learn, or discover new things.", "Curious learners ask great questions every single day."),
+        WordOfTheDay("Confident", "/ˈkɒn.fɪ.dənt/", "adjective", "Feeling sure about your own ability to succeed.", "Take a deep breath and speak in a calm, confident voice."),
+        WordOfTheDay("Persevere", "/ˌpɜːr.səˈvɪr/", "verb", "Keep trying steadily despite challenges.", "If a sound feels tricky, listen again and persevere."),
+        WordOfTheDay("Vivid", "/ˈvɪv.ɪd/", "adjective", "Producing clear, bright, memorable images.", "She used vivid words to describe her favorite festival."),
+        WordOfTheDay("Momentum", "/moʊˈmen.təm/", "noun", "Growing strength or energy that keeps you moving.", "Playing one round a day builds unstoppable momentum."),
+        WordOfTheDay("Encourage", "/ɪnˈkɜːr.ɪdʒ/", "verb", "Give someone support, confidence, or hope.", "Good classmates encourage each other to speak up."),
+        WordOfTheDay("Fluency", "/ˈfluː.ən.si/", "noun", "The ability to speak smoothly, easily, and naturally.", "Daily speaking turns steadily improve your fluency."),
+        WordOfTheDay("Grateful", "/ˈɡreɪt.fəl/", "adjective", "Feeling thankful and appreciative.", "I am grateful for my teacher's helpful feedback today."),
+        WordOfTheDay("Clarity", "/ˈklær.ə.ti/", "noun", "The quality of being easy to understand.", "Slowing down slightly adds clarity to every sentence."),
+        WordOfTheDay("Diligent", "/ˈdɪl.ɪ.dʒənt/", "adjective", "Showing steady, careful effort in your work.", "Diligent practice turns hard words into easy ones."),
+        WordOfTheDay("Inspire", "/ɪnˈspaɪər/", "verb", "Fill someone with the urge to do something great.", "Your improvement can inspire the whole class to try."),
+        WordOfTheDay("Versatile", "/ˈvɜːr.sə.taɪl/", "adjective", "Useful in many different situations.", "'Remarkable' is a versatile word for describing great work."),
+        WordOfTheDay("Polite", "/pəˈlaɪt/", "adjective", "Showing good manners and respect toward others.", "Using 'Could you please' makes your request sound polite."),
+        WordOfTheDay("Enthusiastic", "/ɪnˌθuː.ziˈæs.tɪk/", "adjective", "Showing intense enjoyment and eager interest.", "The students were enthusiastic about the pronunciation battle."),
+        WordOfTheDay("Summarize", "/ˈsʌm.ə.raɪz/", "verb", "Give a short statement of the main points.", "Can you summarize that story in two clear sentences?"),
+        WordOfTheDay("Genuine", "/ˈdʒen.ju.ɪn/", "adjective", "Real, honest, and sincere.", "A genuine smile makes every greeting warmer."),
+        WordOfTheDay("Courage", "/ˈkɜːr.ɪdʒ/", "noun", "Strength to do something even when you feel nervous.", "It takes courage to speak a new language out loud."),
+        WordOfTheDay("Collaborate", "/kəˈlæb.ə.reɪt/", "verb", "Work together with others toward a shared goal.", "Let's collaborate on a short dialogue for Friday's class."),
+        WordOfTheDay("Precision", "/prɪˈsɪʒ.ən/", "noun", "The quality of being exact and accurate.", "Stressing the right syllable adds precision to your speech."),
+        WordOfTheDay("Harmony", "/ˈhɑːr.mə.ni/", "noun", "Working smoothly together in a pleasing way.", "Good rhythm and tone create natural harmony when speaking."),
+        WordOfTheDay("Ambitious", "/æmˈbɪʃ.əs/", "adjective", "Having a strong desire to achieve big goals.", "Setting an ambitious weekly XP goal keeps you focused."),
+        WordOfTheDay("Observe", "/əbˈzɜːrv/", "verb", "Notice or watch carefully to learn something.", "Observe how the native speaker pauses between phrases."),
+        WordOfTheDay("Brilliant", "/ˈbrɪl.jənt/", "adjective", "Exceptionally clever, bright, or impressive.", "That was a brilliant answer to a tough grammar question."),
+        WordOfTheDay("Patience", "/ˈpeɪ.ʃəns/", "noun", "Staying calm while learning or waiting.", "Mastery comes from patience and steady daily effort."),
+        WordOfTheDay("Expressive", "/ɪkˈspres.ɪv/", "adjective", "Clearly showing thoughts and feelings.", "Read the line aloud with an expressive, natural tone."),
+        WordOfTheDay("Adaptable", "/əˈdæp.tə.bəl/", "adjective", "Able to adjust easily to new situations.", "Adaptable speakers can chat comfortably on any topic."),
+        WordOfTheDay("Triumph", "/ˈtraɪ.əmf/", "noun", "A great victory or proud achievement.", "Finishing your 7-day streak is a real triumph!")
+    )
+}

@@ -548,6 +548,9 @@ fun PictureVocabGame(
                             completedItemIds.size >= sessionItems.size
 
                         if (isRoundCompleted) {
+                            LaunchedEffect(roundNumber) {
+                                viewModel.recordDailyMissionGameRound()
+                            }
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = Color(0xFFFFFBEB),

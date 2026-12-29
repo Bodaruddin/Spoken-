@@ -3221,10 +3221,11 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         } else if (saved != null) {
             if (info != null) {
                 val overall = (info.speakingScore + info.pronunciationScore + info.fluencyScore + info.grammarScore + info.vocabularyScore + info.listeningScore) / 6
+                val pendingXp = appPreferences?.getPendingStudentXpPush(studentId)
                 saved.copy(
                     currentLevel = info.level,
                     streakDays = maxOf(saved.streakDays, info.streakDays),
-                    xpPoints = maxOf(saved.xpPoints, info.xpPoints),
+                    xpPoints = pendingXp ?: info.xpPoints,
                     overallScore = if (saved.overallScore > 0) saved.overallScore else overall,
                     speakingScore = if (saved.speakingScore > 0) saved.speakingScore else info.speakingScore,
                     pronunciationScore = if (saved.pronunciationScore > 0) saved.pronunciationScore else info.pronunciationScore,
@@ -3361,13 +3362,30 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         refreshLeaderboard()
     }
 
-    fun incrementDailyStreak(forceIncrementToday: Boolean = false) {
+    fun incrementDailyStreak(forceIncrementToday: Boolean = false): Boolean {
         val today = getTodayDateString()
+        val yesterday = getYesterdayDateString()
+        val curId = _currentUser.value.id.ifBlank { "default_student" }
+        var freezeConsumed = false
         _studentProfile.update { current ->
-            val updatedStreak = if (!forceIncrementToday && current.lastPracticeDate == today) {
-                current.streakDays
-            } else {
-                current.streakDays + 1
+            val missedDay = current.lastPracticeDate.isNotBlank() &&
+                current.lastPracticeDate != today &&
+                current.lastPracticeDate != yesterday
+            val updatedStreak = when {
+                !forceIncrementToday && current.lastPracticeDate == today -> current.streakDays
+                missedDay -> {
+                    val freezes = appPreferences?.getStreakFreezes(curId) ?: 0
+                    if (freezes > 0) {
+                        appPreferences?.setStreakFreezes(curId, freezes - 1)
+                        freezeConsumed = true
+                        current.streakDays + 1
+                    } else if (forceIncrementToday) {
+                        current.streakDays + 1
+                    } else {
+                        1
+                    }
+                }
+                else -> current.streakDays + 1
             }
             current.copy(
                 streakDays = updatedStreak,
@@ -3376,7 +3394,6 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
         val updatedProf = _studentProfile.value
         appPreferences?.saveStudentProfile(updatedProf)
-        val curId = _currentUser.value.id
         _adminStudents.update { list ->
             list.map {
                 if (it.id == curId || it.email.equals(_currentUser.value.email, ignoreCase = true)) {
@@ -3386,6 +3403,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
         appPreferences?.saveStudents(_adminStudents.value)
         refreshLeaderboard()
+        return freezeConsumed
     }
 
     // Gamification Updates: Add XP and Coins
@@ -3442,6 +3460,22 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         }
         appPreferences?.saveStudents(_adminStudents.value)
         refreshLeaderboard()
+        return true
+    }
+
+    fun spendCoins(amount: Int): Boolean {
+        if (amount <= 0) return true
+        var deducted = false
+        _studentProfile.update { current ->
+            if (current.coins < amount) {
+                current
+            } else {
+                deducted = true
+                current.copy(coins = (current.coins - amount).coerceAtLeast(0))
+            }
+        }
+        if (!deducted) return false
+        appPreferences?.saveStudentProfile(_studentProfile.value)
         return true
     }
 
@@ -3507,20 +3541,61 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
         return updated
     }
 
-    fun applyRemoteStudentXpIfHigher(
+    fun setStudentXpTotal(
+        studentId: String,
+        newTotalXp: Int,
+        reason: String = "",
+        studentEmail: String = ""
+    ): StudentManagementInfo? {
+        val safeTotal = newTotalXp.coerceAtLeast(0)
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if (cleanId.isBlank() && cleanEmail.isBlank()) return null
+        val existing = _adminStudents.value.firstOrNull {
+            (cleanId.isNotBlank() && it.id.trim().equals(cleanId, ignoreCase = true)) ||
+                (cleanEmail.isNotBlank() && it.email.trim().equals(cleanEmail, ignoreCase = true))
+        } ?: return null
+        val updated = existing.copy(xpPoints = safeTotal)
+        _adminStudents.update { list ->
+            list.map {
+                if (it.id.trim().equals(existing.id.trim(), ignoreCase = true)) updated else it
+            }
+        }
+        appPreferences?.saveStudents(_adminStudents.value)
+        val activeUserId = _currentUser.value.id.trim()
+        val activeEmail = _currentUser.value.email.trim().lowercase()
+        val targetId = existing.id.trim()
+        val targetEmail = existing.email.trim().lowercase()
+        if (_studentProfile.value.userId.trim().equals(targetId, ignoreCase = true) ||
+            activeUserId.equals(targetId, ignoreCase = true) ||
+            (targetEmail.isNotBlank() && activeEmail == targetEmail)
+        ) {
+            _studentProfile.update {
+                it.copy(
+                    xpPoints = safeTotal,
+                    league = leagueForXp(safeTotal)
+                )
+            }
+            appPreferences?.saveStudentProfile(_studentProfile.value)
+        }
+        refreshLeaderboard()
+        return updated
+    }
+
+    fun applyRemoteStudentXp(
         studentId: String,
         remoteXp: Int,
         studentEmail: String = ""
     ): Boolean {
         val cleanId = studentId.trim()
         val cleanEmail = studentEmail.trim().lowercase()
-        if ((cleanId.isBlank() && cleanEmail.isBlank()) || remoteXp <= 0) return false
+        if ((cleanId.isBlank() && cleanEmail.isBlank()) || remoteXp < 0) return false
         var applied = false
         val profile = _studentProfile.value
         val activeEmail = _currentUser.value.email.trim().lowercase()
         val matchesProfile = (cleanId.isNotBlank() && profile.userId.trim().equals(cleanId, ignoreCase = true)) ||
             (cleanEmail.isNotBlank() && activeEmail == cleanEmail)
-        if (matchesProfile && remoteXp > profile.xpPoints) {
+        if (matchesProfile && remoteXp != profile.xpPoints) {
             _studentProfile.update {
                 it.copy(
                     xpPoints = remoteXp,
@@ -3534,7 +3609,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             (cleanId.isNotBlank() && it.id.trim().equals(cleanId, ignoreCase = true)) ||
                 (cleanEmail.isNotBlank() && it.email.trim().equals(cleanEmail, ignoreCase = true))
         }
-        if (existing != null && remoteXp > existing.xpPoints) {
+        if (existing != null && remoteXp != existing.xpPoints) {
             _adminStudents.update { list ->
                 list.map {
                     if (it.id.trim().equals(existing.id.trim(), ignoreCase = true)) it.copy(xpPoints = remoteXp) else it
@@ -3547,6 +3622,30 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
             refreshLeaderboard()
         }
         return applied
+    }
+
+    fun applyRemoteStudentXpIfHigher(
+        studentId: String,
+        remoteXp: Int,
+        studentEmail: String = ""
+    ): Boolean {
+        val cleanId = studentId.trim()
+        val cleanEmail = studentEmail.trim().lowercase()
+        if ((cleanId.isBlank() && cleanEmail.isBlank()) || remoteXp <= 0) return false
+        val profile = _studentProfile.value
+        val activeEmail = _currentUser.value.email.trim().lowercase()
+        val matchesProfile = (cleanId.isNotBlank() && profile.userId.trim().equals(cleanId, ignoreCase = true)) ||
+            (cleanEmail.isNotBlank() && activeEmail == cleanEmail)
+        if (matchesProfile && remoteXp <= profile.xpPoints) {
+            val existing = _adminStudents.value.firstOrNull {
+                (cleanId.isNotBlank() && it.id.trim().equals(cleanId, ignoreCase = true)) ||
+                    (cleanEmail.isNotBlank() && it.email.trim().equals(cleanEmail, ignoreCase = true))
+            }
+            if (existing == null || remoteXp <= existing.xpPoints) {
+                return false
+            }
+        }
+        return applyRemoteStudentXp(cleanId, remoteXp, cleanEmail)
     }
 
     // Official CEFR Diagnostic assessment
@@ -5603,7 +5702,7 @@ class LinguaQuestRepository(private val appPreferences: AppPreferences? = null) 
                         name = remote.name.ifBlank { existing.name },
                         email = remote.email.ifBlank { existing.email },
                         isActive = remote.isActive,
-                        xpPoints = if (adoptRemoteBatchDirectly || remoteIsResetRecord) remote.xpPoints else maxOf(existing.xpPoints, remote.xpPoints),
+                        xpPoints = remote.xpPoints,
                         streakDays = if (adoptRemoteBatchDirectly || remoteIsResetRecord) remote.streakDays else maxOf(existing.streakDays, remote.streakDays),
                         speakingScore = if (remoteIsResetRecord) 0 else if (hasRemoteScores && remote.speakingScore > existing.speakingScore) remote.speakingScore else existing.speakingScore,
                         securityPin = if (remote.securityPin.isNotBlank()) remote.securityPin else existing.securityPin,

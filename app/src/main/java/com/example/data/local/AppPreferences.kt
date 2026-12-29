@@ -36,6 +36,10 @@ class AppPreferences(context: Context) {
         private const val KEY_TEACHER_PIN = "key_teacher_pin"
         private const val KEY_ADMIN_PASSWORD_HASH = "key_admin_password_hash"
         private const val KEY_ADMIN_PIN_HASH = "key_admin_pin_hash"
+        private const val KEY_ADMIN_NAME = "key_admin_name"
+        private const val KEY_ADMIN_EMAIL = "key_admin_email"
+        private const val KEY_ADMIN_CREDENTIALS_UPDATED_AT = "key_admin_credentials_updated_at"
+        private const val KEY_PENDING_ADMIN_CREDENTIALS_SYNC = "key_pending_admin_credentials_sync"
         private const val KEY_TEACHER_PASSWORD_HASH = "key_teacher_password_hash"
         private const val KEY_TEACHER_PIN_HASH = "key_teacher_pin_hash"
 
@@ -370,7 +374,59 @@ class AppPreferences(context: Context) {
         if (pin.isNotBlank()) {
             editor.putString(KEY_ADMIN_PIN_HASH, SecurityUtils.hashSecret(pin.trim()))
         }
+        editor.putLong(KEY_ADMIN_CREDENTIALS_UPDATED_AT, System.currentTimeMillis())
         editor.apply()
+    }
+
+    fun saveAdminCredentialsHashed(
+        name: String? = null,
+        email: String? = null,
+        passwordHash: String? = null,
+        pinHash: String? = null,
+        updatedAtMillis: Long = System.currentTimeMillis(),
+        markPendingSync: Boolean = false
+    ) {
+        migrateLegacyStaffCredentialsIfNeeded()
+        val editor = prefs.edit()
+            .remove(KEY_ADMIN_PASSWORD)
+            .remove(KEY_ADMIN_PIN)
+        if (!name.isNullOrBlank()) {
+            editor.putString(KEY_ADMIN_NAME, name.trim())
+        }
+        if (!email.isNullOrBlank()) {
+            editor.putString(KEY_ADMIN_EMAIL, email.trim())
+        }
+        if (!passwordHash.isNullOrBlank() && SecurityUtils.isHashedSecret(passwordHash)) {
+            editor.putString(KEY_ADMIN_PASSWORD_HASH, passwordHash.trim())
+        }
+        if (!pinHash.isNullOrBlank() && SecurityUtils.isHashedSecret(pinHash)) {
+            editor.putString(KEY_ADMIN_PIN_HASH, pinHash.trim())
+        }
+        editor.putLong(KEY_ADMIN_CREDENTIALS_UPDATED_AT, updatedAtMillis)
+        editor.putBoolean(KEY_PENDING_ADMIN_CREDENTIALS_SYNC, markPendingSync)
+        editor.apply()
+    }
+
+    fun getAdminName(): String? = prefs.getString(KEY_ADMIN_NAME, null)?.trim()?.takeIf { it.isNotBlank() }
+
+    fun getAdminEmail(): String? = prefs.getString(KEY_ADMIN_EMAIL, null)?.trim()?.takeIf { it.isNotBlank() }
+
+    fun getAdminPasswordHash(): String? {
+        migrateLegacyStaffCredentialsIfNeeded()
+        return prefs.getString(KEY_ADMIN_PASSWORD_HASH, null)?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    fun getAdminPinHash(): String? {
+        migrateLegacyStaffCredentialsIfNeeded()
+        return prefs.getString(KEY_ADMIN_PIN_HASH, null)?.trim()?.takeIf { it.isNotBlank() }
+    }
+
+    fun getAdminCredentialsUpdatedAt(): Long = prefs.getLong(KEY_ADMIN_CREDENTIALS_UPDATED_AT, 0L)
+
+    fun isPendingAdminCredentialsSync(): Boolean = prefs.getBoolean(KEY_PENDING_ADMIN_CREDENTIALS_SYNC, false)
+
+    fun setPendingAdminCredentialsSync(pending: Boolean) {
+        prefs.edit().putBoolean(KEY_PENDING_ADMIN_CREDENTIALS_SYNC, pending).apply()
     }
 
     fun hasCustomAdminCredentials(): Boolean {
@@ -3274,5 +3330,168 @@ class AppPreferences(context: Context) {
             }
             prefs.edit().putString(gameRoundDeckPrefKey(studentId, gameKey), obj.toString()).apply()
         } catch (_: Exception) {}
+    }
+
+    private fun pendingStudentXpKey(studentId: String): String {
+        return "key_pending_student_xp_${studentId.trim().lowercase()}"
+    }
+
+    fun setPendingStudentXpPush(studentId: String, xpPoints: Int?) {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return
+        val key = pendingStudentXpKey(cleanId)
+        val editor = prefs.edit()
+        if (xpPoints == null) {
+            editor.remove(key)
+        } else {
+            editor.putInt(key, xpPoints.coerceAtLeast(0))
+        }
+        editor.apply()
+    }
+
+    fun getPendingStudentXpPush(studentId: String): Int? {
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank()) return null
+        val key = pendingStudentXpKey(cleanId)
+        return if (prefs.contains(key)) prefs.getInt(key, 0).coerceAtLeast(0) else null
+    }
+
+    // --- Engagement Suite Persistence (0 Extra Cloud Egress) ---
+
+    private fun dailyMissionKey(studentId: String): String =
+        "key_daily_missions_${studentId.trim().lowercase().ifBlank { "default" }}"
+
+    fun getDailyMissionState(studentId: String, todayDate: String): com.example.data.model.DailyMissionState {
+        val raw = prefs.getString(dailyMissionKey(studentId), null)
+            ?: return com.example.data.model.DailyMissionState(date = todayDate)
+        return try {
+            val obj = JSONObject(raw)
+            val savedDate = obj.optString("date", "")
+            if (savedDate != todayDate) {
+                com.example.data.model.DailyMissionState(date = todayDate)
+            } else {
+                val claimedArr = obj.optJSONArray("claimed") ?: JSONArray()
+                val claimed = mutableSetOf<String>()
+                for (i in 0 until claimedArr.length()) {
+                    val v = claimedArr.optString(i, "").trim()
+                    if (v.isNotBlank()) claimed.add(v)
+                }
+                com.example.data.model.DailyMissionState(
+                    date = todayDate,
+                    battleWins = obj.optInt("battleWins", 0).coerceAtLeast(0),
+                    gameRounds = obj.optInt("gameRounds", 0).coerceAtLeast(0),
+                    speakingTurns = obj.optInt("speakingTurns", 0).coerceAtLeast(0),
+                    claimedMissionIds = claimed,
+                    chestClaimed = obj.optBoolean("chestClaimed", false)
+                )
+            }
+        } catch (_: Exception) {
+            com.example.data.model.DailyMissionState(date = todayDate)
+        }
+    }
+
+    fun saveDailyMissionState(studentId: String, state: com.example.data.model.DailyMissionState) {
+        try {
+            val obj = JSONObject().apply {
+                put("date", state.date)
+                put("battleWins", state.battleWins.coerceAtLeast(0))
+                put("gameRounds", state.gameRounds.coerceAtLeast(0))
+                put("speakingTurns", state.speakingTurns.coerceAtLeast(0))
+                put("claimed", JSONArray(state.claimedMissionIds.toList()))
+                put("chestClaimed", state.chestClaimed)
+            }
+            prefs.edit().putString(dailyMissionKey(studentId), obj.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    private fun streakFreezeKey(studentId: String): String =
+        "key_streak_freezes_${studentId.trim().lowercase().ifBlank { "default" }}"
+
+    fun getStreakFreezes(studentId: String): Int =
+        prefs.getInt(streakFreezeKey(studentId), 0).coerceAtLeast(0)
+
+    fun setStreakFreezes(studentId: String, count: Int) {
+        prefs.edit().putInt(streakFreezeKey(studentId), count.coerceAtLeast(0)).apply()
+    }
+
+    private fun wordOfDayClaimKey(studentId: String): String =
+        "key_word_of_day_claimed_${studentId.trim().lowercase().ifBlank { "default" }}"
+
+    fun isWordOfDayClaimedToday(studentId: String, todayDate: String): Boolean =
+        prefs.getString(wordOfDayClaimKey(studentId), "") == todayDate
+
+    fun markWordOfDayClaimedToday(studentId: String, todayDate: String) {
+        prefs.edit().putString(wordOfDayClaimKey(studentId), todayDate).apply()
+    }
+
+    private fun latestKudosKey(studentId: String): String =
+        "key_latest_kudos_${studentId.trim().lowercase().ifBlank { "default" }}"
+
+    private fun dismissedKudosKey(studentId: String): String =
+        "key_dismissed_kudos_${studentId.trim().lowercase().ifBlank { "default" }}"
+
+    fun getLatestKudos(studentId: String): com.example.data.model.TeacherKudos? {
+        val raw = prefs.getString(latestKudosKey(studentId), null) ?: return null
+        return try {
+            val obj = JSONObject(raw)
+            val id = obj.optString("id", "").trim()
+            val sticker = obj.optString("sticker", "").trim()
+            if (id.isBlank() || sticker.isBlank()) null
+            else com.example.data.model.TeacherKudos(
+                id = id,
+                studentId = obj.optString("studentId", studentId),
+                studentName = obj.optString("studentName", ""),
+                studentEmail = obj.optString("studentEmail", ""),
+                sticker = sticker,
+                emoji = obj.optString("emoji", "🌟"),
+                message = obj.optString("message", ""),
+                senderName = obj.optString("senderName", "Teacher"),
+                createdAtMillis = obj.optLong("createdAtMillis", 0L)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveLatestKudos(studentId: String, kudos: com.example.data.model.TeacherKudos) {
+        try {
+            val obj = JSONObject().apply {
+                put("id", kudos.id)
+                put("studentId", kudos.studentId)
+                put("studentName", kudos.studentName)
+                put("studentEmail", kudos.studentEmail)
+                put("sticker", kudos.sticker)
+                put("emoji", kudos.emoji)
+                put("message", kudos.message)
+                put("senderName", kudos.senderName)
+                put("createdAtMillis", kudos.createdAtMillis)
+            }
+            prefs.edit().putString(latestKudosKey(studentId), obj.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
+    fun getDismissedKudosId(studentId: String): String =
+        prefs.getString(dismissedKudosKey(studentId), "") ?: ""
+
+    fun dismissKudos(studentId: String, kudosId: String) {
+        prefs.edit().putString(dismissedKudosKey(studentId), kudosId.trim()).apply()
+    }
+
+    fun getTotalKudosReceived(studentId: String): Int {
+        val key = "key_total_kudos_${studentId.trim().lowercase().ifBlank { "default" }}"
+        return prefs.getInt(key, 0).coerceAtLeast(0)
+    }
+
+    fun recordKudosCountIfNew(studentId: String, kudosId: String) {
+        val lastCountedKey = "key_last_counted_kudos_${studentId.trim().lowercase().ifBlank { "default" }}"
+        val lastId = prefs.getString(lastCountedKey, "") ?: ""
+        if (kudosId.isNotBlank() && kudosId != lastId) {
+            val countKey = "key_total_kudos_${studentId.trim().lowercase().ifBlank { "default" }}"
+            val next = prefs.getInt(countKey, 0) + 1
+            prefs.edit()
+                .putString(lastCountedKey, kudosId)
+                .putInt(countKey, next)
+                .apply()
+        }
     }
 }

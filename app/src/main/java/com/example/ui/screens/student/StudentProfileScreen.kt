@@ -55,6 +55,8 @@ fun StudentProfileScreen(
     val unlockedAvatarIds by viewModel.unlockedStudentAvatarIds.collectAsState()
     val avatarPurchaseEvent by viewModel.avatarPurchaseEvent.collectAsState()
     val lastClassRecap by viewModel.lastClassRecap.collectAsState()
+    val streakFreezes by viewModel.streakFreezes.collectAsState()
+    val totalKudosReceived by viewModel.totalKudosReceived.collectAsState()
 
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -72,7 +74,7 @@ fun StudentProfileScreen(
     var showBadgesSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        viewModel.refreshOwnStudentXpIfNeeded(force = true)
+        viewModel.refreshOwnStudentXpIfNeeded(force = false)
     }
 
     LazyColumn(
@@ -358,6 +360,31 @@ fun StudentProfileScreen(
                     )
                 }
             }
+        }
+
+        // 2b. Streak Shield, Freeze Purchase & Milestones
+        item {
+            StreakProtectionCard(
+                streakDays = profile.streakDays,
+                streakFreezes = streakFreezes,
+                coins = profile.coins,
+                totalKudos = totalKudosReceived,
+                onBuyFreeze = {
+                    if (viewModel.buyStreakFreeze()) {
+                        Toast.makeText(
+                            context,
+                            "🧊 Streak Freeze added! Your streak is protected if you miss a day.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "Need ${com.example.data.model.EngagementCatalog.STREAK_FREEZE_COST_COINS} Coins to buy a Streak Freeze.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            )
         }
 
         // 3. My Badges Showcase Card matching screenshot

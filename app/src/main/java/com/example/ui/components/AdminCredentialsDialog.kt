@@ -4,9 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.*
@@ -28,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.MainViewModel
 import com.example.ui.theme.PastelTokens
+import kotlinx.coroutines.launch
 
 @Composable
 fun AdminCredentialsDialog(
@@ -35,17 +38,31 @@ fun AdminCredentialsDialog(
     onDismiss: () -> Unit
 ) {
     val currentUser by viewModel.currentUser.collectAsState()
+    val scope = rememberCoroutineScope()
+    val isDbConfigured = remember { viewModel.isCloudDatabaseConfigured() }
 
-    val hasCustomCredentials = remember { viewModel.hasCustomAdminCredentials() }
+    var hasCustomCredentials by remember { mutableStateOf(viewModel.hasCustomAdminCredentials()) }
+    var isPendingCloudSync by remember { mutableStateOf(viewModel.isAdminCredentialsPendingSync()) }
     var adminName by remember { mutableStateOf(currentUser.name) }
     var adminEmail by remember { mutableStateOf(currentUser.email) }
+    var hasEditedIdentity by remember { mutableStateOf(false) }
     var adminPassword by remember { mutableStateOf("") }
     var adminPin by remember { mutableStateOf("") }
 
     var passwordVisible by remember { mutableStateOf(false) }
     var pinVisible by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
-    var isSuccess by remember { mutableStateOf(false) }
+    var feedbackKind by remember { mutableStateOf("error") } // "success" | "warning" | "error"
+
+    LaunchedEffect(currentUser.name, currentUser.email) {
+        if (!hasEditedIdentity) {
+            adminName = currentUser.name
+            adminEmail = currentUser.email
+        }
+        hasCustomCredentials = viewModel.hasCustomAdminCredentials()
+        isPendingCloudSync = viewModel.isAdminCredentialsPendingSync()
+    }
 
     val fieldStyle = TextStyle(color = PastelTokens.DeepIndigoText, fontSize = 14.sp)
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -79,6 +96,7 @@ fun AdminCredentialsDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -132,9 +150,63 @@ fun AdminCredentialsDialog(
 
                 HorizontalDivider(color = PastelTokens.CardBorder)
 
+                // Cloud sync status chip
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = when {
+                        !isDbConfigured -> Color(0xFFFFFBEB)
+                        isPendingCloudSync -> Color(0xFFFFFBEB)
+                        else -> PastelTokens.TintGreenBg
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        when {
+                            !isDbConfigured || isPendingCloudSync -> Color(0xFFF59E0B)
+                            else -> PastelTokens.MintGreen
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                !isDbConfigured -> Icons.Rounded.CloudOff
+                                isPendingCloudSync -> Icons.Rounded.CloudUpload
+                                else -> Icons.Rounded.CloudDone
+                            },
+                            contentDescription = null,
+                            tint = when {
+                                !isDbConfigured || isPendingCloudSync -> Color(0xFFB45309)
+                                else -> Color(0xFF065F46)
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = when {
+                                !isDbConfigured -> "Database not connected — changes save locally only"
+                                isPendingCloudSync -> "Pending sync to Supabase database (retries automatically)"
+                                else -> "Synced securely with database (hashed)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = when {
+                                !isDbConfigured || isPendingCloudSync -> Color(0xFF92400E)
+                                else -> Color(0xFF065F46)
+                            }
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value = adminName,
-                    onValueChange = { adminName = it },
+                    onValueChange = {
+                        hasEditedIdentity = true
+                        adminName = it
+                    },
                     label = { Text("Administrator Name", color = PastelTokens.MidVioletText) },
                     leadingIcon = {
                         Icon(Icons.Filled.Person, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
@@ -148,7 +220,10 @@ fun AdminCredentialsDialog(
 
                 OutlinedTextField(
                     value = adminEmail,
-                    onValueChange = { adminEmail = it },
+                    onValueChange = {
+                        hasEditedIdentity = true
+                        adminEmail = it
+                    },
                     label = { Text("Admin Email / Login Identifier", color = PastelTokens.MidVioletText) },
                     leadingIcon = {
                         Icon(Icons.Filled.Email, contentDescription = null, tint = PastelTokens.RoyalPurple, modifier = Modifier.size(18.dp))
@@ -227,16 +302,28 @@ fun AdminCredentialsDialog(
                     feedbackMessage?.let { msg ->
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = if (isSuccess) PastelTokens.TintGreenBg else Color(0xFFFFE4EC),
+                            color = when (feedbackKind) {
+                                "success" -> PastelTokens.TintGreenBg
+                                "warning" -> Color(0xFFFFFBEB)
+                                else -> Color(0xFFFFE4EC)
+                            },
                             border = BorderStroke(
                                 1.dp,
-                                if (isSuccess) PastelTokens.MintGreen else PastelTokens.SoftCoral
+                                when (feedbackKind) {
+                                    "success" -> PastelTokens.MintGreen
+                                    "warning" -> Color(0xFFF59E0B)
+                                    else -> PastelTokens.SoftCoral
+                                }
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = msg,
-                                color = if (isSuccess) Color(0xFF065F46) else Color(0xFFBE123C),
+                                color = when (feedbackKind) {
+                                    "success" -> Color(0xFF065F46)
+                                    "warning" -> Color(0xFF92400E)
+                                    else -> Color(0xFFBE123C)
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(10.dp)
@@ -251,6 +338,7 @@ fun AdminCredentialsDialog(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
+                        enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, PastelTokens.CardBorderStrong),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelTokens.RoyalPurple),
@@ -263,42 +351,58 @@ fun AdminCredentialsDialog(
 
                     Button(
                         onClick = {
+                            if (isSaving) return@Button
                             if (adminName.isBlank()) {
                                 feedbackMessage = "Administrator name cannot be empty."
-                                isSuccess = false
+                                feedbackKind = "error"
                                 return@Button
                             }
                             if (adminEmail.isBlank()) {
                                 feedbackMessage = "Email cannot be empty."
-                                isSuccess = false
+                                feedbackKind = "error"
                                 return@Button
                             }
                             if ((!hasCustomCredentials && adminPassword.length < 4) ||
                                 (adminPassword.isNotEmpty() && adminPassword.length < 4)
                             ) {
                                 feedbackMessage = "Password must be at least 4 characters."
-                                isSuccess = false
+                                feedbackKind = "error"
                                 return@Button
                             }
                             if ((!hasCustomCredentials && adminPin.length < 4) ||
                                 (adminPin.isNotEmpty() && adminPin.length < 4)
                             ) {
                                 feedbackMessage = "Security PIN must be at least 4 digits."
-                                isSuccess = false
+                                feedbackKind = "error"
                                 return@Button
                             }
 
-                            val success = viewModel.updateAdminCredentials(
-                                name = adminName,
-                                email = adminEmail,
-                                newPassword = adminPassword,
-                                newPin = adminPin
-                            )
-                            if (success) {
-                                feedbackMessage = "Admin credentials updated successfully!"
-                                isSuccess = true
+                            isSaving = true
+                            feedbackMessage = null
+                            scope.launch {
+                                val result = viewModel.updateAdminCredentialsAsync(
+                                    name = adminName,
+                                    email = adminEmail,
+                                    newPassword = adminPassword,
+                                    newPin = adminPin
+                                )
+                                isSaving = false
+                                feedbackMessage = result.message
+                                feedbackKind = when {
+                                    result.savedLocally && result.syncedToCloud -> "success"
+                                    result.savedLocally -> "warning"
+                                    else -> "error"
+                                }
+                                if (result.savedLocally) {
+                                    hasCustomCredentials = viewModel.hasCustomAdminCredentials()
+                                    isPendingCloudSync = viewModel.isAdminCredentialsPendingSync()
+                                    adminPassword = ""
+                                    adminPin = ""
+                                    hasEditedIdentity = false
+                                }
                             }
                         },
+                        enabled = !isSaving,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = PastelTokens.RoyalPurple,
@@ -309,9 +413,19 @@ fun AdminCredentialsDialog(
                             .heightIn(min = 48.dp)
                             .testTag("save_admin_credentials_btn")
                     ) {
-                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Save Credentials", fontWeight = FontWeight.Bold, color = Color.White)
+                        if (isSaving) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Saving...", fontWeight = FontWeight.Bold, color = Color.White)
+                        } else {
+                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save Credentials", fontWeight = FontWeight.Bold, color = Color.White)
+                        }
                     }
                 }
             }

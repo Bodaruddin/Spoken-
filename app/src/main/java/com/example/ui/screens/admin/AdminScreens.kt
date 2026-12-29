@@ -877,6 +877,8 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedStudentForEdit by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var studentForXpAward by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var studentForKudos by remember { mutableStateOf<StudentManagementInfo?>(null) }
+    var isSendingKudos by remember { mutableStateOf(false) }
     var studentPendingForceLogout by remember { mutableStateOf<StudentManagementInfo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedBatchFilter by remember { mutableStateOf("All") }
@@ -1418,6 +1420,7 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
             classes = academicClasses,
             onDismiss = { selectedStudentForEdit = null },
             onAwardXpClick = { studentForXpAward = latest },
+            onSendKudosClick = { studentForKudos = latest },
             onSave = { updated ->
                 val classChanged = !latest.batch.trim().equals(updated.batch.trim(), ignoreCase = true)
                 val saved = viewModel.updateStudent(updated)
@@ -1450,6 +1453,34 @@ fun AdminStudentsManagement(viewModel: MainViewModel, modifier: Modifier = Modif
                     statusMsg = "Added +${com.example.ui.screens.student.formatAvatarPointsFull(deltaXp)} XP to ${updated.name}! New total: ${com.example.ui.screens.student.formatAvatarPointsFull(updated.xpPoints)} XP"
                 } else {
                     statusMsg = "Unable to add XP to ${latest.name}. Please refresh and try again."
+                }
+            }
+        )
+    }
+
+    studentForKudos?.let { s ->
+        val latest = students.firstOrNull { it.id == s.id } ?: s
+        com.example.ui.screens.student.SendKudosDialog(
+            student = latest,
+            isSending = isSendingKudos,
+            onDismiss = { if (!isSendingKudos) studentForKudos = null },
+            onSend = { emoji, sticker, message ->
+                isSendingKudos = true
+                viewModel.sendTeacherKudos(
+                    studentId = latest.id,
+                    studentName = latest.name,
+                    studentEmail = latest.email,
+                    emoji = emoji,
+                    sticker = sticker,
+                    message = message
+                ) { ok ->
+                    isSendingKudos = false
+                    studentForKudos = null
+                    statusMsg = if (ok) {
+                        "Sent $emoji $sticker shoutout to ${latest.name}!"
+                    } else {
+                        "Saved shoutout locally for ${latest.name}; will appear after sync."
+                    }
                 }
             }
         )

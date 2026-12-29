@@ -280,7 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return
             }
             val logoutElapsed = now - lastForceLogoutCheckMillis
-            if (force || logoutElapsed >= 10 * 60_000L) {
+            if (force || logoutElapsed >= 30 * 60_000L) {
                 viewModelScope.launch(Dispatchers.IO) {
                     checkRemoteForceLogoutIfStudent(force = force)
                 }
@@ -307,14 +307,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val studentEmail = user.email.trim().lowercase()
         if (studentId.isBlank() && studentEmail.isBlank()) return
         val now = System.currentTimeMillis()
-        if (!force && (now - lastStudentXpCheckMillis) < 20_000L) return
+        if (!force && (now - lastStudentXpCheckMillis) < 3 * 60_000L) return
         lastStudentXpCheckMillis = now
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                // Flush any unsynced local spend or reward first so stale remote XP never refunds spent points
+                val pendingXp = appPreferences.getPendingStudentXpPush(studentId)
+                if (pendingXp != null) {
+                    val coins = repository.studentProfile.value.coins
+                    val xpOk = supabaseService.patchStudentXp(studentId, studentEmail, pendingXp)
+                    val progOk = supabaseService.patchStudentProgressXp(studentId, studentEmail, pendingXp, coins = coins)
+                    if (xpOk && progOk) {
+                        appPreferences.setPendingStudentXpPush(studentId, null)
+                    }
+                    return@launch
+                }
                 val remoteXp = supabaseService.fetchStudentXp(studentId, studentEmail)
-                if (remoteXp != null && remoteXp > 0) {
+                if (remoteXp != null && remoteXp >= 0) {
                     withContext(Dispatchers.Main) {
-                        repository.applyRemoteStudentXpIfHigher(studentId, remoteXp, studentEmail)
+                        repository.applyRemoteStudentXp(studentId, remoteXp, studentEmail)
                     }
                 }
             } catch (_: Exception) {}
@@ -422,6 +433,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastRound = updatedLast
             )
         )
+        _gameMasteryRevision.value = _gameMasteryRevision.value + 1
     }
 
     private suspend fun shouldPullCloudTable(
@@ -754,7 +766,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 keyColumn = "id",
                 orderParam = "id.desc",
                 force = force,
-                maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 6 * 60 * 60_000L
+                maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 12 * 60 * 60_000L
             )
             val remoteStudents = if (pullStudents) {
                 try {
@@ -770,10 +782,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val ownEmail = ownUser.email.trim().lowercase()
                 if (ownStudentId.isNotBlank() || ownEmail.isNotBlank()) {
                     try {
-                        val remoteOwnXp = supabaseService.fetchStudentXp(ownStudentId, ownEmail)
-                        if (remoteOwnXp != null && remoteOwnXp > 0) {
-                            withContext(Dispatchers.Main) {
-                                repository.applyRemoteStudentXpIfHigher(ownStudentId, remoteOwnXp, ownEmail)
+                        val pendingXp = appPreferences.getPendingStudentXpPush(ownStudentId)
+                        if (pendingXp != null) {
+                            val coins = repository.studentProfile.value.coins
+                            val xpOk = supabaseService.patchStudentXp(ownStudentId, ownEmail, pendingXp)
+                            val progOk = supabaseService.patchStudentProgressXp(ownStudentId, ownEmail, pendingXp, coins = coins)
+                            if (xpOk && progOk) {
+                                appPreferences.setPendingStudentXpPush(ownStudentId, null)
+                            }
+                        } else {
+                            val remoteOwnXp = supabaseService.fetchStudentXp(ownStudentId, ownEmail)
+                            if (remoteOwnXp != null && remoteOwnXp >= 0) {
+                                withContext(Dispatchers.Main) {
+                                    repository.applyRemoteStudentXp(ownStudentId, remoteOwnXp, ownEmail)
+                                }
                             }
                         }
                     } catch (_: Exception) {}
@@ -853,7 +875,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             if (remoteStudents.isNotEmpty()) {
-                val pendingStudentIds = appPreferences.getPendingStudentSyncs().map { it.id }.toSet()
+                val pendingStudentIds = appPreferences.getPendingStudentSyncs().map { it.id }.toMutableSet()
+                val ownId = repository.currentUser.value.id.trim()
+                if (ownId.isNotBlank() && appPreferences.getPendingStudentXpPush(ownId) != null) {
+                    pendingStudentIds.add(ownId)
+                }
                 withContext(Dispatchers.Main) {
                     val activeResets = repository.mergeRemoteStudents(
                         remoteStudents = remoteStudents,
@@ -892,7 +918,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     keyColumn = "id",
                     orderParam = "id.desc",
                     force = force,
-                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 12 * 60 * 60_000L
+                    maxCacheAgeMillis = if (isStaff) 60 * 60_000L else 24 * 60 * 60_000L
                 )
                 if (pullVocab) {
                     val remoteVocab = supabaseService.fetchVocabularyWords()
@@ -1097,6 +1123,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             } catch (_: Exception) { }
+            if (isAdminSession.value || currentUser.value.role == Role.ADMIN) {
+                try {
+                    if (appPreferences.isPendingAdminCredentialsSync()) {
+                        flushPendingAdminCredentialsSync()
+                    } else {
+                        val (pullAdminCreds, adminCredsSig) = shouldPullCloudTable(
+                            cacheKey = "admin_credentials",
+                            tablePathWithFilter = "speaking_evaluations?student_id=eq.ADMIN_CREDENTIALS_SYNC&target_phrase=eq.GLOBAL",
+                            keyColumn = "created_at",
+                            orderParam = "created_at.desc",
+                            force = force,
+                            maxCacheAgeMillis = 15 * 60_000L
+                        )
+                        if (pullAdminCreds) {
+                            refreshAdminCredentialsFromCloud(force = true)
+                            markCloudTableSynced("admin_credentials", adminCredsSig)
+                        }
+                    }
+                } catch (_: Exception) { }
+            }
             var examsSyncOk = true
             examSyncMutex.withLock {
                 try { flushPendingExamSyncs() } catch (_: Exception) { }
@@ -1108,7 +1154,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         keyColumn = "id,title",
                         orderParam = "id.desc",
                         force = force,
-                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 60 * 60_000L
+                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 2 * 60 * 60_000L
                     )
                     if (pullExams) {
                         val remoteExams = supabaseService.fetchExams()
@@ -1135,7 +1181,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         keyColumn = "id,grading_status",
                         orderParam = "completed_at.desc.nullslast",
                         force = force,
-                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 60 * 60_000L
+                        maxCacheAgeMillis = if (isStaff) 10 * 60_000L else 2 * 60 * 60_000L
                     )
                     if (pullSubs) {
                         val remoteSubmissions = if (isStaff) {
@@ -1335,7 +1381,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!isStaff && _maintenanceMode.value.enabled) return
         val now = System.currentTimeMillis()
         val lastProbe = lastGameChallengesFetchMillis
-        val cooldownMs = if (isStaff) 60_000L else 3 * 60_000L
+        val cooldownMs = if (isStaff) 60_000L else 15 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 // Always flush outbound writes immediately even during read cooldown
@@ -1349,7 +1395,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     keyColumn = "target_phrase,created_at",
                     orderParam = "created_at.desc",
                     force = force,
-                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 6 * 60 * 60_000L
+                    maxCacheAgeMillis = if (isStaff) 30 * 60_000L else 24 * 60 * 60_000L
                 )
                 if (pullDeleted) {
                     val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
@@ -1378,7 +1424,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val isStaff = hasStaffAuthority()
         if (!isStaff && _maintenanceMode.value.enabled) return
         val now = System.currentTimeMillis()
-        val cooldownMs = if (isStaff) 45_000L else 10 * 60_000L
+        val cooldownMs = if (isStaff) 45_000L else 20 * 60_000L
         viewModelScope.launch(Dispatchers.IO) {
             examSyncMutex.withLock {
                 // Always flush outbound exam/submission writes immediately (never risk losing submissions)
@@ -1395,7 +1441,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         keyColumn = "target_phrase,created_at",
                         orderParam = "created_at.desc",
                         force = force,
-                        maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 60 * 60_000L
+                        maxCacheAgeMillis = if (isStaff) 15 * 60_000L else 24 * 60 * 60_000L
                     )
                     if (pullDeleted) {
                         val remoteDeleted = supabaseService.fetchDeletedEntityTombstones()
@@ -1844,21 +1890,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (supabaseService.isConfigured()) {
             viewModelScope.launch(Dispatchers.IO) {
                 var xpSaved = false
+                var finalXp = updated.xpPoints
                 try {
+                    // Read live balance first so a teacher grant never restores XP the student already spent
+                    val liveRemoteXp = supabaseService.fetchStudentXp(updated.id, updated.email)
+                    if (liveRemoteXp != null && liveRemoteXp >= 0) {
+                        val computed = (liveRemoteXp.toLong() + safeDelta.toLong())
+                            .coerceAtMost(Int.MAX_VALUE.toLong())
+                            .toInt()
+                        if (computed != finalXp) {
+                            finalXp = computed
+                            withContext(Dispatchers.Main) {
+                                repository.setStudentXpTotal(
+                                    studentId = updated.id,
+                                    newTotalXp = finalXp,
+                                    studentEmail = updated.email
+                                )
+                            }
+                        }
+                    }
                     val xpOk = supabaseService.patchStudentXp(
                         studentId = updated.id,
                         studentEmail = updated.email,
-                        xpPoints = updated.xpPoints
+                        xpPoints = finalXp
                     )
                     val progOk = supabaseService.patchStudentProgressXp(
                         studentId = updated.id,
                         studentEmail = updated.email,
-                        xpPoints = updated.xpPoints
+                        xpPoints = finalXp
                     )
                     if (!xpOk) {
                         // Ensure student row exists if patch found no row yet
                         supabaseService.updateStudentAccount(
-                            student = updated,
+                            student = updated.copy(xpPoints = finalXp),
                             resetProgress = false
                         )
                     }
@@ -1869,7 +1933,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (_: Exception) {}
                 withContext(Dispatchers.Main) {
                     _cloudSyncNotice.value = if (xpSaved) {
-                        "Added +$safeDelta XP to ${updated.name} (New total: ${updated.xpPoints} XP) & synced to database!"
+                        "Added +$safeDelta XP to ${updated.name} (New total: $finalXp XP) & synced to database!"
                     } else {
                         "Added +$safeDelta XP locally for ${updated.name}. Will retry cloud sync automatically."
                     }
@@ -3043,6 +3107,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _dailyStreakBonusClaimedToday = MutableStateFlow(false)
     val dailyStreakBonusClaimedToday: StateFlow<Boolean> = _dailyStreakBonusClaimedToday.asStateFlow()
 
+    // Engagement Suite State (Daily Missions, Streak Freeze, Word of the Day, Teacher Kudos, Game Mastery)
+    private val _dailyMissionState = MutableStateFlow(
+        DailyMissionState(date = LinguaQuestRepository.getTodayDateString())
+    )
+    val dailyMissionState: StateFlow<DailyMissionState> = _dailyMissionState.asStateFlow()
+
+    private val _streakFreezes = MutableStateFlow(0)
+    val streakFreezes: StateFlow<Int> = _streakFreezes.asStateFlow()
+
+    private val _wordOfDayClaimedToday = MutableStateFlow(false)
+    val wordOfDayClaimedToday: StateFlow<Boolean> = _wordOfDayClaimedToday.asStateFlow()
+
+    private val _activeKudos = MutableStateFlow<TeacherKudos?>(null)
+    val activeKudos: StateFlow<TeacherKudos?> = _activeKudos.asStateFlow()
+
+    private val _totalKudosReceived = MutableStateFlow(0)
+    val totalKudosReceived: StateFlow<Int> = _totalKudosReceived.asStateFlow()
+
+    private val _gameMasteryRevision = MutableStateFlow(0)
+    val gameMasteryRevision: StateFlow<Int> = _gameMasteryRevision.asStateFlow()
+
+    private var lastKudosCheckMillis: Long = 0L
+
     // Authentication State (restores automatically from persistent storage)
     private val _isLoggedIn = MutableStateFlow(appPreferences.isLoggedIn())
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
@@ -3238,6 +3325,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     null
                 }
+                refreshEngagementStateLocal(studentId)
             }
         }
 
@@ -3315,7 +3403,133 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return hasAdminAuthority() || currentUser.value.role == Role.TEACHER
     }
 
+    data class AdminCredentialsSaveResult(
+        val savedLocally: Boolean,
+        val syncedToCloud: Boolean,
+        val message: String
+    )
+
+    fun isCloudDatabaseConfigured(): Boolean = supabaseService.isConfigured()
+
+    fun isAdminCredentialsPendingSync(): Boolean = appPreferences.isPendingAdminCredentialsSync()
+
     fun hasCustomAdminCredentials(): Boolean = appPreferences.hasCustomAdminCredentials()
+
+    private fun matchesAdminIdentifier(idClean: String): Boolean {
+        val savedEmail = appPreferences.getAdminEmail()?.trim()?.lowercase().orEmpty()
+        return idClean == "admin@linguaquest.edu" ||
+            idClean == "admin" ||
+            idClean == "dean.arthur" ||
+            (savedEmail.isNotBlank() && idClean == savedEmail) ||
+            (repository.currentUser.value.role == Role.ADMIN &&
+                idClean == repository.currentUser.value.email.trim().lowercase())
+    }
+
+    private fun buildAdminUser(): User {
+        val current = repository.currentUser.value
+        val savedName = appPreferences.getAdminName()
+        val savedEmail = appPreferences.getAdminEmail()
+        return User(
+            id = "adm_001",
+            name = savedName ?: if (current.role == Role.ADMIN) current.name else "Dean Arthur Pendelton",
+            email = savedEmail ?: if (current.role == Role.ADMIN) current.email else "admin@linguaquest.edu",
+            role = Role.ADMIN,
+            avatarEmoji = "🛡️",
+            batch = "Head of Academics",
+            isActive = true,
+            securityPin = ""
+        )
+    }
+
+    private suspend fun applyRemoteAdminCredentialsIfNewer(
+        remote: com.example.data.remote.SupabaseService.AdminCredentialsRecord
+    ): Boolean {
+        if (appPreferences.isPendingAdminCredentialsSync()) return false
+        val localUpdated = appPreferences.getAdminCredentialsUpdatedAt()
+        if (localUpdated > 0L && remote.updatedAtMillis > 0L && remote.updatedAtMillis < localUpdated) {
+            return false
+        }
+        val effectiveUpdated = if (remote.updatedAtMillis > 0L) remote.updatedAtMillis else localUpdated.coerceAtLeast(1L)
+        appPreferences.saveAdminCredentialsHashed(
+            name = remote.name.takeIf { it.isNotBlank() },
+            email = remote.email.takeIf { it.isNotBlank() },
+            passwordHash = remote.passwordHash.takeIf { it.isNotBlank() },
+            pinHash = remote.pinHash.takeIf { it.isNotBlank() },
+            updatedAtMillis = effectiveUpdated,
+            markPendingSync = false
+        )
+        if (repository.currentUser.value.role == Role.ADMIN) {
+            val current = repository.currentUser.value
+            val refreshed = current.copy(
+                name = remote.name.takeIf { it.isNotBlank() } ?: current.name,
+                email = remote.email.takeIf { it.isNotBlank() } ?: current.email,
+                securityPin = ""
+            )
+            withContext(Dispatchers.Main) {
+                repository.setCurrentUser(refreshed)
+                appPreferences.saveSession(refreshed)
+            }
+        }
+        return true
+    }
+
+    private suspend fun flushPendingAdminCredentialsSync(): Boolean {
+        if (!supabaseService.isConfigured()) return false
+        if (!appPreferences.isPendingAdminCredentialsSync()) return true
+        val pwHash = appPreferences.getAdminPasswordHash().orEmpty()
+        val pinHash = appPreferences.getAdminPinHash().orEmpty()
+        if (pwHash.isBlank() && pinHash.isBlank()) {
+            appPreferences.setPendingAdminCredentialsSync(false)
+            return false
+        }
+        val record = com.example.data.remote.SupabaseService.AdminCredentialsRecord(
+            name = appPreferences.getAdminName()
+                ?: repository.currentUser.value.takeIf { it.role == Role.ADMIN }?.name
+                ?: "Dean Arthur Pendelton",
+            email = appPreferences.getAdminEmail()
+                ?: repository.currentUser.value.takeIf { it.role == Role.ADMIN }?.email
+                ?: "admin@linguaquest.edu",
+            passwordHash = pwHash,
+            pinHash = pinHash,
+            updatedAtMillis = appPreferences.getAdminCredentialsUpdatedAt().coerceAtLeast(System.currentTimeMillis())
+        )
+        val ok = supabaseService.syncAdminCredentials(record)
+        if (ok) {
+            appPreferences.setPendingAdminCredentialsSync(false)
+        }
+        return ok
+    }
+
+    suspend fun refreshAdminCredentialsFromCloud(force: Boolean = false): Boolean {
+        if (!supabaseService.isConfigured()) return false
+        if (appPreferences.isPendingAdminCredentialsSync() && hasAdminAuthority()) {
+            return flushPendingAdminCredentialsSync()
+        }
+        val remote = supabaseService.fetchAdminCredentials()
+        if (remote != null) {
+            return applyRemoteAdminCredentialsIfNewer(remote)
+        }
+        // Back up pre-existing local custom admin hashes automatically if database row doesn't exist yet
+        if (appPreferences.hasCustomAdminCredentials() && hasAdminAuthority()) {
+            val pwHash = appPreferences.getAdminPasswordHash().orEmpty()
+            val pinHash = appPreferences.getAdminPinHash().orEmpty()
+            if (pwHash.isNotBlank() || pinHash.isNotBlank()) {
+                val backupRecord = com.example.data.remote.SupabaseService.AdminCredentialsRecord(
+                    name = appPreferences.getAdminName()
+                        ?: repository.currentUser.value.takeIf { it.role == Role.ADMIN }?.name
+                        ?: "Dean Arthur Pendelton",
+                    email = appPreferences.getAdminEmail()
+                        ?: repository.currentUser.value.takeIf { it.role == Role.ADMIN }?.email
+                        ?: "admin@linguaquest.edu",
+                    passwordHash = pwHash,
+                    pinHash = pinHash,
+                    updatedAtMillis = appPreferences.getAdminCredentialsUpdatedAt().coerceAtLeast(System.currentTimeMillis())
+                )
+                return supabaseService.syncAdminCredentials(backupRecord)
+            }
+        }
+        return false
+    }
 
     private fun verifyAdminSecret(candidate: String): Boolean {
         val clean = candidate.trim()
@@ -3345,6 +3559,109 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         _showAdminCredentialsModal.value = show
+        if (show && supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                refreshAdminCredentialsFromCloud(force = true)
+            }
+        }
+    }
+
+    suspend fun updateAdminCredentialsAsync(
+        name: String,
+        email: String,
+        newPassword: String,
+        newPin: String
+    ): AdminCredentialsSaveResult = withContext(Dispatchers.IO) {
+        if (!hasAdminAuthority()) {
+            return@withContext AdminCredentialsSaveResult(
+                savedLocally = false,
+                syncedToCloud = false,
+                message = "Only administrators can update admin credentials."
+            )
+        }
+        val cleanName = name.trim()
+        val cleanEmail = email.trim()
+        val cleanPassword = newPassword.trim()
+        val cleanPin = newPin.trim()
+
+        if (cleanName.isBlank()) {
+            return@withContext AdminCredentialsSaveResult(false, false, "Administrator name cannot be empty.")
+        }
+        if (cleanEmail.isBlank() || (cleanEmail.contains("@") && !isValidEmailFormat(cleanEmail))) {
+            return@withContext AdminCredentialsSaveResult(false, false, "Please enter a valid admin email or login identifier.")
+        }
+        if (cleanPassword.isNotEmpty() && cleanPassword.length < 4) {
+            return@withContext AdminCredentialsSaveResult(false, false, "Password must be at least 4 characters.")
+        }
+        if (cleanPin.isNotEmpty() && cleanPin.length < 4) {
+            return@withContext AdminCredentialsSaveResult(false, false, "Security PIN must be at least 4 digits.")
+        }
+        if (!appPreferences.hasCustomAdminCredentials() && (cleanPassword.length < 4 || cleanPin.length < 4)) {
+            return@withContext AdminCredentialsSaveResult(false, false, "Please set both a password and a 4–6 digit security PIN.")
+        }
+
+        val now = System.currentTimeMillis()
+        val passwordHash = if (cleanPassword.isNotEmpty()) {
+            com.example.util.SecurityUtils.hashSecret(cleanPassword)
+        } else {
+            appPreferences.getAdminPasswordHash().orEmpty()
+        }
+        val pinHash = if (cleanPin.isNotEmpty()) {
+            com.example.util.SecurityUtils.hashSecret(cleanPin)
+        } else {
+            appPreferences.getAdminPinHash().orEmpty()
+        }
+
+        val current = currentUser.value
+        val updated = current.copy(
+            name = cleanName,
+            email = cleanEmail,
+            securityPin = ""
+        )
+
+        appPreferences.saveAdminCredentialsHashed(
+            name = cleanName,
+            email = cleanEmail,
+            passwordHash = passwordHash,
+            pinHash = pinHash,
+            updatedAtMillis = now,
+            markPendingSync = true
+        )
+        withContext(Dispatchers.Main) {
+            repository.setCurrentUser(updated)
+            appPreferences.saveSession(updated)
+        }
+
+        if (!supabaseService.isConfigured()) {
+            return@withContext AdminCredentialsSaveResult(
+                savedLocally = true,
+                syncedToCloud = false,
+                message = "Saved on this device only. Connect your Supabase database to sync admin credentials across devices."
+            )
+        }
+
+        val record = com.example.data.remote.SupabaseService.AdminCredentialsRecord(
+            name = cleanName,
+            email = cleanEmail,
+            passwordHash = passwordHash,
+            pinHash = pinHash,
+            updatedAtMillis = now
+        )
+        val cloudOk = supabaseService.syncAdminCredentials(record)
+        if (cloudOk) {
+            appPreferences.setPendingAdminCredentialsSync(false)
+            AdminCredentialsSaveResult(
+                savedLocally = true,
+                syncedToCloud = true,
+                message = "Admin credentials saved securely to database!"
+            )
+        } else {
+            AdminCredentialsSaveResult(
+                savedLocally = true,
+                syncedToCloud = false,
+                message = "Saved locally, but database sync failed. Will retry automatically when online."
+            )
+        }
     }
 
     fun updateAdminCredentials(
@@ -3354,6 +3671,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         newPin: String
     ): Boolean {
         if (!hasAdminAuthority()) return false
+        val cleanName = name.trim()
+        val cleanEmail = email.trim()
         val cleanPassword = newPassword.trim()
         val cleanPin = newPin.trim()
         if (cleanPassword.isNotEmpty() && cleanPassword.length < 4) return false
@@ -3361,15 +3680,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!appPreferences.hasCustomAdminCredentials() && (cleanPassword.length < 4 || cleanPin.length < 4)) {
             return false
         }
+        val now = System.currentTimeMillis()
+        val passwordHash = if (cleanPassword.isNotEmpty()) {
+            com.example.util.SecurityUtils.hashSecret(cleanPassword)
+        } else {
+            appPreferences.getAdminPasswordHash().orEmpty()
+        }
+        val pinHash = if (cleanPin.isNotEmpty()) {
+            com.example.util.SecurityUtils.hashSecret(cleanPin)
+        } else {
+            appPreferences.getAdminPinHash().orEmpty()
+        }
         val current = currentUser.value
         val updated = current.copy(
-            name = name.ifBlank { current.name }.trim(),
-            email = email.ifBlank { current.email }.trim(),
+            name = cleanName.ifBlank { current.name },
+            email = cleanEmail.ifBlank { current.email },
             securityPin = ""
         )
         repository.setCurrentUser(updated)
-        appPreferences.saveAdminCredentials(cleanPassword, cleanPin)
+        appPreferences.saveAdminCredentialsHashed(
+            name = updated.name,
+            email = updated.email,
+            passwordHash = passwordHash,
+            pinHash = pinHash,
+            updatedAtMillis = now,
+            markPendingSync = true
+        )
         appPreferences.saveSession(updated)
+        if (supabaseService.isConfigured()) {
+            viewModelScope.launch(Dispatchers.IO) {
+                flushPendingAdminCredentialsSync()
+            }
+        }
         return true
     }
 
@@ -3442,25 +3784,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Error("Please enter both email/ID and security PIN.")
         }
 
-        // 1. Check Administrator Access (no backdoor once custom admin credentials are set)
+        // 1. Check Administrator Access (verifies salted PBKDF2 hashes; pulls latest cloud record if needed)
+        var checkedRemoteAdminCredentials = false
         if (preferredRole == null || preferredRole == Role.ADMIN) {
-            val adminEmailMatches = idClean == "admin@linguaquest.edu" || idClean == "admin" ||
-                idClean == "dean.arthur" ||
-                (repository.currentUser.value.role == Role.ADMIN &&
-                 idClean == repository.currentUser.value.email.trim().lowercase())
-            val adminPinMatches = verifyAdminSecret(secretClean)
-
-            if (adminEmailMatches && adminPinMatches) {
-                val adminUser = User(
-                    id = "adm_001",
-                    name = if (repository.currentUser.value.role == Role.ADMIN) repository.currentUser.value.name else "Dean Arthur Pendelton",
-                    email = if (repository.currentUser.value.role == Role.ADMIN) repository.currentUser.value.email else "admin@linguaquest.edu",
-                    role = Role.ADMIN,
-                    avatarEmoji = "🛡️",
-                    batch = "Head of Academics",
-                    isActive = true,
-                    securityPin = ""
-                )
+            if (matchesAdminIdentifier(idClean) && verifyAdminSecret(secretClean)) {
+                val adminUser = buildAdminUser()
                 withContext(Dispatchers.Main) {
                     repository.setAdminSession(true)
                     repository.setCurrentUser(adminUser)
@@ -3470,6 +3798,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 triggerCloudSync(force = false)
                 return@withContext UnifiedLoginResult.Success(Role.ADMIN, adminUser)
+            }
+
+            // Pull latest admin credentials from Supabase when logging in as Admin on a new device
+            // or after password/email changes (zero extra egress for normal student/teacher logins).
+            if (supabaseService.isConfigured() && (preferredRole == Role.ADMIN || matchesAdminIdentifier(idClean))) {
+                checkedRemoteAdminCredentials = true
+                val remoteAdmin = supabaseService.fetchAdminCredentials()
+                if (remoteAdmin != null) {
+                    applyRemoteAdminCredentialsIfNewer(remoteAdmin)
+                    if (matchesAdminIdentifier(idClean) && verifyAdminSecret(secretClean)) {
+                        val adminUser = buildAdminUser()
+                        withContext(Dispatchers.Main) {
+                            repository.setAdminSession(true)
+                            repository.setCurrentUser(adminUser)
+                            appPreferences.saveSession(adminUser)
+                            _isLoggedIn.value = true
+                            _showRoleSwitcher.value = false
+                        }
+                        triggerCloudSync(force = false)
+                        return@withContext UnifiedLoginResult.Success(Role.ADMIN, adminUser)
+                    }
+                }
             }
         }
 
@@ -3648,10 +3998,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@withContext UnifiedLoginResult.Success(Role.STUDENT, studentUser)
         }
 
+        // Final remote admin credential check if no teacher/student matched (handles custom admin email on a fresh device)
+        if (!checkedRemoteAdminCredentials && supabaseService.isConfigured() && (preferredRole == null || preferredRole == Role.ADMIN)) {
+            val remoteAdmin = supabaseService.fetchAdminCredentials()
+            if (remoteAdmin != null) {
+                applyRemoteAdminCredentialsIfNewer(remoteAdmin)
+                if (matchesAdminIdentifier(idClean) && verifyAdminSecret(secretClean)) {
+                    val adminUser = buildAdminUser()
+                    withContext(Dispatchers.Main) {
+                        repository.setAdminSession(true)
+                        repository.setCurrentUser(adminUser)
+                        appPreferences.saveSession(adminUser)
+                        _isLoggedIn.value = true
+                        _showRoleSwitcher.value = false
+                    }
+                    triggerCloudSync(force = false)
+                    return@withContext UnifiedLoginResult.Success(Role.ADMIN, adminUser)
+                }
+            }
+        }
+
         // Check if account email exists locally but PIN was incorrect
         val existingTeacher = repository.adminTeachers.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
         val existingStudent = repository.adminStudents.value.find { it.email.trim().lowercase() == idClean || it.id.trim().lowercase() == idClean }
-        if (existingTeacher != null || existingStudent != null || idClean == "admin@linguaquest.edu" || idClean == "admin") {
+        if (existingTeacher != null || existingStudent != null || matchesAdminIdentifier(idClean)) {
             return@withContext UnifiedLoginResult.Error("Incorrect security PIN for this registered account. Please check and try again.")
         }
 
@@ -3683,21 +4053,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         // 1. Check Administrator Access (no backdoor once custom admin credentials are set)
-        val adminEmailMatchSync = idClean == "admin@linguaquest.edu" || idClean == "admin" ||
-            idClean == "dean.arthur" ||
-            (repository.currentUser.value.role == Role.ADMIN &&
-             idClean == repository.currentUser.value.email.trim().lowercase())
-        if (adminEmailMatchSync && verifyAdminSecret(secretClean)) {
-            val adminUser = User(
-                id = "adm_001",
-                name = if (repository.currentUser.value.role == Role.ADMIN) repository.currentUser.value.name else "Dean Arthur Pendelton",
-                email = if (repository.currentUser.value.role == Role.ADMIN) repository.currentUser.value.email else "admin@linguaquest.edu",
-                role = Role.ADMIN,
-                avatarEmoji = "🛡️",
-                batch = "Head of Academics",
-                isActive = true,
-                securityPin = ""
-            )
+        if (matchesAdminIdentifier(idClean) && verifyAdminSecret(secretClean)) {
+            val adminUser = buildAdminUser()
             repository.setAdminSession(true)
             repository.setCurrentUser(adminUser)
             appPreferences.saveSession(adminUser)
@@ -4286,7 +4643,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cleanId = curUser.id.trim()
         if (cleanId.isBlank()) return false
         val now = System.currentTimeMillis()
-        if (!force && lastForceLogoutCheckMillis > 0L && (now - lastForceLogoutCheckMillis) < 10 * 60_000L) {
+        if (!force && lastForceLogoutCheckMillis > 0L && (now - lastForceLogoutCheckMillis) < 30 * 60_000L) {
             return false
         }
         lastForceLogoutCheckMillis = now
@@ -4298,7 +4655,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             keyColumn = "spoken_text,overall_score",
             orderParam = null,
             force = force,
-            maxCacheAgeMillis = 15 * 60_000L
+            maxCacheAgeMillis = 30 * 60_000L
         )
         if (!shouldPull) return false
         if (sig != null && sig.startsWith("0|")) {
@@ -4793,6 +5150,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         updateOwnStudentAvatar(cleanId)
         val remaining = repository.studentProfile.value.xpPoints
+        if (studentId.isNotBlank()) {
+            // Immediately persist & push deducted XP balance so refresh/sync never refunds spent points
+            appPreferences.setPendingStudentXpPush(studentId, remaining)
+            lastStudentXpCheckMillis = System.currentTimeMillis()
+            val email = repository.currentUser.value.email.trim().lowercase()
+            val coins = repository.studentProfile.value.coins
+            appPreferences.clearCloudTableSignature("students_staff")
+            appPreferences.clearCloudTableSignature("students_std")
+            if (supabaseService.isConfigured()) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    try {
+                        val xpOk = supabaseService.patchStudentXp(
+                            studentId = studentId,
+                            studentEmail = email,
+                            xpPoints = remaining
+                        )
+                        val progOk = supabaseService.patchStudentProgressXp(
+                            studentId = studentId,
+                            studentEmail = email,
+                            xpPoints = remaining,
+                            coins = coins
+                        )
+                        if (xpOk && progOk) {
+                            appPreferences.setPendingStudentXpPush(studentId, null)
+                        }
+                    } catch (_: Exception) {}
+                }
+            }
+        }
         _avatarPurchaseEvent.value = AvatarPurchaseEvent(
             avatarId = cleanId,
             pricePaid = pricePoints,
@@ -5480,6 +5866,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         val cleanSpoken = spoken.trim()
         if (cleanSpoken.isBlank()) return
+        if (isVoiceInput) {
+            recordDailyMissionSpeakingTurn()
+        }
 
         val inGamesTab = _currentStudentTab.value == StudentTab.GAMES
         val inPracticeTab = _currentStudentTab.value == StudentTab.PRACTICE
@@ -6006,8 +6395,217 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         appPreferences.markDailyStreakBonusClaimedToday(studentId, today)
         _dailyStreakBonusClaimedToday.value = true
         repository.incrementDailyStreak(forceIncrementToday = true)
+        _streakFreezes.value = appPreferences.getStreakFreezes(studentId)
         rewardGameWin(30, 10)
         return true
+    }
+
+    // --- Engagement Suite Actions ---
+
+    private fun activeEngagementStudentId(): String =
+        currentUser.value.id.trim().ifBlank { "default_student" }
+
+    private fun refreshEngagementStateLocal(studentId: String = activeEngagementStudentId()) {
+        val today = LinguaQuestRepository.getTodayDateString()
+        _dailyMissionState.value = appPreferences.getDailyMissionState(studentId, today)
+        _streakFreezes.value = appPreferences.getStreakFreezes(studentId)
+        _wordOfDayClaimedToday.value = appPreferences.isWordOfDayClaimedToday(studentId, today)
+        _totalKudosReceived.value = appPreferences.getTotalKudosReceived(studentId)
+        val latest = appPreferences.getLatestKudos(studentId)
+        val dismissedId = appPreferences.getDismissedKudosId(studentId)
+        _activeKudos.value = latest?.takeIf { it.id.isNotBlank() && it.id != dismissedId }
+    }
+
+    fun getTodayWordOfTheDay(): WordOfTheDay {
+        val list = EngagementCatalog.WORD_OF_THE_DAY_LIST
+        val cal = java.util.Calendar.getInstance()
+        val idx = (cal.get(java.util.Calendar.YEAR) * 366 + cal.get(java.util.Calendar.DAY_OF_YEAR)) % list.size
+        return list[idx.coerceIn(list.indices)]
+    }
+
+    private fun updateTodayMissions(transform: (DailyMissionState) -> DailyMissionState) {
+        if (currentUser.value.role != Role.STUDENT) return
+        val studentId = activeEngagementStudentId()
+        val today = LinguaQuestRepository.getTodayDateString()
+        val current = appPreferences.getDailyMissionState(studentId, today)
+        val next = transform(current).copy(date = today)
+        appPreferences.saveDailyMissionState(studentId, next)
+        _dailyMissionState.value = next
+    }
+
+    fun recordDailyMissionBattleWin() {
+        updateTodayMissions { it.copy(battleWins = (it.battleWins + 1).coerceAtMost(99)) }
+    }
+
+    fun recordDailyMissionGameRound() {
+        updateTodayMissions { it.copy(gameRounds = (it.gameRounds + 1).coerceAtMost(99)) }
+    }
+
+    fun recordDailyMissionSpeakingTurn() {
+        updateTodayMissions { it.copy(speakingTurns = (it.speakingTurns + 1).coerceAtMost(99)) }
+    }
+
+    fun claimDailyMission(missionId: String): Boolean {
+        val spec = EngagementCatalog.DAILY_MISSION_SPECS.firstOrNull { it.id == missionId } ?: return false
+        val studentId = activeEngagementStudentId()
+        val today = LinguaQuestRepository.getTodayDateString()
+        val current = appPreferences.getDailyMissionState(studentId, today)
+        if (missionId in current.claimedMissionIds) return false
+        if (current.progressFor(missionId) < spec.target) return false
+        val next = current.copy(claimedMissionIds = current.claimedMissionIds + missionId)
+        appPreferences.saveDailyMissionState(studentId, next)
+        _dailyMissionState.value = next
+        rewardGameWin(spec.xpReward, spec.coinReward)
+        return true
+    }
+
+    fun claimDailyMissionChest(): Boolean {
+        val studentId = activeEngagementStudentId()
+        val today = LinguaQuestRepository.getTodayDateString()
+        val current = appPreferences.getDailyMissionState(studentId, today)
+        if (current.chestClaimed) return false
+        val allClaimed = EngagementCatalog.DAILY_MISSION_SPECS.all { it.id in current.claimedMissionIds }
+        if (!allClaimed) return false
+        val next = current.copy(chestClaimed = true)
+        appPreferences.saveDailyMissionState(studentId, next)
+        _dailyMissionState.value = next
+        rewardGameWin(EngagementCatalog.DAILY_CHEST_XP, EngagementCatalog.DAILY_CHEST_COINS)
+        return true
+    }
+
+    fun buyStreakFreeze(costCoins: Int = EngagementCatalog.STREAK_FREEZE_COST_COINS): Boolean {
+        val studentId = activeEngagementStudentId()
+        val ok = repository.spendCoins(costCoins)
+        if (!ok) return false
+        val next = appPreferences.getStreakFreezes(studentId) + 1
+        appPreferences.setStreakFreezes(studentId, next)
+        _streakFreezes.value = next
+        syncCurrentStudentProgressToSupabase()
+        return true
+    }
+
+    fun claimWordOfTheDayBonus(): Boolean {
+        val studentId = activeEngagementStudentId()
+        val today = LinguaQuestRepository.getTodayDateString()
+        if (appPreferences.isWordOfDayClaimedToday(studentId, today)) {
+            _wordOfDayClaimedToday.value = true
+            return false
+        }
+        appPreferences.markWordOfDayClaimedToday(studentId, today)
+        _wordOfDayClaimedToday.value = true
+        rewardGameWin(EngagementCatalog.WORD_OF_DAY_XP, EngagementCatalog.WORD_OF_DAY_COINS)
+        return true
+    }
+
+    fun dismissActiveKudos() {
+        val studentId = activeEngagementStudentId()
+        val current = _activeKudos.value ?: return
+        appPreferences.dismissKudos(studentId, current.id)
+        _activeKudos.value = null
+    }
+
+    fun refreshOwnKudosIfNeeded(force: Boolean = false) {
+        if (!supabaseService.isConfigured()) return
+        val user = currentUser.value
+        if (!_isLoggedIn.value || user.role != Role.STUDENT) return
+        val studentId = user.id.trim()
+        if (studentId.isBlank()) return
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastKudosCheckMillis) < 15 * 60_000L) return
+        lastKudosCheckMillis = now
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val remote = supabaseService.fetchStudentKudos(studentId) ?: return@launch
+                appPreferences.saveLatestKudos(studentId, remote)
+                appPreferences.recordKudosCountIfNew(studentId, remote.id)
+                val dismissedId = appPreferences.getDismissedKudosId(studentId)
+                withContext(Dispatchers.Main) {
+                    _totalKudosReceived.value = appPreferences.getTotalKudosReceived(studentId)
+                    _activeKudos.value = remote.takeIf { it.id != dismissedId }
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun sendTeacherKudos(
+        studentId: String,
+        studentName: String,
+        studentEmail: String,
+        emoji: String,
+        sticker: String,
+        message: String,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        val sender = currentUser.value
+        if (sender.role != Role.TEACHER && sender.role != Role.ADMIN) {
+            onResult(false)
+            return
+        }
+        val cleanId = studentId.trim()
+        if (cleanId.isBlank() || sticker.isBlank()) {
+            onResult(false)
+            return
+        }
+        val kudos = TeacherKudos(
+            id = "kudos_${System.currentTimeMillis()}",
+            studentId = cleanId,
+            studentName = studentName.trim(),
+            studentEmail = studentEmail.trim().lowercase(),
+            sticker = sticker.trim(),
+            emoji = emoji.trim().ifBlank { "🌟" },
+            message = message.trim(),
+            senderName = sender.name.trim().ifBlank { if (sender.role == Role.ADMIN) "Admin" else "Teacher" },
+            createdAtMillis = System.currentTimeMillis()
+        )
+        appPreferences.saveLatestKudos(cleanId, kudos)
+        appPreferences.recordKudosCountIfNew(cleanId, kudos.id)
+        if (!supabaseService.isConfigured()) {
+            onResult(true)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val ok = try {
+                supabaseService.syncStudentKudos(kudos)
+            } catch (_: Exception) {
+                false
+            }
+            withContext(Dispatchers.Main) { onResult(ok) }
+        }
+    }
+
+    fun getGameMasteryForType(gameType: ActiveGameType, totalItems: Int): Pair<Int, Int> {
+        if (totalItems <= 0) return 0 to 0
+        val studentId = repository.currentUser.value.id.trim()
+        val seenCount = when (gameType) {
+            ActiveGameType.PICTURE_VOCAB ->
+                appPreferences.getGameRoundDeck(studentId, "picture_vocab").seenInCycle.size
+            ActiveGameType.LISTEN_CHOOSE ->
+                appPreferences.getGameRoundDeck(studentId, "listen_choose").seenInCycle.size
+            ActiveGameType.PRONUNCIATION_BATTLE ->
+                appPreferences.getGameRoundDeck(studentId, "pronunciation_battle").seenInCycle.size
+            ActiveGameType.MISSING_LETTERS -> {
+                val cats = listOf("all") + repository.missingLettersChallenges.value.map { it.category.trim().lowercase() }.distinct()
+                cats.flatMap { appPreferences.getGameRoundDeck(studentId, "missing_letters_$it").seenInCycle }.distinct().size
+            }
+            ActiveGameType.SENTENCE_BUILDER -> {
+                val ids = repository.sentenceBuilderPacks.value.map { it.id } + "default"
+                ids.flatMap { appPreferences.getGameRoundDeck(studentId, "sentence_builder_$it").seenInCycle }.distinct().size
+            }
+            ActiveGameType.GRAMMAR_CHALLENGE -> {
+                val ids = repository.grammarChallengePacks.value.map { it.id } + "default"
+                ids.flatMap { appPreferences.getGameRoundDeck(studentId, "grammar_$it").seenInCycle }.distinct().size
+            }
+            ActiveGameType.FAST_VOCABULARY -> {
+                val ids = repository.fastVocabularyPacks.value.map { it.id } + "default"
+                ids.flatMap { appPreferences.getGameRoundDeck(studentId, "fast_vocab_$it").seenInCycle }.distinct().size
+            }
+            ActiveGameType.WORD_MATCH -> {
+                val ids = listOf("all") + repository.wordMatchChallenges.value.map { it.category.trim().lowercase() }.distinct()
+                ids.flatMap { appPreferences.getGameRoundDeck(studentId, "word_match_$it").seenInCycle }.distinct().size
+            }
+            else -> 0
+        }
+        return seenCount.coerceIn(0, totalItems) to totalItems
     }
 
     fun runCefrDiagnostic(speaking: Int, pronunciation: Int, fluency: Int, grammar: Int, vocab: Int): LearningLevel {
@@ -6020,22 +6618,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (currentUser.value.role == Role.STUDENT) {
             val p = studentProfile.value
             val user = currentUser.value
-            viewModelScope.launch {
-                supabaseService.syncStudentProgress(
+            val cleanId = user.id.trim()
+            val cleanEmail = user.email.trim().lowercase()
+            if (cleanId.isNotBlank()) {
+                appPreferences.setPendingStudentXpPush(cleanId, p.xpPoints)
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                if (!supabaseService.isConfigured()) return@launch
+                val progIdOk = supabaseService.syncStudentProgress(
                     studentId = user.id,
                     xp = p.xpPoints,
                     coins = p.coins,
                     speakingScore = p.speakingScore,
                     completedStages = p.completedStagesCount
                 )
-                if (user.email.isNotBlank()) {
+                if (cleanEmail.isNotBlank() && !cleanEmail.equals(cleanId, ignoreCase = true)) {
                     supabaseService.syncStudentProgress(
-                        studentId = user.email.trim().lowercase(),
+                        studentId = cleanEmail,
                         xp = p.xpPoints,
                         coins = p.coins,
                         speakingScore = p.speakingScore,
                         completedStages = p.completedStagesCount
                     )
+                }
+                val acctXpOk = supabaseService.patchStudentXp(
+                    studentId = cleanId,
+                    studentEmail = cleanEmail,
+                    xpPoints = p.xpPoints
+                )
+                if (cleanId.isNotBlank() && progIdOk && acctXpOk) {
+                    appPreferences.setPendingStudentXpPush(cleanId, null)
                 }
             }
         }

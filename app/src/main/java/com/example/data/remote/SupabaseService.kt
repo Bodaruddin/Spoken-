@@ -906,30 +906,32 @@ class SupabaseService {
         if (!isConfigured()) return@withContext emptyList()
         val list = mutableListOf<StudentManagementInfo>()
         try {
-            // Narrow select on student_progress to avoid downloading unused columns
+            // Narrow select on student_progress (staff only — students use students.xp_points to stay low-egress)
             val progressByKey = mutableMapOf<String, Pair<Int, Int>>()
-            try {
-                val progReq = Request.Builder()
-                    .url("$supabaseUrl/rest/v1/student_progress?select=student_id,xp_points,speaking_score&limit=500")
-                    .addHeader("apikey", supabaseAnonKey)
-                    .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                    .get()
-                    .build()
-                client.newCall(progReq).execute().use { progResp ->
-                    if (progResp.isSuccessful) {
-                        val progArr = JSONArray(progResp.body?.string().orEmpty().ifBlank { "[]" })
-                        for (i in 0 until progArr.length()) {
-                            val p = progArr.optJSONObject(i) ?: continue
-                            val key = p.optString("student_id", "").trim().lowercase()
-                            if (key.isNotBlank()) {
-                                val xp = if (p.has("xp_points") && !p.isNull("xp_points")) p.optInt("xp_points", 0) else 0
-                                val spk = if (p.has("speaking_score") && !p.isNull("speaking_score")) p.optInt("speaking_score", 0) else 0
-                                progressByKey[key] = xp to spk
+            if (includePrivateFields) {
+                try {
+                    val progReq = Request.Builder()
+                        .url("$supabaseUrl/rest/v1/student_progress?select=student_id,xp_points,speaking_score&limit=500")
+                        .addHeader("apikey", supabaseAnonKey)
+                        .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                        .get()
+                        .build()
+                    client.newCall(progReq).execute().use { progResp ->
+                        if (progResp.isSuccessful) {
+                            val progArr = JSONArray(progResp.body?.string().orEmpty().ifBlank { "[]" })
+                            for (i in 0 until progArr.length()) {
+                                val p = progArr.optJSONObject(i) ?: continue
+                                val key = p.optString("student_id", "").trim().lowercase()
+                                if (key.isNotBlank()) {
+                                    val xp = if (p.has("xp_points") && !p.isNull("xp_points")) p.optInt("xp_points", 0) else 0
+                                    val spk = if (p.has("speaking_score") && !p.isNull("speaking_score")) p.optInt("speaking_score", 0) else 0
+                                    progressByKey[key] = xp to spk
+                                }
                             }
                         }
                     }
-                }
-            } catch (_: Exception) {}
+                } catch (_: Exception) {}
+            }
 
             val studentSelect = if (includePrivateFields) {
                 "id,name,email,batch,security_pin,is_active,xp_points,created_at"
@@ -1159,7 +1161,9 @@ class SupabaseService {
                 if (cleanPin.isNotBlank()) put("security_pin", cleanPin)
                 put("role", "STUDENT")
                 put("xp_points", if (resetProgress) 0 else student.xpPoints)
-                put("coins", if (resetProgress) 0 else (student.xpPoints / 4))
+                if (resetProgress) {
+                    put("coins", 0)
+                }
                 put("is_active", student.isActive)
             }
             val corePayload = JSONObject().apply {
@@ -1686,10 +1690,10 @@ class SupabaseService {
             }.toString()
 
             val request = Request.Builder()
-                .url("$supabaseUrl/rest/v1/student_progress")
+                .url("$supabaseUrl/rest/v1/student_progress?on_conflict=student_id")
                 .addHeader("apikey", supabaseAnonKey)
                 .addHeader("Authorization", "Bearer $supabaseAnonKey")
-                .addHeader("Prefer", "resolution=merge-duplicates")
+                .addHeader("Prefer", "resolution=merge-duplicates,return=minimal")
                 .post(jsonPayload.toRequestBody("application/json".toMediaType()))
                 .build()
 
@@ -1704,7 +1708,8 @@ class SupabaseService {
     suspend fun patchStudentXp(
         studentId: String,
         studentEmail: String = "",
-        xpPoints: Int
+        xpPoints: Int,
+        coins: Int? = null
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         val cleanId = studentId.trim()
@@ -1714,7 +1719,7 @@ class SupabaseService {
         val safeXp = xpPoints.coerceAtLeast(0)
         val xpAndCoinsPayload = JSONObject().apply {
             put("xp_points", safeXp)
-            put("coins", safeXp / 4)
+            if (coins != null) put("coins", coins.coerceAtLeast(0))
         }.toString()
         val xpOnlyPayload = JSONObject().apply {
             put("xp_points", safeXp)
@@ -1744,6 +1749,7 @@ class SupabaseService {
             }
         }
 
+        // Patch ALL matching id and email rows so duplicate rows never retain stale pre-spend XP
         val queries = buildList {
             if (cleanId.isNotBlank()) add("id=eq.${encodeQueryParam(cleanId)}")
             if (cleanEmail.isNotBlank()) {
@@ -1751,18 +1757,23 @@ class SupabaseService {
                 add("email=ilike.${encodeQueryParam(escapeIlikeLiteral(cleanEmail))}")
             }
         }
+        var anyPatched = false
         for (q in queries) {
-            if (patchByQuery(q, xpAndCoinsPayload) || patchByQuery(q, xpOnlyPayload)) {
-                return@withContext true
+            val ok = if (coins != null) {
+                patchByQuery(q, xpAndCoinsPayload) || patchByQuery(q, xpOnlyPayload)
+            } else {
+                patchByQuery(q, xpOnlyPayload)
             }
+            if (ok) anyPatched = true
         }
-        false
+        anyPatched
     }
 
     suspend fun patchStudentProgressXp(
         studentId: String,
         studentEmail: String = "",
-        xpPoints: Int
+        xpPoints: Int,
+        coins: Int? = null
     ): Boolean = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext false
         val cleanId = studentId.trim()
@@ -1777,7 +1788,7 @@ class SupabaseService {
                 val payload = JSONObject().apply {
                     put("xp_points", safeXp)
                     if (includeExtras) {
-                        put("coins", safeXp / 4)
+                        if (coins != null) put("coins", coins.coerceAtLeast(0))
                         put("last_active", "now()")
                     }
                 }.toString()
@@ -1809,7 +1820,7 @@ class SupabaseService {
                     put("student_id", key)
                     put("xp_points", safeXp)
                     if (includeExtras) {
-                        put("coins", safeXp / 4)
+                        if (coins != null) put("coins", coins.coerceAtLeast(0))
                         put("last_active", "now()")
                     }
                 }.toString()
@@ -1887,15 +1898,26 @@ class SupabaseService {
             } catch (_: Exception) {}
         }
 
-        if (cleanId.isNotBlank()) {
-            val encId = encodeQueryParam(cleanId)
-            querySingleXp("$baseUrl/rest/v1/students?id=eq.$encId&select=xp_points&limit=1")
-            querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encId&select=xp_points&limit=1")
-        }
-        if (cleanEmail.isNotBlank()) {
-            val encEmail = encodeQueryParam(cleanEmail)
-            querySingleXp("$baseUrl/rest/v1/students?email=eq.$encEmail&select=xp_points&limit=1")
-            querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encEmail&select=xp_points&limit=1")
+        val safeId = cleanId.replace(Regex("[,()]"), "")
+        val safeEmail = cleanEmail.replace(Regex("[,()]"), "")
+        when {
+            safeId.isNotBlank() && safeEmail.isNotBlank() && !safeId.equals(safeEmail, ignoreCase = true) -> {
+                val encId = encodeQueryParam(safeId)
+                val encEmail = encodeQueryParam(safeEmail)
+                // Consolidate into max 2 HTTP calls instead of 4 (cuts XP-check egress in half)
+                querySingleXp("$baseUrl/rest/v1/students?or=(id.eq.$encId,email.eq.$encEmail)&select=xp_points&limit=2")
+                querySingleXp("$baseUrl/rest/v1/student_progress?or=(student_id.eq.$encId,student_id.eq.$encEmail)&select=xp_points&limit=2")
+            }
+            safeId.isNotBlank() -> {
+                val encId = encodeQueryParam(safeId)
+                querySingleXp("$baseUrl/rest/v1/students?id=eq.$encId&select=xp_points&limit=1")
+                querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encId&select=xp_points&limit=1")
+            }
+            safeEmail.isNotBlank() -> {
+                val encEmail = encodeQueryParam(safeEmail)
+                querySingleXp("$baseUrl/rest/v1/students?email=eq.$encEmail&select=xp_points&limit=1")
+                querySingleXp("$baseUrl/rest/v1/student_progress?student_id=eq.$encEmail&select=xp_points&limit=1")
+            }
         }
         bestXp
     }
@@ -4128,6 +4150,269 @@ class SupabaseService {
                 return@withContext latest
             }
         } catch (_: Exception) {
+            null
+        }
+    }
+
+    data class AdminCredentialsRecord(
+        val name: String,
+        val email: String,
+        val passwordHash: String,
+        val pinHash: String,
+        val updatedAtMillis: Long
+    )
+
+    /**
+     * Persists administrator profile & salted PBKDF2 password/PIN hashes in Supabase
+     * using the existing speaking_evaluations global sync row. Never stores plaintext secrets.
+     */
+    suspend fun syncAdminCredentials(record: AdminCredentialsRecord): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val safePasswordHash = record.passwordHash.trim().takeIf {
+            com.example.util.SecurityUtils.isHashedSecret(it)
+        }.orEmpty()
+        val safePinHash = record.pinHash.trim().takeIf {
+            com.example.util.SecurityUtils.isHashedSecret(it)
+        }.orEmpty()
+        if (safePasswordHash.isBlank() && safePinHash.isBlank()) return@withContext false
+
+        val baseUrl = cleanRestBaseUrl()
+        val payloadJson = JSONObject().apply {
+            put("name", record.name.trim())
+            put("email", record.email.trim())
+            put("passwordHash", safePasswordHash)
+            put("pinHash", safePinHash)
+            put("updatedAtMillis", record.updatedAtMillis)
+        }.toString()
+
+        try {
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", payloadJson)
+                put("feedback", "admin_credentials")
+                put("overall_score", 1)
+            }
+            val patchReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.ADMIN_CREDENTIALS_SYNC&target_phrase=eq.GLOBAL")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty().trim()
+                    if (body.startsWith("[") && body != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("ADMIN_CREDENTIALS_SYNC", "GLOBAL")
+            val evalObj = JSONObject().apply {
+                put("student_id", "ADMIN_CREDENTIALS_SYNC")
+                put("target_phrase", "GLOBAL")
+                put("spoken_text", payloadJson)
+                put("feedback", "admin_credentials")
+                put("pronunciation_score", 0)
+                put("fluency_score", 0)
+                put("grammar_score", 0)
+                put("vocabulary_score", 0)
+                put("overall_score", 1)
+            }
+            val postReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    recordError("syncAdminCredentials", resp.code, resp.body?.string().orEmpty())
+                }
+                return@withContext resp.isSuccessful
+            }
+        } catch (e: Exception) {
+            recordException("syncAdminCredentials", e)
+            false
+        }
+    }
+
+    suspend fun fetchAdminCredentials(): AdminCredentialsRecord? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val baseUrl = cleanRestBaseUrl()
+        try {
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.ADMIN_CREDENTIALS_SYNC&target_phrase=eq.GLOBAL&select=spoken_text&limit=5")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val body = resp.body?.string() ?: return@withContext null
+                val arr = JSONArray(body)
+                var latest: AdminCredentialsRecord? = null
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONObject(i) ?: continue
+                    val raw = row.optString("spoken_text", "").trim()
+                    if (!raw.startsWith("{")) continue
+                    val parsed = try {
+                        val obj = JSONObject(raw)
+                        val pwHash = obj.optString("passwordHash", "").trim()
+                            .takeIf { com.example.util.SecurityUtils.isHashedSecret(it) }.orEmpty()
+                        val pinHash = obj.optString("pinHash", "").trim()
+                            .takeIf { com.example.util.SecurityUtils.isHashedSecret(it) }.orEmpty()
+                        if (pwHash.isBlank() && pinHash.isBlank()) {
+                            null
+                        } else {
+                            AdminCredentialsRecord(
+                                name = obj.optString("name", "").trim(),
+                                email = obj.optString("email", "").trim(),
+                                passwordHash = pwHash,
+                                pinHash = pinHash,
+                                updatedAtMillis = obj.optLong("updatedAtMillis", 0L)
+                            )
+                        }
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (parsed != null && (latest == null || parsed.updatedAtMillis >= latest.updatedAtMillis)) {
+                        latest = parsed
+                    }
+                }
+                return@withContext latest
+            }
+        } catch (e: Exception) {
+            recordException("fetchAdminCredentials", e)
+            null
+        }
+    }
+
+    suspend fun syncStudentKudos(kudos: com.example.data.model.TeacherKudos): Boolean = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext false
+        val targetId = kudos.studentId.trim()
+        if (targetId.isBlank()) return@withContext false
+        val baseUrl = cleanRestBaseUrl()
+        val payloadJson = JSONObject().apply {
+            put("id", kudos.id)
+            put("studentId", targetId)
+            put("studentName", kudos.studentName.take(80))
+            put("studentEmail", kudos.studentEmail.trim().lowercase().take(100))
+            put("sticker", kudos.sticker.take(60))
+            put("emoji", kudos.emoji.take(8))
+            put("message", kudos.message.take(200))
+            put("senderName", kudos.senderName.take(60))
+            put("createdAtMillis", kudos.createdAtMillis)
+        }.toString()
+
+        try {
+            val encodedTarget = java.net.URLEncoder.encode(targetId, "UTF-8")
+            val patchPayload = JSONObject().apply {
+                put("spoken_text", payloadJson)
+                put("feedback", "teacher_kudos")
+                put("overall_score", 1)
+            }
+            val patchReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.KUDOS_SYNC&target_phrase=eq.$encodedTarget")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .addHeader("Prefer", "return=representation")
+                .patch(patchPayload.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(patchReq).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val body = resp.body?.string().orEmpty().trim()
+                    if (body.startsWith("[") && body != "[]") {
+                        return@withContext true
+                    }
+                }
+            }
+
+            cleanSyncRows("KUDOS_SYNC", targetId)
+            val evalObj = JSONObject().apply {
+                put("student_id", "KUDOS_SYNC")
+                put("target_phrase", targetId)
+                put("spoken_text", payloadJson)
+                put("feedback", "teacher_kudos")
+                put("pronunciation_score", 0)
+                put("fluency_score", 0)
+                put("grammar_score", 0)
+                put("vocabulary_score", 0)
+                put("overall_score", 1)
+            }
+            val postReq = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .post(evalObj.toString().toRequestBody("application/json".toMediaType()))
+                .build()
+
+            client.newCall(postReq).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    recordError("syncStudentKudos", resp.code, resp.body?.string().orEmpty())
+                }
+                return@withContext resp.isSuccessful
+            }
+        } catch (e: Exception) {
+            recordException("syncStudentKudos", e)
+            false
+        }
+    }
+
+    suspend fun fetchStudentKudos(studentId: String): com.example.data.model.TeacherKudos? = withContext(Dispatchers.IO) {
+        if (!isConfigured()) return@withContext null
+        val targetId = studentId.trim()
+        if (targetId.isBlank()) return@withContext null
+        val baseUrl = cleanRestBaseUrl()
+        try {
+            val encodedTarget = java.net.URLEncoder.encode(targetId, "UTF-8")
+            val req = Request.Builder()
+                .url("$baseUrl/rest/v1/speaking_evaluations?student_id=eq.KUDOS_SYNC&target_phrase=eq.$encodedTarget&select=spoken_text&limit=1")
+                .addHeader("apikey", supabaseAnonKey)
+                .addHeader("Authorization", "Bearer $supabaseAnonKey")
+                .get()
+                .build()
+
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return@withContext null
+                val body = resp.body?.string() ?: return@withContext null
+                val arr = JSONArray(body)
+                var latest: com.example.data.model.TeacherKudos? = null
+                for (i in 0 until arr.length()) {
+                    val row = arr.optJSONObject(i) ?: continue
+                    val raw = row.optString("spoken_text", "").trim()
+                    if (!raw.startsWith("{")) continue
+                    val parsed = try {
+                        val obj = JSONObject(raw)
+                        val id = obj.optString("id", "").trim()
+                        val sticker = obj.optString("sticker", "").trim()
+                        if (id.isBlank() || sticker.isBlank()) null
+                        else com.example.data.model.TeacherKudos(
+                            id = id,
+                            studentId = obj.optString("studentId", targetId),
+                            studentName = obj.optString("studentName", ""),
+                            studentEmail = obj.optString("studentEmail", ""),
+                            sticker = sticker,
+                            emoji = obj.optString("emoji", "🌟"),
+                            message = obj.optString("message", ""),
+                            senderName = obj.optString("senderName", "Teacher"),
+                            createdAtMillis = obj.optLong("createdAtMillis", 0L)
+                        )
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (parsed != null && (latest == null || parsed.createdAtMillis >= latest.createdAtMillis)) {
+                        latest = parsed
+                    }
+                }
+                return@withContext latest
+            }
+        } catch (e: Exception) {
+            recordException("fetchStudentKudos", e)
             null
         }
     }
